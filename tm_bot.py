@@ -101,6 +101,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xedge не загрузился")
 try:
+    import xokxl  # бумага «шорт после листинга новой монеты на споте OKX»: вход через час, 7 дней, фандинг учтён; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xokxl не загрузился")
+try:
     import xdata  # служебные страницы /data/*: чтение The Odds API, FRED, Helius с ключами из Render, ничего не торгует
 except Exception:
     logging.getLogger("tm").exception("xdata не загрузился")
