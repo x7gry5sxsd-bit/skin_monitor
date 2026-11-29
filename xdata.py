@@ -116,7 +116,7 @@ def data_keys():
         return "forbidden", 403
     out = {}
     names = ["ODDS_API_KEY", "FRED_API_KEY", "HELIUS_API_KEY", "ETHERSCAN_KEY", "COINGECKO_KEY", "CMC_KEY", "FINNHUB_KEY",
-             "ALPHAVANTAGE_KEY", "BLS_KEY", "GITHUB_TOKEN", "PKLIST_TOKEN"]
+             "ALPHAVANTAGE_KEY", "BLS_KEY", "GITHUB_TOKEN", "API_FOOTBALL_KEY", "PKLIST_TOKEN"]
     for n in names:
         out[n] = {"есть": bool(_key(n)), "длина": len(_key(n))}
     if _key("ODDS_API_KEY"):
@@ -158,6 +158,7 @@ def data_keys():
         "FINNHUB_KEY": lambda k: requests.get("https://finnhub.io/api/v1/quote", params={"symbol": "AAPL", "token": k}, timeout=20),
         "ALPHAVANTAGE_KEY": lambda k: requests.get("https://www.alphavantage.co/query", params={"function": "GLOBAL_QUOTE", "symbol": "IBM", "apikey": k}, timeout=20),
         "BLS_KEY": lambda k: requests.post("https://api.bls.gov/publicAPI/v2/timeseries/data/", json={"seriesid": ["CUSR0000SA0"], "registrationkey": k}, timeout=20),
+        "API_FOOTBALL_KEY": lambda k: requests.get("https://v3.football.api-sports.io/status", headers={"x-apisports-key": k}, timeout=20),
         "GITHUB_TOKEN": lambda k: requests.get("https://api.github.com/rate_limit", headers={"Authorization": "Bearer " + k}, timeout=20),
     }
     for n, f in tests.items():
@@ -168,6 +169,15 @@ def data_keys():
             r = f(k)
             out[n]["ответ"] = r.status_code
             body = r.text[:400]
+            if n == "API_FOOTBALL_KEY":
+                try:
+                    j = r.json(); acc = (j.get("response") or {})
+                    out[n]["тариф"] = (acc.get("subscription") or {}).get("plan")
+                    out[n]["запросов_сегодня"] = (acc.get("requests") or {})
+                    if j.get("errors"): out[n]["текст"] = _clean(str(j["errors"]), k)
+                except Exception:
+                    pass
+                continue
             bad = ("Invalid" in body or "invalid" in body or "error" in body.lower()[:200] and n in ("ALPHAVANTAGE_KEY", "BLS_KEY"))
             if r.status_code != 200 or bad:
                 out[n]["текст"] = _clean(body, k)
