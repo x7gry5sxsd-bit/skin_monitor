@@ -1,0 +1,154 @@
+# xdata.py — служебные страницы для базы данных исследований. Только чтение, ничего не торгует.
+#   Ключи берутся из переменных Render и никогда не выводятся в ответ.
+#   /data/keys?t=TOKEN                       — какие ключи есть и отвечает ли сервис (дешёвые проверочные запросы)
+#   /data/odds?t=TOKEN&path=sports/upcoming/odds&regions=eu&markets=h2h   — The Odds API v4 (ODDS_API_KEY)
+#   /data/fred?t=TOKEN&path=series/observations&series_id=DGS10            — FRED (FRED_API_KEY)
+#   /data/helius?t=TOKEN&method=getSlot&params=[]                          — Solana RPC через Helius (HELIUS_API_KEY), только get-методы
+import os, re, json, requests
+from flask import jsonify, request
+import mm_scanner as mm
+
+def _key(name):
+    return os.getenv(name, "").strip()
+
+def _ok():
+    return bool(mm.STATS_TOKEN and request.args.get("t") == mm.STATS_TOKEN)
+
+def _clean(s, *keys):
+    s = str(s)
+    for k in keys:
+        if k:
+            s = s.replace(k, "***")
+    return s[:300]
+
+PATH_RE = re.compile(r"^[A-Za-z0-9_/\-]{1,120}$")
+
+def _args(skip):
+    return {k: v for k, v in request.args.items() if k not in skip}
+
+# ---------- The Odds API ----------
+def odds_get(path, params):
+    k = _key("ODDS_API_KEY")
+    p = dict(params); p["apiKey"] = k
+    r = requests.get("https://api.the-odds-api.com/v4/" + path.strip("/"), params=p, timeout=30)
+    left = {h: r.headers.get(h) for h in ("x-requests-remaining", "x-requests-used", "x-requests-last")}
+    return r, left
+
+@mm.app.route("/data/odds")
+def data_odds():
+    if not _ok():
+        return "forbidden", 403
+    if not _key("ODDS_API_KEY"):
+        return jsonify({"ошибка": "нет ODDS_API_KEY в переменных Render"}), 400
+    path = request.args.get("path", "sports")
+    if not PATH_RE.match(path) or not path.startswith("sports"):
+        return jsonify({"ошибка": "path должен начинаться с sports"}), 400
+    try:
+        r, left = odds_get(path, _args({"t", "path"}))
+        try:
+            body = r.json()
+        except Exception:
+            body = _clean(r.text, _key("ODDS_API_KEY"))
+        return jsonify({"код": r.status_code, "лимит": left, "данные": body})
+    except Exception as e:
+        return jsonify({"ошибка": _clean(e, _key("ODDS_API_KEY"))}), 502
+
+# ---------- FRED ----------
+FRED_OK = {"series", "series/observations", "series/search", "series/updates", "releases",
+           "release/dates", "releases/dates", "category/series", "series/vintagedates"}
+
+@mm.app.route("/data/fred")
+def data_fred():
+    if not _ok():
+        return "forbidden", 403
+    k = _key("FRED_API_KEY")
+    if not k:
+        return jsonify({"ошибка": "нет FRED_API_KEY в переменных Render"}), 400
+    path = request.args.get("path", "series/observations").strip("/")
+    if path not in FRED_OK:
+        return jsonify({"ошибка": "разрешены: " + ", ".join(sorted(FRED_OK))}), 400
+    p = _args({"t", "path"}); p["api_key"] = k; p["file_type"] = "json"
+    try:
+        r = requests.get("https://api.stlouisfed.org/fred/" + path, params=p, timeout=30)
+        try:
+            return jsonify({"код": r.status_code, "данные": r.json()})
+        except Exception:
+            return jsonify({"код": r.status_code, "данные": _clean(r.text, k)})
+    except Exception as e:
+        return jsonify({"ошибка": _clean(e, k)}), 502
+
+# ---------- Helius (Solana RPC) ----------
+def helius_rpc(method, params):
+    k = _key("HELIUS_API_KEY")
+    r = requests.post("https://mainnet.helius-rpc.com/?api-key=" + k,
+                      json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params}, timeout=30)
+    return r
+
+@mm.app.route("/data/helius")
+def data_helius():
+    if not _ok():
+        return "forbidden", 403
+    k = _key("HELIUS_API_KEY")
+    if not k:
+        return jsonify({"ошибка": "нет HELIUS_API_KEY в переменных Render"}), 400
+    method = request.args.get("method", "getSlot")
+    if not re.match(r"^get[A-Za-z]{2,60}$", method):
+        return jsonify({"ошибка": "разрешены только методы чтения get…"}), 400
+    try:
+        params = json.loads(request.args.get("params", "[]"))
+        if not isinstance(params, list):
+            raise ValueError("params должен быть списком")
+    except Exception as e:
+        return jsonify({"ошибка": "params: " + str(e)[:100]}), 400
+    try:
+        r = helius_rpc(method, params)
+        try:
+            return jsonify({"код": r.status_code, "данные": r.json()})
+        except Exception:
+            return jsonify({"код": r.status_code, "данные": _clean(r.text, k)})
+    except Exception as e:
+        return jsonify({"ошибка": _clean(e, k)}), 502
+
+# ---------- проверка ключей ----------
+@mm.app.route("/data/keys")
+def data_keys():
+    if not _ok():
+        return "forbidden", 403
+    out = {}
+    names = ["ODDS_API_KEY", "FRED_API_KEY", "HELIUS_API_KEY", "ETHERSCAN_KEY", "PKLIST_TOKEN"]
+    for n in names:
+        out[n] = {"есть": bool(_key(n)), "длина": len(_key(n))}
+    if _key("ODDS_API_KEY"):
+        try:
+            r, left = odds_get("sports", {})  # список видов спорта не тратит лимит
+            out["ODDS_API_KEY"]["ответ"] = r.status_code
+            out["ODDS_API_KEY"]["осталось_запросов"] = left.get("x-requests-remaining")
+        except Exception as e:
+            out["ODDS_API_KEY"]["ответ"] = _clean(e, _key("ODDS_API_KEY"))
+    if _key("FRED_API_KEY"):
+        try:
+            r = requests.get("https://api.stlouisfed.org/fred/series",
+                             params={"series_id": "DGS10", "api_key": _key("FRED_API_KEY"), "file_type": "json"}, timeout=20)
+            out["FRED_API_KEY"]["ответ"] = r.status_code
+            if r.status_code != 200:
+                out["FRED_API_KEY"]["текст"] = _clean(r.text, _key("FRED_API_KEY"))
+        except Exception as e:
+            out["FRED_API_KEY"]["ответ"] = _clean(e, _key("FRED_API_KEY"))
+    if _key("HELIUS_API_KEY"):
+        try:
+            r = helius_rpc("getHealth", [])
+            out["HELIUS_API_KEY"]["ответ"] = r.status_code
+            try:
+                out["HELIUS_API_KEY"]["результат"] = r.json().get("result") or r.json().get("error")
+            except Exception:
+                pass
+        except Exception as e:
+            out["HELIUS_API_KEY"]["ответ"] = _clean(e, _key("HELIUS_API_KEY"))
+    if _key("ETHERSCAN_KEY"):
+        try:
+            r = requests.get("https://api.etherscan.io/v2/api",
+                             params={"chainid": 1, "module": "proxy", "action": "eth_blockNumber", "apikey": _key("ETHERSCAN_KEY")}, timeout=20)
+            out["ETHERSCAN_KEY"]["ответ"] = r.status_code
+        except Exception as e:
+            out["ETHERSCAN_KEY"]["ответ"] = _clean(e, _key("ETHERSCAN_KEY"))
+    return jsonify(out)
