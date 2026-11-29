@@ -15,13 +15,17 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xpm5 v1.1 · 29.11"
+VERSION = "xpm5 v1.2 · 29.11"
+# v1.2 (29.11): найдено правило расчёта. На 864 рынках BTC итог совпадает в 98,7% с «60-с TWAP в конце окна ≥ 60-с TWAP в начале»
+#   (средняя за всё окно — лишь 82,8%). Модель переписана под это: старт = средняя цены за 60 с ДО окна, итог = средняя за последние
+#   60 с окна. На истории новая модель точнее рынка на всех отрезках окна (Brier: середина 0,150 против 0,159; последняя минута 0,030
+#   против 0,047). Прибыль на истории завышена сдвигом данных — живая бумага покажет реальную.
 ON = env("XP5_ON", "1") == "1"
-EVERY = max(2.0, float(env("XP5_EVERY_S", "5")))
+EVERY = max(2.0, float(env("XP5_EVERY_S", "3")))
 MARG = float(env("XP5_MARG", "0.05"))
 USD = float(env("XP5_USD", "10"))
 FEE_RATE = 0.05
-BASIS = float(env("XP5_BASIS", "0.00025"))           # доля цены: расхождение Gate и Chainlink (у BTC ≈ $15) — добавляю к неопределённости
+BASIS = float(env("XP5_BASIS", "0.0001"))           # доля цены: расхождение Gate и Chainlink (у BTC ≈ $15) — добавляю к неопределённости
 # (v1.1) все монеты и окна, где у Polymarket есть такие рынки: монета:минуты
 ASSETS = [(a.split(":")[0], int(a.split(":")[1])) for a in env("XP5_ASSETS", "btc:5,eth:5,sol:5,xrp:5,doge:5,btc:15,eth:15").split(",") if ":" in a]
 log = logging.getLogger("xpm5")
@@ -81,24 +85,32 @@ def step(now):
             except Exception:
                 log.exception("xpm5 %s %s", a, mins)
 
+def avg(hist, t0, t1):
+    v = [x[1] for x in hist if t0 <= x[0] < t1]
+    return sum(v) / len(v) if v else None
+
 def one(a, mins, p, now):
     W = mins * 60; key = f"{a}{mins}"; ts = int(now // W * W); tau = now - ts; hist = RT["px"][a]
     w = RT["win"].get(key)
     if not w or w["ts"] != ts:
         w = window(a, mins, ts)
         if not w: return
-        w["p0"] = p if tau < 8 else p0_candle(a, ts)
-        RT["win"][key] = w; RT["seen"][key] = [x[1] for x in hist if x[0] >= ts]
-    else:
-        RT["seen"][key].append(p)
-    lo, hi = (20, 280) if mins == 5 else (60, 840)
+        n_pre = sum(1 for x in hist if ts - 60 <= x[0] < ts)
+        w["p0"] = avg(hist, ts - 60, ts) if n_pre >= 60 / EVERY * 0.7 else None   # (v1.2) старт = средняя за 60 с до окна
+        RT["win"][key] = w
+    lo, hi = (15, W - 4)
     if w.get("p0") is None or not (lo <= tau <= hi) or len(hist) < 200: return
     r = [y[1] - x[1] for x, y in zip(hist, hist[1:]) if 0 < y[0] - x[0] < 2 * EVERY]
     if len(r) < 100: return
-    sig = st.pstdev(r) / math.sqrt(EVERY)
-    seen = RT["seen"][key]; A = sum(seen) / len(seen); Ln = W - tau
-    mu = (tau * A + Ln * p) / W; sd = math.hypot((Ln / W) * sig * math.sqrt(max(Ln, 1) / 3), BASIS * p)
-    pm = min(0.98, max(0.02, Phi((mu - w["p0"]) / sd)))
+    sig = st.pstdev(r) / math.sqrt(EVERY)                   # $ за секунду
+    T1 = W - 60                                             # с этого момента копится итоговая средняя
+    if tau < T1:
+        mu = p; sd = sig * math.sqrt((T1 - tau) + 60 / 3)
+    else:
+        k = tau - T1; A = avg(hist, ts + T1, now + 0.01) or p; Ln = W - tau
+        mu = (k * A + Ln * p) / 60; sd = (Ln / 60) * sig * math.sqrt(max(Ln, 1) / 3)
+    sd = math.hypot(sd, BASIS * p)
+    pm = min(0.995, max(0.005, Phi((mu - w["p0"]) / sd)))
     (au, su), bu = best_ask(w["up"]); (ad, sd_), bdn = best_ask(w["down"])
     if au and bu and not w.get("cal_done") and tau > W / 2:
         L["cal"] = (L["cal"] + [{"id": w["id"], "ts": ts, "end": ts + W, "a": key, "pm": round(pm, 4), "mid": round((au + bu) / 2, 4)}])[-5000:]
@@ -109,7 +121,7 @@ def one(a, mins, p, now):
         fee = FEE_RATE * ask * (1 - ask)
         if pr - ask - fee >= MARG and size * ask >= USD:
             L["open"].append({"id": w["id"], "ts": ts, "end": ts + W, "a": key, "side": side, "ask": ask, "fee": round(fee, 5), "pm": round(pr, 4),
-                              "tau": round(tau), "t": int(now), "px": p, "p0": w["p0"]})
+                              "tau": round(tau), "t": int(now), "px": p, "p0": round(w["p0"], 6), "v": 2})
             w["traded"] = 1
             break
 
@@ -143,6 +155,12 @@ def stats():
     for x in d:
         v = by.setdefault(x.get("a", "btc5"), []); v.append(x["ret"])
     out["по_рынкам"] = {k: {"сделок": len(v), "на_$1_%": round(st.mean(v) * 100, 1)} for k, v in sorted(by.items())}
+    d2 = [x for x in d if x.get("v") == 2]
+    if d2:
+        late = [x["ret"] for x in d2 if x["tau"] >= (x["end"] - x["ts"]) - 60]; early = [x["ret"] for x in d2 if x["tau"] < (x["end"] - x["ts"]) - 60]
+        out["модель_v2"] = {"сделок": len(d2), "на_$1_%": round(st.mean(x["ret"] for x in d2) * 100, 2),
+                            "последняя_минута": [len(late), round(st.mean(late) * 100, 1) if late else None],
+                            "раньше": [len(early), round(st.mean(early) * 100, 1) if early else None]}
     if d:
         rs = [x["ret"] for x in d]
         out.update({"на_$1_%": round(st.mean(rs) * 100, 2), "выигрышей_%": round(sum(x["win"] for x in d) / len(d) * 100, 1),
@@ -160,6 +178,9 @@ def brief():
     t = f"{VERSION}. С {lt(L.get('start', time.time()))}: бумажных сделок {s['сделок']}, открыто {s['открыто']}."
     if s.get("на_$1_%") is not None:
         t += f"\nИтог {s['итог_$']:+.2f}$ (по ${USD:g}), {s['на_$1_%']:+.2f}% на $1" + (f" (95% ДИ {s['ДИ95_%'][0]:+.1f}…{s['ДИ95_%'][1]:+.1f}%)" if s.get("ДИ95_%") else "") + f", выигрышей {s['выигрышей_%']}%."
+    if s.get("модель_v2"):
+        v = s["модель_v2"]; t += (f"\nМодель v2 (правило 60-с TWAP): {v['сделок']} сд., {v['на_$1_%']:+.2f}% на $1; последняя минута {v['последняя_минута'][0]} сд. "
+                                  f"{v['последняя_минута'][1]}%, раньше {v['раньше'][0]} сд. {v['раньше'][1]}%")
     if s.get("по_рынкам"):
         t += "\nПо рынкам: " + ", ".join(f"{k} {v['сделок']} сд. {v['на_$1_%']:+.1f}%" for k, v in s["по_рынкам"].items())
     if s.get("Brier_модель") is not None:
