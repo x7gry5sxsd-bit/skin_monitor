@@ -77,6 +77,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xrelay не загрузился")
 try:
+    import xonchain  # служебная страница /onchain: чтение Etherscan с ключом из Render (для исследования листингов)
+except Exception:
+    logging.getLogger("tm").exception("xonchain не загрузился")
+try:
     import xdelist  # бумага «делистинг в Корее → шорт на Gate»: объявления Upbit, вход в день объявления, ничего не торгует
 except Exception:
     logging.getLogger("tm").exception("xdelist не загрузился")
