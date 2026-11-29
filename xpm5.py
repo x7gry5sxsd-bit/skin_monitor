@@ -35,7 +35,7 @@ LOCK = threading.RLock()
 
 def say(t): mm.tg("🧪₿5м Polymarket [бумага]: " + t)
 def Phi(x): return 0.5 * (1 + math.erf(x / math.sqrt(2)))
-def lt(t): return time.strftime("%d.%m %H:%M", time.gmtime(t + 8 * 3600))
+def lt(t): return time.strftime("%d.%m %H:%M", time.gmtime(t + 3600))
 
 def load():
     r = xpaper.q("SELECT js FROM paper_xarb WHERE id = 'pm5_v1'", fetch=True)

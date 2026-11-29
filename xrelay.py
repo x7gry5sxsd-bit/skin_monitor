@@ -40,7 +40,7 @@ def nyt(d, hh, mm_=0):
     return int(dt.datetime(d.year, d.month, d.day, hh, mm_, tzinfo=NY).timestamp())
 
 def lt(t):
-    return time.strftime("%d.%m %H:%M", time.gmtime(t + 8 * 3600))
+    return time.strftime("%d.%m %H:%M", time.gmtime(t + 3600))
 
 def candle(contract, t):
     """Часовая свеча, начинающаяся в t: (open, close) или None."""

@@ -121,7 +121,7 @@ class Skip(Exception):
     pass
 
 def lt(t=None, f="%d.%m %H:%M"):
-    return time.strftime(f, time.gmtime((time.time() if t is None else t) + 8 * 3600))
+    return time.strftime(f, time.gmtime((time.time() if t is None else t) + 3600))
 
 def say(text, live=None):
     live = LIVE if live is None else live

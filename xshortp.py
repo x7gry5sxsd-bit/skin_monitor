@@ -498,11 +498,11 @@ def rule_split(kind=None, src=None):
 def brief():
     """Короткая сводка для копирования: 15–20 строк."""
     hist = [e for v in (P.get("retro") or {}).values() for e in v.get("ev", [])]
-    L = [f"📉 {VERSION}, {time.strftime('%d.%m %H:%M', time.gmtime(time.time() + 8 * 3600))} (бумага)",
+    L = [f"📉 {VERSION}, {time.strftime('%d.%m %H:%M', time.gmtime(time.time() + 3600))} (бумага)",
          f"Правило «уже падает»: ниже максимума часа ≥{RULE_DH1*100:g}%, рост за сутки <{RULE_MAX24*100:g}%"]
     if P.get("gate_since"):                            # v2.8: с какого момента цены Gate
         ng = sum(1 for e in _src() if e.get("src") == "gate" and e["kind"] != CTRL)
-        L.append(f"Цены: фьючерсы Gate с {time.strftime('%d.%m %H:%M', time.gmtime(P['gate_since'] + 8 * 3600))} "
+        L.append(f"Цены: фьючерсы Gate с {time.strftime('%d.%m %H:%M', time.gmtime(P['gate_since'] + 3600))} "
                  f"(событий по Gate: {ng}), до этого — MEXC; итоги общие, комиссия {FEE * 100:g}%")
     for title, kind, src in (("История аллокатора", RKIND, hist), ("  случайные к ней", RCTRL, hist),
                              ("Кандидаты", CKIND, None), ("Окна и всплески", None, None), ("Случайные", CTRL, None),
@@ -530,7 +530,7 @@ def brief():
         log.exception("xshortp var_lines")
         L.append(f"Варианты: ошибка {str(x)[:80]}")
     ix = fc_index()
-    now_c = [f"{e['coin']} {time.strftime('%H:%M', time.gmtime(e['t'] + 8 * 3600))}"
+    now_c = [f"{e['coin']} {time.strftime('%H:%M', time.gmtime(e['t'] + 3600))}"
              + (" ✅" if rule_ok(e) else " ❌" if rule_ok(e) is False else "")
              + (lambda f: f" [{f['тейков %']}% тейков из {f['похожих']}]" if f and f["похожих"] >= FC_MIN else "")(
                  forecast(e, ix))
@@ -583,7 +583,7 @@ def long_table():
 
 def long_page():
     es = long_events()
-    ev = [{"монета": e["coin"], "вид": e["kind"], "время": time.strftime("%d.%m %H:%M", time.gmtime(e["t"] + 8 * 3600)),
+    ev = [{"монета": e["coin"], "вид": e["kind"], "время": time.strftime("%d.%m %H:%M", time.gmtime(e["t"] + 3600)),
            "рост_24ч_до_%": round(e["pre"]["ch24"] * 100, 1),
            "вверх_мин": {k: e["sl"].get(k) for k in ("0.02", "0.03", "0.05")},
            "вниз_мин": {"0.02": e["tp"].get("0.02"), **{k: (e.get("dn") or {}).get(k) for k in ("0.03", "0.05")}},
@@ -790,13 +790,13 @@ def retro_page():
     for key, v in sorted(R.items(), key=lambda kv: int(kv[0].split(":")[1])):
         coin, t0 = key.split(":")[0], int(key.split(":")[1])
         if v.get("err"):
-            rows.append({"монета": coin, "заход": time.strftime("%d.%m %H:%M", time.gmtime(t0 + 8 * 3600)),
+            rows.append({"монета": coin, "заход": time.strftime("%d.%m %H:%M", time.gmtime(t0 + 3600)),
                          "ошибка": v["err"]})
             continue
         e = v["ev"][0]
         f = lambda x: None if x is None else round(x * 100, 2)
         ns = nostop(e, 0.005, 10)
-        rows.append({"монета": coin, "заход": time.strftime("%d.%m %H:%M", time.gmtime(t0 + 8 * 3600)),
+        rows.append({"монета": coin, "заход": time.strftime("%d.%m %H:%M", time.gmtime(t0 + 3600)),
                      "держали_ч": e.get("hold_h"), "ещё_держим": e.get("held_now"),
                      "шорт_за_удержание_%": f(e.get("r_hold")),
                      "шорт_1ч_%": f(e["r"].get("1")), "шорт_4ч_%": f(e["r"].get("4")),
@@ -1316,7 +1316,7 @@ def shortp_page():
                     "без_стопа_случайные": nostop_table(CTRL),
                     "тейк_стоп_сигналы": tpsl_table(), "тейк_стоп_всплески": tpsl_table("всплеск"),
                     "тейк_стоп_случайные": tpsl_table(CTRL),
-                    "индекс_рынка": {"с": time.strftime("%d.%m %H:%M", time.gmtime(ix.get("since", 0) + 8 * 3600)),
+                    "индекс_рынка": {"с": time.strftime("%d.%m %H:%M", time.gmtime(ix.get("since", 0) + 3600)),
                                      "уровень": round(ix.get("lvl", 1.0), 4)},
                     "открыто": len(P.get("open", [])),
                     "аллокатор_с_сегодня": {"итог": summary(AKIND), "без_стопа": nostop_table(AKIND),

@@ -60,7 +60,7 @@ REFS = ("mark", "index")                               # (v1.1) справедл
 LOCK = threading.Lock()
 
 def lt(t=None, f="%d.%m %H:%M"):
-    return time.strftime(f, time.gmtime((time.time() if t is None else t) + 8 * 3600))
+    return time.strftime(f, time.gmtime((time.time() if t is None else t) + 3600))
 
 def fpos(x):
     try:
