@@ -1316,14 +1316,46 @@ def ok():
 # Главное, что меряю, — сколько минут от «увидел рынок» до старта: если 0, ловить нечего.
 PRE_COST = 2 * (0.00075 + 0.002)
 
-def pre_open(src, m, now):
+def pre_open(src, m, now, how="рынок"):
+    if f"{src}|{m}" in (L.get("pre") or {}):               # уже открыт раньше (по кошельку) — не перезаписываю
+        return
     try:
         q = gt_ticker(m.split("-", 1)[1])
     except Exception:
         q = None
-    L.setdefault("pre", {})[f"{src}|{m}"] = {"coin": m.split("-", 1)[1], "src": src, "t": int(now), "px": q["last"] if q else None}
+    L.setdefault("pre", {})[f"{src}|{m}"] = {"coin": m.split("-", 1)[1], "src": src, "t": int(now), "px": q["last"] if q else None, "how": how}
     if q:
-        say(f"🧪 бумага «лонг до старта»: {NAME[src]} добавил {m} — лонг на Gate по {q['last']:.6g}, итог на старте торгов и через 1 ч", live=False)
+        say(f"🧪 бумага «лонг до старта»: {NAME[src]} — {'открыл кошелёк' if how == 'кошелёк' else 'добавил рынок'} {m} — "
+            f"лонг на Gate по {q['last']:.6g}, итог на старте торгов и через 1 ч", live=False)
+
+PRE_WALLET_S = max(10.0, float(env("XUP_PRE_WALLET_S", "20")))
+def pre_wallet_loop():
+    """Bithumb открывает кошелёк (депозиты) новой монеты при объявлении — за часы до торгов. Публичный API, ключ не нужен.
+    Новая монета в assetsstatus без рынка KRW → бумажный лонг на Gate (рано, до пика)."""
+    time.sleep(150)
+    known = None
+    while True:
+        try:
+            a = set((api.S.get("https://api.bithumb.com/public/assetsstatus/ALL", timeout=15).json() or {}).get("data") or {})
+            if a:
+                if known is None:
+                    known = a
+                else:
+                    new = a - known; known |= a
+                    if new:
+                        mk = {x["market"] for x in api.S.get("https://api.bithumb.com/v1/market/all", timeout=15).json() or []}
+                        for c in sorted(new):
+                            if f"KRW-{c}" not in mk:
+                                now = time.time()
+                                with LOCK:
+                                    L.setdefault("pre_wallet", []).append({"coin": c, "t": int(now)})
+                                    L["pre_wallet"] = L["pre_wallet"][-100:]
+                                    say(f"Bithumb открыл кошелёк {c} — рынка KRW ещё нет (похоже на скорый листинг)", live=False)
+                                    pre_open("bithumb", f"KRW-{c}", now, how="кошелёк")
+                                    save()
+        except Exception:
+            log.exception("xupbit pre_wallet")
+        time.sleep(PRE_WALLET_S)
 
 def pre_mark(key, ts, now):
     p = (L.get("pre") or {}).get(key)
@@ -1351,7 +1383,8 @@ def pre_summary():
     if not d:
         return f"Бумага «лонг до старта»: жду первых листингов (сейчас слежу: {len(L.get('pre') or {})})"
     a = [x["ret_a"] for x in d]; b = [x["ret_b"] for x in d]; lead = sorted(x["lead_min"] for x in d)
-    return (f"Бумага «лонг до старта»: листингов {len(d)}, видел рынок за {lead[len(lead) // 2]} мин до старта (медиана); "
+    return (f"Бумага «лонг до старта»: листингов {len(d)} (из них по кошельку Bithumb {sum(x.get('how') == 'кошелёк' for x in d)}), "
+            f"видел за {lead[len(lead) // 2]} мин до старта (медиана); "
             f"лонг до старта {sum(a) / len(a) * 100:+.1f}% (в плюсе {sum(x > 0 for x in a)}), до +1 ч {sum(b) / len(b) * 100:+.1f}%")
 
 def brief():
@@ -1503,3 +1536,4 @@ def upbit_close():
 
 threading.Thread(target=loop, daemon=True).start()   # и при off: новых нет, но открытые ведём до конца
 threading.Thread(target=pump_loop, daemon=True).start()
+threading.Thread(target=pre_wallet_loop, daemon=True).start()   # (v3.1) ранний сигнал листинга Bithumb
