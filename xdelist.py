@@ -17,9 +17,9 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xdelist v1.1 · 29.11"
+VERSION = "xdelist v1.2 · 29.11"
 ON = env("XDL_ON", "1") == "1"
-EVERY = max(15.0, float(env("XDL_EVERY_S", "20")))   # (v1.1) 20 с: листинг важно поймать в первую минуту
+EVERY = max(5.0, float(env("XDL_EVERY_S", "8")))   # (v1.1) 20 с: листинг важно поймать в первую минуту
 USD = float(env("XDL_USD", "300")); LEV = 3
 SL = float(env("XDL_SL", "0.30")); HOLD_D = float(env("XDL_HOLD_D", "7"))
 FRESH_H = 6                                            # объявления старше 6 ч при первом запуске не беру
@@ -97,12 +97,15 @@ def fetch_tg():
             out.append({"id": "tg" + pid.group(1), "title": t[:400], "listed_at": tm.group(1) if tm else None})
     return out, "ок (Telegram)"
 
+API_FAIL = {"n": 0}
 def fetch():
     last = None
-    for u in URLS:
+    for u in (URLS if API_FAIL["n"] < 5 or API_FAIL["n"] % 50 == 0 else []):   # (v1.2) API закрыт — изредка перепроверяю, читаю канал
+        API_FAIL["n"] += 1
         try:
             r = S.get(u, timeout=20)
             if r.status_code == 200:
+                API_FAIL["n"] = 0
                 return list(walk(r.json())), "ок"
             last = f"HTTP {r.status_code}"
         except Exception as e:
@@ -140,15 +143,22 @@ def step(now):
         for coin in coins_of(title):
             if k == "листинг":                         # (v1.1) объявление о листинге → бумажный «лонг до старта» в xupbit
                 xu = sys.modules.get("xupbit")
-                if xu and hasattr(xu, "pre_open") and ("KRW" in title or "원화" in title) and not (first and not fresh):
+                if xu is None: xu = None
+                krw = "KRW" in title or "원화" in title
+                act = ("старое объявление (первый запуск) — не беру" if first and not fresh else
+                       "рынок не KRW (BTC/USDT) — корейского ажиотажа нет, не беру" if not krw else
+                       "уточнение к уже обработанному объявлению" if any(e["coin"] == coin and e["kind"] == "листинг" and now - e["t_seen"] < 86400
+                                                                       and e["action"].startswith("лонг") for e in L["events"]) else None)
+                if act is None and xu and hasattr(xu, "pre_open"):
                     try:
                         with xu.LOCK:
                             xu.pre_open("upbit", f"KRW-{coin}", now, how="объявление")
                             xu.save()
+                        act = f"лонг до старта (бумага) в xupbit, опоздание {round((now - t_ann))} с"
                     except Exception:
-                        log.exception("xdelist → xupbit pre_open")
+                        log.exception("xdelist → xupbit pre_open"); act = "ошибка передачи в xupbit"
                 L["events"] = (L["events"] + [{"t_ann": int(t_ann), "t_seen": int(now), "coin": coin, "kind": k, "title": title[:120],
-                                               "gate": None, "action": "передал в xupbit: лонг до старта (бумага)"}])[-200:]
+                                               "gate": None, "action": act or "xupbit недоступен"}])[-200:]
                 continue
             px = gate_px(coin)
             ev = {"t_ann": int(t_ann), "t_seen": int(now), "coin": coin, "kind": k, "title": title[:120], "gate": px}
