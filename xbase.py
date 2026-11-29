@@ -13,6 +13,11 @@
 #              раз в сутки — не появилась ли монета на Gate (связь «DEX → листинг на бирже»)
 #     odds   — коэффициенты букмекеров (The Odds API, ключ ODDS_API_KEY) на матчи; сравнение с ценой Polymarket из pm_shadow
 #              (xpmpaper) и итогом матча. Лимит 500 запросов в месяц: запрос только перед стартами, не больше XB_ODDS_DAY в сутки.
+#   v2: newmkt — новый рынок на OKX (спот и перп), Bitget, MEXC, Hyperliquid, Coinbase, Kraken, Gate (спот и перп);
+#       ann — объявления о листингах OKX и Bitget (API) и Telegram-каналов XB_TG (по умолчанию binance_announcements);
+#       stable — выпуск/сжигание стейблкоинов ≥ $1 млрд за сутки (DefiLlama); fng — индекс страха и жадности в крайних зонах;
+#       trend — монета вошла в топ-15 трендов CoinGecko (COINGECKO_KEY); wiki — всплеск просмотров Википедии ≥ 2,5×;
+#       tga — счёт Минфина США в ФРС изменился ≥ $75 млрд за день (ликвидность).
 #   Страницы (?t=STATS_TOKEN): /base/brief — коротко (кандидаты, состояние источников), /base — JSON (последние события,
 #   таблица по типам), /base/odds — Polymarket против букмекеров подробно. XB_ON=0 — выкл.
 import os, re, sys, time, json, math, threading, logging, datetime as dt
@@ -25,7 +30,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xbase v1 · 29.11"
+VERSION = "xbase v2 · 29.11"
 ON = env("XB_ON", "1") == "1"
 MIN_N = int(env("XB_MIN_N", "30"))
 CB_THR = float(env("XB_CB_THR", "0.0015"))
@@ -516,6 +521,221 @@ def odds_report(days=30):
     rep["примеры"] = sorted(ms, key=lambda m: -abs((m["bid"] + m["ask"]) / 2 - m["pb"]))[:10]
     return rep
 
+# ---------- v2: листинги на других биржах, объявления, стейблкоины, страх и жадность, тренды, Википедия, Минфин ----------
+MK = {}                                                # биржа → множество тикеров (отдельная строка base_mk, пишется при изменении)
+
+def mk_load():
+    r = xpaper.q("SELECT js FROM paper_xarb WHERE id = 'base_mk'", fetch=True)
+    if r:
+        MK.update({k: set(v) for k, v in json.loads(r[0][0]).items()})
+
+def mk_save():
+    xpaper.q("""INSERT INTO paper_xarb(id, js) VALUES ('base_mk', %s) ON CONFLICT (id) DO UPDATE SET js = EXCLUDED.js""",
+             (json.dumps({k: sorted(v) for k, v in MK.items()}),))
+
+def _base(sym, quotes=("USDT", "USD", "USDC")):
+    for q in quotes:
+        if sym.endswith(q) and len(sym) > len(q):
+            return sym[:-len(q)]
+    return None
+
+def markets_of(ex):
+    if ex == "okx":
+        d = S.get("https://www.okx.com/api/v5/public/instruments", params={"instType": "SPOT"}, timeout=20).json()["data"]
+        return {x["baseCcy"] for x in d if x.get("quoteCcy") in ("USDT", "USD", "USDC") and x.get("state") == "live"}
+    if ex == "okx_perp":
+        d = S.get("https://www.okx.com/api/v5/public/instruments", params={"instType": "SWAP"}, timeout=20).json()["data"]
+        return {x["instFamily"].split("-")[0] for x in d if x.get("state") == "live" and x.get("instFamily", "").endswith("-USDT")}
+    if ex == "bitget":
+        d = S.get("https://api.bitget.com/api/v2/spot/public/symbols", timeout=20).json()["data"]
+        return {x["baseCoin"] for x in d if x.get("quoteCoin") == "USDT" and x.get("status") == "online"}
+    if ex == "mexc":
+        d = S.get("https://api.mexc.com/api/v3/defaultSymbols", timeout=20).json()["data"]
+        return {b for b in (_base(s, ("USDT",)) for s in d) if b}
+    if ex == "hyperliquid":
+        d = S.post("https://api.hyperliquid.xyz/info", json={"type": "meta"}, timeout=20).json()
+        return {x["name"] for x in d.get("universe", []) if not x.get("isDelisted")}
+    if ex == "coinbase":
+        d = S.get("https://api.exchange.coinbase.com/products", timeout=20).json()
+        return {x["base_currency"] for x in d if x.get("quote_currency") in ("USD", "USDC") and x.get("status") == "online"}
+    if ex == "kraken":
+        d = S.get("https://api.kraken.com/0/public/AssetPairs", timeout=20).json()["result"]
+        return {v["wsname"].split("/")[0] for v in d.values() if v.get("wsname", "").endswith(("/USD", "/USDT"))}
+    if ex == "gate":
+        d = S.get(f"{GATE}/spot/currency_pairs", timeout=40).json()
+        return {x["base"] for x in d if x.get("quote") == "USDT" and x.get("trade_status") == "tradable"}
+    if ex == "gate_perp":
+        d = S.get(f"{GATE}/futures/usdt/contracts", timeout=40).json()
+        return {x["name"][:-5] for x in d if x.get("name", "").endswith("_USDT") and not x.get("in_delisting")}
+    raise ValueError(ex)
+
+MK_EX = ["okx", "okx_perp", "bitget", "mexc", "hyperliquid", "coinbase", "kraken", "gate", "gate_perp"]
+
+def src_newmkt(now):
+    """Новый рынок на бирже = листинг уже начался. Первый опрос биржи — только запоминаю."""
+    if not MK:
+        mk_load()
+    ch, errs = False, []
+    for ex in MK_EX:
+        try:
+            cur = markets_of(ex)
+        except Exception as e:
+            errs.append(f"{ex}: {str(e)[:40]}"); continue
+        if len(cur) < 20:
+            errs.append(f"{ex}: мало рынков ({len(cur)})"); continue
+        old = MK.get(ex)
+        if old is not None:
+            new = sorted(cur - old)
+            if len(new) <= 15:                         # больше 15 разом — сбой/смена формата, не листинг
+                for s in new:
+                    add_event(f"nm:{ex}:{s}:{int(now) // 3600}", now, "new_market", ex, s,
+                              {"на_Gate": s in MK.get("gate", set()) or s in MK.get("gate_perp", set())}, now=now)
+        if old != cur:
+            MK[ex] = cur; ch = True
+    if ch:
+        mk_save()
+    if errs:
+        raise RuntimeError("; ".join(errs))
+
+TG_CH = [c.strip() for c in env("XB_TG", "binance_announcements").split(",") if c.strip()]
+ANN_WORDS = ("will list", "to list", "will launch", "launchpool", "hodler airdrop", "perpetual contract", "futures will launch",
+             "will add", "new listing", "listing")
+
+def tickers(text):
+    out = re.findall(r"\(([A-Z0-9]{2,12})\)", text) + re.findall(r"\b([A-Z0-9]{2,12})/(?:USDT|USD|USDC)\b", text) + \
+          re.findall(r"\b([A-Z0-9]{2,12})USDT\b", text)
+    return [t for t in dict.fromkeys(out) if t not in ("USDT", "USDC", "USD", "BTC", "ETH", "BNB", "FDUSD", "TRY", "EUR")][:6]
+
+def tg_posts(ch):
+    r = S.get(f"https://t.me/s/{ch}", timeout=20, headers={"Accept": "text/html"})
+    if r.status_code != 200:
+        raise RuntimeError(f"t.me/{ch} HTTP {r.status_code}")
+    out = []
+    for blk in re.split(r'<div class="tgme_widget_message_wrap', r.text)[1:]:
+        pid = re.search(r'data-post="[^"/]+/(\d+)"', blk)
+        txt = re.search(r'<div class="tgme_widget_message_text[^>]*>(.*?)</div>', blk, re.S)
+        if pid and txt:
+            t = re.sub(r"<[^>]+>", " ", re.sub(r"<br\s*/?>", "\n", txt.group(1))).replace("&amp;", "&")
+            out.append((pid.group(1), t[:500]))
+    return out
+
+def src_ann(now):
+    """Объявления о листингах: OKX и Bitget (API), Binance и др. (публичные Telegram-каналы). Первый опрос — запоминаю."""
+    seen = ST["seen"].setdefault("ann", [])
+    init = ST["seen"].setdefault("ann_init", {})
+    items, errs = [], []
+    try:
+        d = S.get("https://www.okx.com/api/v5/support/announcements", params={"annType": "announcements-new-listings"}, timeout=20).json()
+        items += [("okx", f"okx{x['pTime']}", x["title"]) for x in d["data"][0]["details"]]
+    except Exception as e:
+        errs.append(f"okx: {str(e)[:40]}")
+    try:
+        d = S.get("https://api.bitget.com/api/v2/public/annoucements", params={"language": "en_US", "annType": "coin_listings"}, timeout=20).json()
+        items += [("bitget", f"bg{x['annId']}", x["annTitle"]) for x in d["data"] if "copy" not in x["annTitle"].lower()]
+    except Exception as e:
+        errs.append(f"bitget: {str(e)[:40]}")
+    for ch in TG_CH:
+        try:
+            items += [(f"tg:{ch}", f"{ch}{pid}", txt) for pid, txt in tg_posts(ch)]
+        except Exception as e:
+            errs.append(str(e)[:60])
+    for src, pid, title in items:
+        if pid in seen:
+            continue
+        seen.append(pid)
+        if not init.get(src):
+            continue
+        low = title.lower()
+        if not any(w in low for w in ANN_WORDS):
+            continue
+        sub = src + (":перп" if ("perpetual" in low or "futures" in low) else ":спот")
+        for tk in tickers(title):
+            add_event(f"ann:{pid}:{tk}", now, "listing_ann", sub, tk, {"текст": title[:160]}, now=now)
+    for src in {i[0] for i in items}:
+        init[src] = 1
+    ST["seen"]["ann"] = seen[-3000:]
+    if errs:
+        raise RuntimeError("; ".join(errs))
+
+def src_stable(now):
+    d = S.get("https://stablecoins.llama.fi/stablecoins", params={"includePrices": "false"}, timeout=30).json()["peggedAssets"]
+    top = sorted(d, key=lambda x: -float((x.get("circulating") or {}).get("peggedUSD") or 0))[:15]
+    cur = sum(float((x.get("circulating") or {}).get("peggedUSD") or 0) for x in top)
+    prev = sum(float((x.get("circulatingPrevDay") or {}).get("peggedUSD") or 0) for x in top)
+    ch = cur - prev
+    ST["stable"] = {"всего_$млрд": round(cur / 1e9, 1), "за_сутки_$млрд": round(ch / 1e9, 2), "t": int(now)}
+    if abs(ch) >= float(env("XB_STABLE_D", "1e9")) and cool("stable", now, 20):
+        for sym in ("BTC", "ETH"):
+            add_event(f"stable:{int(now) // 86400}:{sym}", now, "stablecoins", "выпуск" if ch > 0 else "сжигание", sym,
+                      {"за_сутки_$млрд": round(ch / 1e9, 2)}, now=now)
+
+def src_fng(now):
+    d = S.get("https://api.alternative.me/fng/", params={"limit": 1}, timeout=20).json()["data"][0]
+    v = int(d["value"]); s = ST.setdefault("fng", {})
+    first = "v" not in s
+    zone = "страх≤15" if v <= 15 else "жадность≥85" if v >= 85 else None
+    if zone and s.get("zone") != zone and not first:
+        for sym in ("BTC", "ETH"):
+            add_event(f"fng:{zone}:{int(now) // 86400}:{sym}", now, "fear_greed", zone, sym, {"индекс": v}, now=now)
+    s.update(v=v, zone=zone, t=int(now))
+
+def src_trend(now):
+    k = env("COINGECKO_KEY")
+    h = {"x-cg-demo-api-key": k} if k else {}
+    d = S.get("https://api.coingecko.com/api/v3/search/trending", headers=h, timeout=20).json()
+    cur = [(c["item"]["symbol"].upper(), c["item"].get("market_cap_rank")) for c in d.get("coins", [])][:15]
+    prev = set(ST.get("trend", []))
+    if prev:
+        for i, (sym, rk) in enumerate(cur):
+            if sym not in prev and cool(f"trend:{sym}", now, 72):
+                add_event(f"trend:{sym}:{int(now) // 3600}", now, "cg_trending", "вошёл в топ-15", sym,
+                          {"место": i + 1, "ранг_капитализации": rk}, now=now)
+    ST["trend"] = [s for s, _ in cur]
+
+WIKI = {"BTC": "Bitcoin", "ETH": "Ethereum", "DOGE": "Dogecoin", "SOL": "Solana_(blockchain_platform)", "XRP": "XRP_Ledger",
+        "ADA": "Cardano_(blockchain_platform)", "LTC": "Litecoin", "SHIB": "Shiba_Inu_(cryptocurrency)", "DOT": "Polkadot_(cryptocurrency)",
+        "TRX": "Tron_(cryptocurrency)", "AVAX": "Avalanche_(blockchain_platform)", "LINK": "Chainlink_(blockchain)", "XMR": "Monero",
+        "PEPE": "Pepe_(cryptocurrency)", "TON": "Toncoin", "BNB": "Binance", "HBAR": "Hedera_(distributed_ledger)", "XLM": "Stellar_(payment_network)"}
+
+def src_wiki(now):
+    """Раз в сутки: просмотры статей Википедии вчера против медианы 28 дней; ≥ 2,5× — всплеск интереса толпы."""
+    a = time.strftime("%Y%m%d", time.gmtime(now - 31 * 86400)); b = time.strftime("%Y%m%d", time.gmtime(now - 86400))
+    hd = {"User-Agent": "skin_monitor-research/1.0 (contact: research@skin-monitor.example)"}
+    errs, out = [], {}
+    for sym, art in WIKI.items():
+        try:
+            r = S.get(f"https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/{art}/daily/{a}/{b}",
+                      headers=hd, timeout=20)
+            v = [x["views"] for x in r.json().get("items", [])]
+            if len(v) >= 20:
+                med = sorted(v[:-1])[len(v[:-1]) // 2]
+                out[sym] = round(v[-1] / med, 2) if med else None
+                if med and v[-1] >= 2.5 * med and cool(f"wiki:{sym}", now, 72):
+                    add_event(f"wiki:{sym}:{b}", now, "wiki_views", "всплеск ≥2,5×", sym, {"вчера": v[-1], "медиана": med}, now=now)
+            else:
+                errs.append(f"{sym}: {r.status_code}")
+        except Exception as e:
+            errs.append(f"{sym}: {str(e)[:30]}")
+        time.sleep(1.5)
+    ST["wiki"] = out
+    if len(errs) > len(WIKI) // 2:
+        raise RuntimeError("; ".join(errs[:5]))
+
+def src_tga(now):
+    """Счёт Минфина США в ФРС (TGA): резкое падение = деньги уходят в экономику (ликвидность), рост — наоборот."""
+    d = S.get("https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/dts/operating_cash_balance",
+              params={"sort": "-record_date", "page[size]": 20, "filter": "account_type:eq:Treasury General Account (TGA) Opening Balance"},
+              timeout=30).json()["data"]
+    v = [(x["record_date"], float(x["open_today_bal"])) for x in d if x.get("open_today_bal") not in (None, "null")]
+    if len(v) >= 2:
+        (d0, b0), (d1, b1) = v[0], v[1]
+        ST["tga"] = {"дата": d0, "$млрд": round(b0 / 1e3), "за_день_$млрд": round((b0 - b1) / 1e3)}
+        last = ST["seen"].get("tga_d")
+        if last and d0 != last and abs(b0 - b1) >= 75e3:
+            for sym in ("BTC", "ETH"):
+                add_event(f"tga:{d0}:{sym}", now, "tga", "падение" if b0 < b1 else "рост", sym, {"за_день_$млрд": round((b0 - b1) / 1e3)}, now=now)
+        ST["seen"]["tga_d"] = d0
+
 # ---------- итог по типам ----------
 def cost_of(sym, src):
     if src.startswith("dex:"): return 0.02
@@ -556,7 +776,7 @@ def table(days=180):
 def brief():
     t = (f"{VERSION}. Событий записано: " + (", ".join(f"{k} {v}" for k, v in sorted(ST.get("cnt", {}).items())) or "пока нет")
          + f". Ждут отметок цены: {len(PEND)}.")
-    for name in ("kr", "macro", "cb", "deribit", "sec", "dex", "dex_cex", "odds"):
+    for name, _, _ in SRC:
         last = ST["last"].get(name); err = ST["err"].get(name)
         t += f"\n· {name}: {'опрошен ' + lt(last) if last else 'ещё не опрашивал'}" + (f" — ОШИБКА: {err}" if err else "")
     cb = ST.get("cb", {})
@@ -565,6 +785,14 @@ def brief():
     for cur, v in (ST.get("dv") or {}).items():
         if "dvol" in v:
             t += f"\nDVOL {cur} {v['dvol']:.1f} (за час {v['1h_%']:+.1f}%, за сутки {v['24h_%']:+.1f}%), фандинг 8ч {v.get('funding_8h_%', 0):+.4f}%."
+    if ST.get("stable"):
+        t += f"\nСтейблкоины: ${ST['stable']['всего_$млрд']} млрд, за сутки {ST['stable']['за_сутки_$млрд']:+} млрд."
+    if ST.get("fng"):
+        t += f"\nСтрах и жадность: {ST['fng'].get('v')}."
+    if ST.get("tga"):
+        t += f"\nСчёт Минфина (TGA): ${ST['tga']['$млрд']} млрд, за день {ST['tga']['за_день_$млрд']:+} млрд."
+    if MK:
+        t += "\nСлежу за рынками: " + ", ".join(f"{k} {len(v)}" for k, v in MK.items()) + "."
     if ST.get("odds_left") is not None:
         t += f"\nThe Odds API: осталось {ST['odds_left']} запросов в месяце, сегодня {sum(ST['odds_day'].values())} из {ODDS_DAY}."
     try:
@@ -593,7 +821,9 @@ def brief():
 
 # ---------- цикл ----------
 SRC = [("kr", src_kr, 30), ("cb", src_cb, 60), ("deribit", src_deribit, 300), ("sec", src_sec, 900), ("dex", src_dex, 600),
-       ("macro", src_macro, 6 * 3600), ("dex_cex", src_dex_cex, 86400), ("odds", src_odds, 300)]
+       ("macro", src_macro, 6 * 3600), ("dex_cex", src_dex_cex, 86400), ("odds", src_odds, 300),
+       ("newmkt", src_newmkt, 300), ("ann", src_ann, 60), ("stable", src_stable, 3600), ("fng", src_fng, 3600),
+       ("trend", src_trend, 1800), ("wiki", src_wiki, 86400), ("tga", src_tga, 6 * 3600)]
 
 def loop():
     time.sleep(120)

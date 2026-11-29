@@ -115,7 +115,8 @@ def data_keys():
     if not _ok():
         return "forbidden", 403
     out = {}
-    names = ["ODDS_API_KEY", "FRED_API_KEY", "HELIUS_API_KEY", "ETHERSCAN_KEY", "PKLIST_TOKEN"]
+    names = ["ODDS_API_KEY", "FRED_API_KEY", "HELIUS_API_KEY", "ETHERSCAN_KEY", "COINGECKO_KEY", "CMC_KEY", "FINNHUB_KEY",
+             "ALPHAVANTAGE_KEY", "BLS_KEY", "GITHUB_TOKEN", "PKLIST_TOKEN"]
     for n in names:
         out[n] = {"есть": bool(_key(n)), "длина": len(_key(n))}
     if _key("ODDS_API_KEY"):
@@ -151,4 +152,25 @@ def data_keys():
             out["ETHERSCAN_KEY"]["ответ"] = r.status_code
         except Exception as e:
             out["ETHERSCAN_KEY"]["ответ"] = _clean(e, _key("ETHERSCAN_KEY"))
+    tests = {  # (v2) дешёвые проверочные запросы для новых ключей
+        "COINGECKO_KEY": lambda k: requests.get("https://api.coingecko.com/api/v3/ping", headers={"x-cg-demo-api-key": k}, timeout=20),
+        "CMC_KEY": lambda k: requests.get("https://pro-api.coinmarketcap.com/v1/key/info", headers={"X-CMC_PRO_API_KEY": k}, timeout=20),
+        "FINNHUB_KEY": lambda k: requests.get("https://finnhub.io/api/v1/quote", params={"symbol": "AAPL", "token": k}, timeout=20),
+        "ALPHAVANTAGE_KEY": lambda k: requests.get("https://www.alphavantage.co/query", params={"function": "GLOBAL_QUOTE", "symbol": "IBM", "apikey": k}, timeout=20),
+        "BLS_KEY": lambda k: requests.post("https://api.bls.gov/publicAPI/v2/timeseries/data/", json={"seriesid": ["CUSR0000SA0"], "registrationkey": k}, timeout=20),
+        "GITHUB_TOKEN": lambda k: requests.get("https://api.github.com/rate_limit", headers={"Authorization": "Bearer " + k}, timeout=20),
+    }
+    for n, f in tests.items():
+        k = _key(n)
+        if not k:
+            continue
+        try:
+            r = f(k)
+            out[n]["ответ"] = r.status_code
+            body = r.text[:400]
+            bad = ("Invalid" in body or "invalid" in body or "error" in body.lower()[:200] and n in ("ALPHAVANTAGE_KEY", "BLS_KEY"))
+            if r.status_code != 200 or bad:
+                out[n]["текст"] = _clean(body, k)
+        except Exception as e:
+            out[n]["ответ"] = _clean(e, k)
     return jsonify(out)

@@ -98,6 +98,23 @@ def close_pos(p, now, q):
     nt["n"] += 1; nt["pnl"] = round(nt["pnl"] + d["pnl"], 2); nt["win"] += r > 0; nt["sum_ret"] = round(nt["sum_ret"] + r, 5)
     say(f"закрыт {key} ({p['ev']}): {r * 100:+.2f}% = {d['pnl']:+.2f}$ на ${USD * LEV:g}")
 
+def bls_cpi():
+    """Последний месяц CPI (с сезонной поправкой): общий и без еды и энергии, % к прошлому месяцу."""
+    k = env("BLS_KEY")
+    body = {"seriesid": ["CUSR0000SA0", "CUSR0000SA0L1E"], "startyear": str(time.gmtime().tm_year - 1), "endyear": str(time.gmtime().tm_year)}
+    if k:
+        body["registrationkey"] = k
+    d = S.post("https://api.bls.gov/publicAPI/v2/timeseries/data/", json=body, timeout=20).json()
+    out = {}
+    for s_ in d["Results"]["series"]:
+        xs = sorted(s_["data"], key=lambda x: (x["year"], x["period"]))
+        if len(xs) >= 2:
+            a, b = float(xs[-1]["value"]), float(xs[-2]["value"])
+            out["общий_м/м_%" if s_["seriesID"] == "CUSR0000SA0" else "базовый_м/м_%"] = round((a / b - 1) * 100, 2)
+            out["месяц"] = f"{xs[-1]['year']}-{xs[-1]['period']}"
+            out["period_t"] = int(xs[-1]["year"]) * 100 + int(xs[-1]["period"][1:])
+    return out
+
 def due(e, name, t_target, now):
     """Действие name в момент t_target: True — сделать сейчас; пропуск, если опоздал."""
     st = e.setdefault("act", {})
@@ -125,6 +142,11 @@ def step(now):
             return qs[c]
         # правило 2: лонг за PRE_M мин до объявления, выход за 1 мин
         rule2 = "перед ФРС" if kind == "FOMC" else "перед CPI"
+        if kind == "CPI" and "bls_prev_period" not in e and now < t:
+            try:
+                e["bls_prev_period"] = (bls_cpi() or {}).get("period_t", 0)
+            except Exception:
+                e["bls_prev_period"] = 0
         if due(e, "pre_in", t - PRE_M * 60, now):
             for c in COINS:
                 open_pos(rule2, key, c, 1, now, q(c), f"(выход в {lt(t - 60, '%H:%M')} Иркутск)")
@@ -138,6 +160,15 @@ def step(now):
         # спред в первые 10 минут
         if t <= now <= t + 600 and (not e["spr"] or now - e["spr"][-1][0] >= 20):
             e["spr"].append([int(now)] + [q(c)["spr_bp"] for c in COINS])
+        # (v1) цифры CPI из BLS (ключ BLS_KEY): месяц к месяцу, общий и базовый — чтобы потом сверить ход цены с самой цифрой
+        if kind == "CPI" and t + 30 <= now <= t + 900 and "bls" not in e and now - e.get("bls_try", 0) >= 30:
+            e["bls_try"] = int(now)
+            try:
+                v = bls_cpi()
+                if v and v.get("period_t", 0) > e.get("bls_prev_period", 0) and now - t < 900:
+                    e["bls"] = v
+            except Exception:
+                log.exception("xmacro bls")
         # правило 1: CPI-продолжение
         if kind == "CPI" and due(e, "cont_in", t + ENT_M * 60, now):
             for c in COINS:
@@ -181,6 +212,8 @@ def brief():
         if sp:
             mx = [max(r[i + 1] for r in sp) for i in range(len(COINS))]
             t += f"\n{k}: спред в первые 10 мин до " + ", ".join(f"{c} {m:.1f} б.п." for c, m in zip(COINS, mx))
+        if e.get("bls"):
+            t += f"\n{k}: CPI {e['bls'].get('месяц')} — общий {e['bls'].get('общий_м/м_%')}%, базовый {e['bls'].get('базовый_м/м_%')}% м/м"
         for c, s in (e.get("cont") or {}).items():
             t += f"\n{k} {c}: {s}"
     return t
