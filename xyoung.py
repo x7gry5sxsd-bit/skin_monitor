@@ -50,7 +50,7 @@ M = {"err": "", "last": 0}
 LOCK = threading.Lock()
 
 def lt(t=None, f="%d.%m %H:%M"):
-    return time.strftime(f, time.gmtime((t if t is not None else time.time()) + 8 * 3600))
+    return time.strftime(f, time.gmtime((t if t is not None else time.time()) + 3600))
 
 def get(path, **params):
     r = requests.get(GT + path, params=params, timeout=20)

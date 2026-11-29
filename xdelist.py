@@ -34,7 +34,7 @@ L = {}
 LOCK = threading.RLock()
 
 def lt(t, f="%d.%m %H:%M"):
-    return time.strftime(f, time.gmtime(t + 8 * 3600))
+    return time.strftime(f, time.gmtime(t + 3600))
 
 def say(text):
     mm.tg("🧪🇰🇷⛔ Делистинг [бумага]: " + text)

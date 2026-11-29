@@ -37,7 +37,7 @@ L = {}
 LOCK = threading.RLock()
 
 def lt(t, f="%d.%m %H:%M"):
-    return time.strftime(f, time.gmtime(t + 8 * 3600))
+    return time.strftime(f, time.gmtime(t + 3600))
 
 def say(text):
     mm.tg("🧪🇺🇸 Макро [бумага]: " + text)
@@ -149,7 +149,7 @@ def step(now):
                 e["bls_prev_period"] = 0
         if due(e, "pre_in", t - PRE_M * 60, now):
             for c in COINS:
-                open_pos(rule2, key, c, 1, now, q(c), f"(выход в {lt(t - 60, '%H:%M')} Иркутск)")
+                open_pos(rule2, key, c, 1, now, q(c), f"(выход в {lt(t - 60, '%H:%M')} Франкфурт)")
         if due(e, "pre_out", t - 60, now):
             for p in [p for p in L["open"] if p["ev"] == key and p["rule"] == rule2]:
                 close_pos(p, now, q(p["coin"])); L["open"].remove(p)
@@ -201,7 +201,7 @@ def brief():
     if L.get("plan_err"):
         t += f"\nРасписание: {L['plan_err']}"
     nxt = [p for p in L.get("plan", []) if p["t"] > now][:4]
-    t += "\nБлижайшие: " + (", ".join(f"{p['kind']} {lt(p['t'])} (Иркутск)" for p in nxt) or "нет в расписании")
+    t += "\nБлижайшие: " + (", ".join(f"{p['kind']} {lt(p['t'])} (Франкфурт)" for p in nxt) or "нет в расписании")
     for k, v in sorted((L.get("net") or {}).items()):
         t += (f"\n{k}: сделок {v['n']}, в плюсе {v['win']}, средний ход {v['sum_ret'] / max(1, v['n']) * 100:+.2f}%, "
               f"итог {v['pnl']:+.2f}$")

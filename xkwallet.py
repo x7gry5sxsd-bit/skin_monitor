@@ -36,7 +36,7 @@ L = {}
 LOCK = threading.RLock()
 
 def lt(t=None, f="%d.%m %H:%M"):
-    return time.strftime(f, time.gmtime((time.time() if t is None else t) + 8 * 3600))
+    return time.strftime(f, time.gmtime((time.time() if t is None else t) + 3600))
 
 def say(text):
     mm.tg("🧪🇰🇷 Ввод/вывод Bithumb [бумага]: " + text)

@@ -109,7 +109,7 @@ def snapshot():
     return {"total": total, "usdt_spot": round(usdt, 2), "coins": round(coins, 2), "futures": round(fut, 2),
             "futures_by_exchange": {k: round(v, 2) for k, v in fu.items()}, "spot": detail, "errors": errors,
             "start": B["start"], "since_start": round(total - B["start"], 2),
-            "start_date": time.strftime("%d.%m %H:%M", time.gmtime(B["start_t"] + 8 * 3600))}
+            "start_date": time.strftime("%d.%m %H:%M", time.gmtime(B["start_t"] + 3600))}
 
 def text():
     try:

@@ -97,6 +97,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xmacro не загрузился")
 try:
+    import xedge  # оценщик исходов Polymarket: Pinnacle и Kalshi против цены рынка, счёт по каждому источнику; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xedge не загрузился")
+try:
     import xdata  # служебные страницы /data/*: чтение The Odds API, FRED, Helius с ключами из Render, ничего не торгует
 except Exception:
     logging.getLogger("tm").exception("xdata не загрузился")

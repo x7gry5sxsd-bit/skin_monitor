@@ -207,7 +207,7 @@ class Skip(Exception):
     pass
 
 def lt(t=None, f="%d.%m %H:%M"):
-    return time.strftime(f, time.gmtime((time.time() if t is None else t) + 8 * 3600))
+    return time.strftime(f, time.gmtime((time.time() if t is None else t) + 3600))
 
 def say(text, live=None):
     live = LIVE if live is None else live
@@ -1186,7 +1186,7 @@ def step(now):
                 end = maint_end_ts(x.end)
                 if s_.get("maint") != x.end:
                     s_["maint"], s_["warn_t"] = x.end, int(now)
-                    say(f"🔧 {NAME[src]} на техработах" + (f" до {x.end[11:16]} по Корее ({lt(end, '%H:%M')} по Иркутску)"
+                    say(f"🔧 {NAME[src]} на техработах" + (f" до {x.end[11:16]} по Корее ({lt(end, '%H:%M')} по Франкфурту)"
                                                            if end else "") +
                         " — новые листинги там не ловлю; рынки, добавленные за это время, поймаю после возврата")
                 if end and now < end + 1800:           # окно ещё не прошло (+30 мин запаса) — не тревожим

@@ -39,7 +39,7 @@ L = {}
 LOCK = threading.RLock()
 
 def lt(t=None, f="%d.%m %H:%M"):
-    return time.strftime(f, time.gmtime((time.time() if t is None else t) + 8 * 3600))
+    return time.strftime(f, time.gmtime((time.time() if t is None else t) + 3600))
 
 def say(text):
     mm.tg("🧪 Толпа против крупных [бумага]: " + text)
@@ -201,7 +201,7 @@ def summary():
 
 def brief():
     out = [f"🧪 {VERSION} — бумага, {lt(None)}. {3 * PER} лонгов + {3 * PER} шортов, пересборка раз в сутки в "
-           f"{(HOUR_UTC + 8) % 24:02d}:00 (Иркутск)", summary()]
+           f"{(HOUR_UTC + 1) % 24:02d}:00 (Франкфурт)", summary()]
     p = L.get("port")
     if p:
         try:

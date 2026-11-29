@@ -50,7 +50,7 @@ LOCK = threading.RLock()
 TICK = 15
 
 def lt(t, f="%d.%m %H:%M"):
-    return time.strftime(f, time.gmtime(t + 8 * 3600))
+    return time.strftime(f, time.gmtime(t + 3600))
 
 # ---------- база ----------
 def init_db():
