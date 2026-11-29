@@ -1240,7 +1240,8 @@ def step(now):
         try:
             try_open(e, q, now)
             pp = L["pos"].get(e["coin"]) or {}
-            e["action"] = "шорт" if pp.get("seen") or pp.get("mode") == "paper" else "ордер отправлен, позиции не видно"
+            e["action"] = "шорт" if pp.get("seen") or pp.get("mode") == "paper" else \
+                ("ордер отправлен, позиции не видно" + (f" — ответ Gate: {pp['open_err']}" if pp.get("open_err") else ""))
         except Skip as x:
             e["action"] = f"пропуск: {x}"
             say(f"{NAME[src]} {m}: торги начались, но не захожу — {x}" + (f" (на Gate {q['last']:.6g}, пишу на бумагу)" if q else ""))
