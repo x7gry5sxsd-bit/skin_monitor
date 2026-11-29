@@ -85,6 +85,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xdelist не загрузился")
 try:
+    import xpm5  # бумага Polymarket «BTC вверх/вниз за 5 минут»: модель по средней цене против реального стакана, ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xpm5 не загрузился")
+try:
     import xpoly  # бумага + алерты: Polymarket «коснётся ли цена K сегодня» — покупка «НЕТ», когда толпа переплачивает за «ДА»
 except Exception:
     logging.getLogger("tm").exception("xpoly не загрузился")
