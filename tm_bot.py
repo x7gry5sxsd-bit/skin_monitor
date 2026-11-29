@@ -89,6 +89,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xpm5 не загрузился")
 try:
+    import xdata  # служебные страницы /data/*: чтение The Odds API, FRED, Helius с ключами из Render, ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xdata не загрузился")
+try:
     import xpoly  # бумага + алерты: Polymarket «коснётся ли цена K сегодня» — покупка «НЕТ», когда толпа переплачивает за «ДА»
 except Exception:
     logging.getLogger("tm").exception("xpoly не загрузился")
