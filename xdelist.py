@@ -8,7 +8,7 @@
 #   как только увидел), $XDL_USD (300) ×3, стоп +XDL_SL (30%), выход через XDL_HOLD_D (7) дней. Итог после комиссии 0,075% ×2
 #   и проскальзывания. Если API объявлений с сервера закрыт — это видно на странице (связь: ошибка), сделок не будет.
 #   Страницы (?t=STATS_TOKEN): /delist — всё (JSON), /delist/brief — коротко (&tg=1 — в Telegram). XDL_ON=0 — выкл.
-import os, re, time, json, threading, logging, datetime as dt
+import os, re, sys, time, json, threading, logging, datetime as dt
 import requests
 from flask import jsonify, request
 import mm_scanner as mm
@@ -17,15 +17,16 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xdelist v1 · 29.11"
+VERSION = "xdelist v1.1 · 29.11"
 ON = env("XDL_ON", "1") == "1"
-EVERY = max(30.0, float(env("XDL_EVERY_S", "60")))
+EVERY = max(15.0, float(env("XDL_EVERY_S", "20")))   # (v1.1) 20 с: листинг важно поймать в первую минуту
 USD = float(env("XDL_USD", "300")); LEV = 3
 SL = float(env("XDL_SL", "0.30")); HOLD_D = float(env("XDL_HOLD_D", "7"))
 FRESH_H = 6                                            # объявления старше 6 ч при первом запуске не беру
 TAKER, SLIP = 0.00075, 0.001
 URLS = ["https://api-manager.upbit.com/api/v1/announcements?os=web&page=1&per_page=30&category=trade",
         "https://api-manager.upbit.com/api/v1/announcements?os=web&page=1&per_page=30"]
+TG_CH = env("XDL_TG", "upbit_news")                   # (v1.1) официальный Telegram-канал Upbit — публичная веб-страница t.me/s/<канал>
 GATE = "https://api.gateio.ws/api/v4/futures/usdt"
 log = logging.getLogger("xdelist")
 S = requests.Session(); S.headers.update({"User-Agent": "Mozilla/5.0", "Accept": "application/json", "Origin": "https://upbit.com", "Referer": "https://upbit.com/"})
@@ -72,12 +73,29 @@ def ts_of(n):
     return None
 
 def kind_of(title):
+    if "신규 거래지원" in title or "신규 디지털 자산 거래지원" in title: return "листинг"
     if "거래지원 종료" in title or "거래 지원 종료" in title: return "делистинг"
     if "유의 종목 지정" in title or "유의종목 지정" in title: return "предупреждение"
     return None
 
 def coins_of(title):
     return [c for c in re.findall(r"\(([A-Z0-9]{2,12})\)", title) if c not in ("KRW", "BTC", "USDT")]
+
+def fetch_tg():
+    """(v1.1) Публичная страница канала t.me/s/upbit_news: последние ~20 сообщений, без входа в аккаунт."""
+    r = S.get(f"https://t.me/s/{TG_CH}", timeout=20, headers={"Accept": "text/html"})
+    if r.status_code != 200:
+        return None, f"Telegram HTTP {r.status_code}"
+    out = []
+    for blk in re.split(r'<div class="tgme_widget_message_wrap', r.text)[1:]:
+        pid = re.search(r'data-post="[^"/]+/(\d+)"', blk)
+        txt = re.search(r'<div class="tgme_widget_message_text[^>]*>(.*?)</div>', blk, re.S)
+        tm = re.search(r'<time[^>]*datetime="([^"]+)"', blk)
+        if pid and txt:
+            t = re.sub(r"<br\s*/?>", "\n", txt.group(1)); t = re.sub(r"<[^>]+>", "", t)
+            t = t.replace("&amp;", "&").replace("&quot;", '"').replace("&#39;", "'")
+            out.append({"id": "tg" + pid.group(1), "title": t[:400], "listed_at": tm.group(1) if tm else None})
+    return out, "ок (Telegram)"
 
 def fetch():
     last = None
@@ -89,6 +107,13 @@ def fetch():
             last = f"HTTP {r.status_code}"
         except Exception as e:
             last = str(e)[:80]
+    try:                                               # (v1.1) API закрыт защитой — читаю официальный канал Upbit
+        items, st = fetch_tg()
+        if items is not None:
+            return items, f"{st}; API: {last}"
+        last = f"{last}; {st}"
+    except Exception as e:
+        last = f"{last}; Telegram: {str(e)[:60]}"
     return None, last
 
 def gate_px(coin):
@@ -113,6 +138,18 @@ def step(now):
         L["seen"][nid] = int(now)
         fresh = (now - t_ann) < FRESH_H * 3600
         for coin in coins_of(title):
+            if k == "листинг":                         # (v1.1) объявление о листинге → бумажный «лонг до старта» в xupbit
+                xu = sys.modules.get("xupbit")
+                if xu and hasattr(xu, "pre_open") and ("KRW" in title or "원화" in title) and not (first and not fresh):
+                    try:
+                        with xu.LOCK:
+                            xu.pre_open("upbit", f"KRW-{coin}", now, how="объявление")
+                            xu.save()
+                    except Exception:
+                        log.exception("xdelist → xupbit pre_open")
+                L["events"] = (L["events"] + [{"t_ann": int(t_ann), "t_seen": int(now), "coin": coin, "kind": k, "title": title[:120],
+                                               "gate": None, "action": "передал в xupbit: лонг до старта (бумага)"}])[-200:]
+                continue
             px = gate_px(coin)
             ev = {"t_ann": int(t_ann), "t_seen": int(now), "coin": coin, "kind": k, "title": title[:120], "gate": px}
             if not px:
