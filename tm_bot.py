@@ -89,6 +89,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xpm5 не загрузился")
 try:
+    import xbase  # база событий для поиска идей: события источников + цена через 5м…7д, кандидаты на /base/brief; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xbase не загрузился")
+try:
     import xdata  # служебные страницы /data/*: чтение The Odds API, FRED, Helius с ключами из Render, ничего не торгует
 except Exception:
     logging.getLogger("tm").exception("xdata не загрузился")
