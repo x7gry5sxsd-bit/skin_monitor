@@ -21,7 +21,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xedge v1 · 29.11"
+VERSION = "xedge v1.1 · 29.11"
 ON = env("XED_ON", "1") == "1"
 EVERY = max(120.0, float(env("XED_EVERY_S", "300")))
 HOURS = float(env("XED_HOURS", "10"))
@@ -157,22 +157,33 @@ def pin_rows(now):
         by[r[2]] = r                                       # последний снимок по событию
     return list(by.values())
 
-def pin_match(q, gs, rows):
-    xb = sys.modules.get("xbase")
-    if xb is None or not gs: return None
-    qt, ql = xb.toks(q), (q or "").lower()
+def pin_match(q, gs, rows, pair=None):
+    """Вероятность исхода №0 по Pinnacle. Футбол («Will X win», ничья): событие должно совпасть по ОБЕИМ командам
+    (их названия — из вопроса о ничьей); США — обе команды из вопроса «A vs. B» по отличительным словам."""
+    if not gs: return None
+    ql = (q or "").lower()
+    soccer = ql.startswith("will")
     for r in rows:
         if abs(r[3] - gs) > 3 * 3600 or not r[10]: continue
         pin = json.loads(r[10])
-        ih, ia = xb.find(r[4], qt), xb.find(r[5], qt)
-        if ql.startswith("will") and "draw" in ql:
-            if ih is None or ia is None: continue
-            return pin.get("Draw")
-        if ql.startswith("will"):
-            if (ih is None) == (ia is None): continue
-            return pin.get(r[4] if ih is not None else r[5])
-        if ih is None or ia is None or ih == ia or (pin.get("Draw") or 0) > 0.02: continue
-        return pin.get(r[4] if ih < ia else r[5])
+        H, A = ntoks(r[4]), ntoks(r[5])
+        if not H or not A: continue
+        if soccer:
+            if not pair: continue
+            P0, P1 = ntoks(pair[0]), ntoks(pair[1])
+            if P0 & H and P1 & A: m0, m1 = r[4], r[5]
+            elif P0 & A and P1 & H: m0, m1 = r[5], r[4]
+            else: continue
+            if "draw" in ql: return pin.get("Draw")
+            qt = ntoks(q); i0, i1 = bool(qt & P0), bool(qt & P1)
+            if i0 == i1: return None
+            return pin.get(m0 if i0 else m1)
+        if (pin.get("Draw") or 0) > 0.02: continue
+        parts = re.split(r"\s+vs\.?\s+", re.sub(r"^[^:]*:\s*", "", q or ""), maxsplit=1)
+        if len(parts) != 2: continue
+        T0, T1 = ntoks(parts[0]), ntoks(parts[1])
+        if T0 & H and T1 & A: return pin.get(r[4])
+        if T0 & A and T1 & H: return pin.get(r[5])
     return None
 
 # ---------- проход ----------
@@ -221,7 +232,7 @@ def step(now):
         mm_ = re.match(r"Will (.+?) vs\.? (.+?) end in a draw", m["q"])
         if mm_: pairs[m["slug"]] = (mm_.group(1), mm_.group(2))
     for m in ms:
-        pp = pin_match(m["q"], m["gs"], pins)
+        pp = pin_match(m["q"], m["gs"], pins, pairs.get(m["slug"]))
         kk = ks_match(m["slug"], m["q"], m["outs"], m["gs"], games, pairs.get(m["slug"]))
         pk, kspr = (kk if kk else (None, None))
         n_pin += pp is not None; n_ks += pk is not None
@@ -242,7 +253,7 @@ def step(now):
             with conn, conn.cursor() as cur:
                 psycopg2.extras.execute_values(cur, """INSERT INTO edge_sh(id, t, gs, q, slug, liq, bid, ask, rate, p_pin, p_ks, ks_spr) VALUES %s
                     ON CONFLICT (id) DO UPDATE SET t=EXCLUDED.t, gs=EXCLUDED.gs, liq=EXCLUDED.liq, bid=EXCLUDED.bid, ask=EXCLUDED.ask,
-                    p_pin=COALESCE(EXCLUDED.p_pin, edge_sh.p_pin), p_ks=COALESCE(EXCLUDED.p_ks, edge_sh.p_ks),
+                    p_pin=EXCLUDED.p_pin, p_ks=COALESCE(EXCLUDED.p_ks, edge_sh.p_ks),
                     ks_spr=COALESCE(EXCLUDED.ks_spr, edge_sh.ks_spr) WHERE edge_sh.win IS NULL""", rows, page_size=500)
         finally:
             conn.close()

@@ -439,7 +439,7 @@ def src_odds(now):
     ST["odds_day"] = {day: used}
 
 STOP = {"fc", "sk", "cf", "afc", "the", "club", "de", "sc", "ac", "cd", "fk", "if", "bk", "vs", "will", "win", "on", "end",
-        "in", "a", "draw", "ud", "sv", "us", "as", "rc", "real"}
+        "in", "a", "draw", "ud", "sv", "us", "as", "rc", "real", "city", "united", "town", "county", "athletic", "sporting", "state"}
 
 def toks(s):
     s = re.sub(r"[^a-z0-9 ]", " ", (s or "").lower())
