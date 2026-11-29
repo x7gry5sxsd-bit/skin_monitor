@@ -15,16 +15,18 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xpm5 v1 · 29.11"
+VERSION = "xpm5 v1.1 · 29.11"
 ON = env("XP5_ON", "1") == "1"
 EVERY = max(2.0, float(env("XP5_EVERY_S", "5")))
 MARG = float(env("XP5_MARG", "0.05"))
 USD = float(env("XP5_USD", "10"))
 FEE_RATE = 0.05
-BASIS_SD = float(env("XP5_BASIS_SD", "15"))           # $: расхождение цены Gate и Chainlink — добавляю к неопределённости
+BASIS = float(env("XP5_BASIS", "0.00025"))           # доля цены: расхождение Gate и Chainlink (у BTC ≈ $15) — добавляю к неопределённости
+# (v1.1) все монеты и окна, где у Polymarket есть такие рынки: монета:минуты
+ASSETS = [(a.split(":")[0], int(a.split(":")[1])) for a in env("XP5_ASSETS", "btc:5,eth:5,sol:5,xrp:5,doge:5,btc:15,eth:15").split(",") if ":" in a]
 log = logging.getLogger("xpm5")
 S = requests.Session(); S.headers["User-Agent"] = "Mozilla/5.0"
-L = {}; RT = {"px": [], "win": None}
+L = {}; RT = {"px": {}, "win": {}, "seen": {}}
 LOCK = threading.RLock()
 
 def say(t): mm.tg("🧪₿5м Polymarket [бумага]: " + t)
@@ -44,19 +46,20 @@ def save():
         except Exception:
             log.exception("xpm5 save")
 
-def btc():
-    r = S.get("https://api.gateio.ws/api/v4/spot/tickers", params={"currency_pair": "BTC_USDT"}, timeout=10).json()
-    return float(r[0]["last"])
+def prices():
+    want = {a.upper() + "_USDT" for a, _ in ASSETS}
+    return {x["currency_pair"].split("_")[0].lower(): float(x["last"]) for x in
+            S.get("https://api.gateio.ws/api/v4/spot/tickers", timeout=10).json() if x["currency_pair"] in want}
 
-def p0_candle(ts):
+def p0_candle(a, ts):
     try:
-        r = S.get("https://api.gateio.ws/api/v4/spot/candlesticks", params={"currency_pair": "BTC_USDT", "interval": "10s", "from": ts, "to": ts + 10}, timeout=10).json()
+        r = S.get("https://api.gateio.ws/api/v4/spot/candlesticks", params={"currency_pair": a.upper() + "_USDT", "interval": "10s", "from": ts, "to": ts + 10}, timeout=10).json()
         return float(r[0][5]) if r else None             # open свечи, начавшейся в момент старта окна
     except Exception:
         return None
 
-def window(ts):
-    e = S.get("https://gamma-api.polymarket.com/events", params={"slug": f"btc-updown-5m-{ts}"}, timeout=15).json()
+def window(a, mins, ts):
+    e = S.get("https://gamma-api.polymarket.com/events", params={"slug": f"{a}-updown-{mins}m-{ts}"}, timeout=15).json()
     if not e or not e[0].get("markets"): return None
     m = e[0]["markets"][0]; tok = json.loads(m.get("clobTokenIds") or "[]")
     return {"ts": ts, "id": str(m.get("id")), "up": tok[0], "down": tok[1]} if len(tok) == 2 else None
@@ -68,41 +71,52 @@ def best_ask(tok):
     return (a[0] if a else (None, 0)), (bd[0][0] if bd else None)
 
 def step(now):
-    p = btc(); RT["px"] = [x for x in RT["px"] if now - x[0] < 1900] + [(now, p)]
-    ts = int(now // 300 * 300); tau = now - ts
-    if not RT["win"] or RT["win"]["ts"] != ts:
-        w = window(ts)
+    px = prices()
+    for a, p in px.items():
+        RT["px"][a] = [x for x in RT["px"].get(a, []) if now - x[0] < 1900] + [(now, p)]
+    for a, mins in ASSETS:
+        if a in px:
+            try:
+                one(a, mins, px[a], now)
+            except Exception:
+                log.exception("xpm5 %s %s", a, mins)
+
+def one(a, mins, p, now):
+    W = mins * 60; key = f"{a}{mins}"; ts = int(now // W * W); tau = now - ts; hist = RT["px"][a]
+    w = RT["win"].get(key)
+    if not w or w["ts"] != ts:
+        w = window(a, mins, ts)
         if not w: return
-        w["p0"] = p if tau < 8 else p0_candle(ts)          # цена на старте окна; если окно поймано не с начала — по 10-с свече Gate
-        RT["win"] = w
-        RT["seen"] = [x[1] for x in RT["px"] if x[0] >= ts]   # средняя с начала окна (что уже набрано)
-    w = RT["win"]; RT["seen"].append(p)
-    if w.get("p0") is None or not (20 <= tau <= 280) or len(RT["px"]) < 200: return
-    r = [b[1] - a[1] for a, b in zip(RT["px"], RT["px"][1:]) if 0 < b[0] - a[0] < 2 * EVERY]
+        w["p0"] = p if tau < 8 else p0_candle(a, ts)
+        RT["win"][key] = w; RT["seen"][key] = [x[1] for x in hist if x[0] >= ts]
+    else:
+        RT["seen"][key].append(p)
+    lo, hi = (20, 280) if mins == 5 else (60, 840)
+    if w.get("p0") is None or not (lo <= tau <= hi) or len(hist) < 200: return
+    r = [y[1] - x[1] for x, y in zip(hist, hist[1:]) if 0 < y[0] - x[0] < 2 * EVERY]
     if len(r) < 100: return
-    sig = st.pstdev(r) / math.sqrt(EVERY)                 # $ за секунду
-    A = sum(RT["seen"]) / len(RT["seen"]); Ln = 300 - tau
-    mu = (tau * A + Ln * p) / 300; sd = math.hypot((Ln / 300) * sig * math.sqrt(max(Ln, 1) / 3), BASIS_SD)
+    sig = st.pstdev(r) / math.sqrt(EVERY)
+    seen = RT["seen"][key]; A = sum(seen) / len(seen); Ln = W - tau
+    mu = (tau * A + Ln * p) / W; sd = math.hypot((Ln / W) * sig * math.sqrt(max(Ln, 1) / 3), BASIS * p)
     pm = min(0.98, max(0.02, Phi((mu - w["p0"]) / sd)))
     (au, su), bu = best_ask(w["up"]); (ad, sd_), bdn = best_ask(w["down"])
-    if au and ad and bu:
-        mid = (au + bu) / 2
-        if not w.get("cal_done") and tau > 150:          # одна точка калибровки на окно (середина)
-            L["cal"] = (L["cal"] + [{"id": w["id"], "ts": ts, "pm": round(pm, 4), "mid": round(mid, 4)}])[-3000:]; w["cal_done"] = 1
+    if au and bu and not w.get("cal_done") and tau > W / 2:
+        L["cal"] = (L["cal"] + [{"id": w["id"], "ts": ts, "end": ts + W, "a": key, "pm": round(pm, 4), "mid": round((au + bu) / 2, 4)}])[-5000:]
+        w["cal_done"] = 1
     if w.get("traded"): return
     for side, pr, ask, size in (("Up", pm, au, su), ("Down", 1 - pm, ad, sd_)):
         if not ask or not 0.05 < ask < 0.95: continue
         fee = FEE_RATE * ask * (1 - ask)
         if pr - ask - fee >= MARG and size * ask >= USD:
-            L["open"].append({"id": w["id"], "ts": ts, "side": side, "ask": ask, "fee": round(fee, 5), "pm": round(pr, 4), "tau": round(tau),
-                              "t": int(now), "btc": p, "p0": w["p0"]})
+            L["open"].append({"id": w["id"], "ts": ts, "end": ts + W, "a": key, "side": side, "ask": ask, "fee": round(fee, 5), "pm": round(pr, 4),
+                              "tau": round(tau), "t": int(now), "px": p, "p0": w["p0"]})
             w["traded"] = 1
             break
 
 def settle(now):
     keep = []
     for o in L["open"]:
-        if now < o["ts"] + 360: keep.append(o); continue
+        if now < o.get("end", o["ts"] + 300) + 60: keep.append(o); continue
         m = S.get("https://gamma-api.polymarket.com/markets", params={"id": o["id"], "closed": "true"}, timeout=15).json()
         if not m:
             if now > o["ts"] + 86400: continue
@@ -113,16 +127,22 @@ def settle(now):
         r = (1 if win else 0) / (o["ask"] + o["fee"]) - 1
         L["done"] = (L["done"] + [dict(o, win=win, ret=round(r, 4))])[-5000:]
     L["open"] = keep
+    n = 0
     for c in L["cal"]:
-        if "win" in c or now < c["ts"] + 360: continue
+        if n >= 8: break                                   # не больше 8 запросов итогов за проход
+        if "win" in c or now < c.get("end", c["ts"] + 300) + 60: continue
         m = S.get("https://gamma-api.polymarket.com/markets", params={"id": c["id"], "closed": "true"}, timeout=15).json()
         op = json.loads(m[0].get("outcomePrices") or "[]") if m else []
         if len(op) == 2 and sorted(op) == ["0", "1"]: c["win"] = op[0] == "1"
-        break                                             # по одному за проход — не грузить API
+        n += 1
 
 def stats():
     d = L.get("done", []); c = [x for x in L.get("cal", []) if "win" in x]
     out = {"сделок": len(d), "открыто": len(L.get("open", []))}
+    by = {}
+    for x in d:
+        v = by.setdefault(x.get("a", "btc5"), []); v.append(x["ret"])
+    out["по_рынкам"] = {k: {"сделок": len(v), "на_$1_%": round(st.mean(v) * 100, 1)} for k, v in sorted(by.items())}
     if d:
         rs = [x["ret"] for x in d]
         out.update({"на_$1_%": round(st.mean(rs) * 100, 2), "выигрышей_%": round(sum(x["win"] for x in d) / len(d) * 100, 1),
@@ -140,6 +160,8 @@ def brief():
     t = f"{VERSION}. С {lt(L.get('start', time.time()))}: бумажных сделок {s['сделок']}, открыто {s['открыто']}."
     if s.get("на_$1_%") is not None:
         t += f"\nИтог {s['итог_$']:+.2f}$ (по ${USD:g}), {s['на_$1_%']:+.2f}% на $1" + (f" (95% ДИ {s['ДИ95_%'][0]:+.1f}…{s['ДИ95_%'][1]:+.1f}%)" if s.get("ДИ95_%") else "") + f", выигрышей {s['выигрышей_%']}%."
+    if s.get("по_рынкам"):
+        t += "\nПо рынкам: " + ", ".join(f"{k} {v['сделок']} сд. {v['на_$1_%']:+.1f}%" for k, v in s["по_рынкам"].items())
     if s.get("Brier_модель") is not None:
         t += f"\nТочность в середине окна (меньше — лучше): модель {s['Brier_модель']}, рынок {s['Brier_рынок']} ({s['окон_для_точности']} окон)."
     return t
@@ -156,7 +178,7 @@ def loop():
             with LOCK:
                 step(t0)
                 k += 1
-                if k % 12 == 0: settle(t0); save()
+                if k % 6 == 0: settle(t0); save()
         except Exception:
             log.exception("xpm5")
         time.sleep(max(0.5, EVERY - (time.time() - t0)))
