@@ -30,7 +30,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xbase v2 · 29.11"
+VERSION = "xbase v2.1 · 29.11"
 ON = env("XB_ON", "1") == "1"
 MIN_N = int(env("XB_MIN_N", "30"))
 CB_THR = float(env("XB_CB_THR", "0.0015"))
@@ -115,18 +115,17 @@ def gate_px(sym, cache):
     return p
 
 def dex_px(addrs):
+    """(v2.1) Цены токенов Solana через GeckoTerminal (DexScreener не отвечает серверам Render): адрес → (цена, None, None)."""
     out = {}
     for i in range(0, len(addrs), 30):
         part = addrs[i:i + 30]
         try:
-            d = S.get("https://api.dexscreener.com/tokens/v1/solana/" + ",".join(part), timeout=20).json()
+            d = S.get("https://api.geckoterminal.com/api/v2/simple/networks/solana/token_price/" + ",".join(part), timeout=20).json()
+            for a_, p in ((d.get("data") or {}).get("attributes") or {}).get("token_prices", {}).items():
+                if p: out[a_] = (float(p), None, None)
         except Exception:
             continue
-        for p in d if isinstance(d, list) else []:
-            a = (p.get("baseToken") or {}).get("address")
-            liq = float((p.get("liquidity") or {}).get("usd") or 0)
-            if a and p.get("priceUsd") and liq >= out.get(a, (0, -1))[1]:
-                out[a] = (float(p["priceUsd"]), liq, p)
+        time.sleep(2.1)                                 # бесплатный лимит GeckoTerminal — 30 запросов в минуту
     return out
 
 def price_of(e, cache, dex):
@@ -326,28 +325,28 @@ def helius_top10(addr):
         return None
 
 def src_dex(now):
+    """(v2.1) Новые пулы Solana на GeckoTerminal с ликвидностью ≥ XB_DEX_LIQ."""
     seen = ST["seen"].setdefault("dex", [])
-    addrs = []
-    for u in ("https://api.dexscreener.com/token-profiles/latest/v1", "https://api.dexscreener.com/token-boosts/latest/v1"):
-        for x in S.get(u, timeout=20).json() or []:
-            a = x.get("tokenAddress")
-            if x.get("chainId") == "solana" and a and a not in seen and a not in addrs:
-                addrs.append(a)
-    info = dex_px(addrs)
     day = time.strftime("%Y-%m-%d", time.gmtime(now))
     n_day = ST["seen"].setdefault("dex_day", {}).get(day, 0)
-    for a in addrs:
-        seen.append(a)
-        x = info.get(a)
-        if not x or x[1] < DEX_LIQ or n_day >= 60:
-            continue
-        p = x[2]
-        n_day += 1
-        sym = ((p.get("baseToken") or {}).get("symbol") or "?")[:20]
-        add_event(f"dex:{a}", now, "dex_new", "solana", sym,
-                  {"liq": round(x[1]), "fdv": p.get("fdv"), "vol24": (p.get("volume") or {}).get("h24"),
-                   "age_h": round((now * 1000 - (p.get("pairCreatedAt") or now * 1000)) / 3.6e6, 1),
-                   "top10_%": helius_top10(a), "addr": a}, src="dex:" + a, now=now)
+    for page in (1, 2):
+        d = S.get("https://api.geckoterminal.com/api/v2/networks/solana/new_pools", params={"page": page}, timeout=20).json()
+        for p in d.get("data") or []:
+            at = p.get("attributes") or {}
+            base = (((p.get("relationships") or {}).get("base_token") or {}).get("data") or {}).get("id", "")
+            a = base.split("_", 1)[-1]
+            if not a or a in seen:
+                continue
+            seen.append(a)
+            liq = float(at.get("reserve_in_usd") or 0)
+            if liq < DEX_LIQ or n_day >= 60 or not at.get("base_token_price_usd"):
+                continue
+            n_day += 1
+            sym = (at.get("name") or "?").split(" / ")[0][:20]
+            add_event(f"dex:{a}", now, "dex_new", "solana", sym,
+                      {"liq": round(liq), "fdv": at.get("fdv_usd"), "vol24": (at.get("volume_usd") or {}).get("h24"),
+                       "created": at.get("pool_created_at"), "top10_%": helius_top10(a), "addr": a}, src="dex:" + a, now=now)
+        time.sleep(2.1)
     ST["seen"]["dex"] = seen[-5000:]
     ST["seen"]["dex_day"] = {day: n_day}
 

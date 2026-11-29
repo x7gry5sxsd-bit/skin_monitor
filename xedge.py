@@ -11,6 +11,9 @@
 #   Счёт (/edge/brief) по каждому источнику: как часто его фаворит выигрывает, точность (Brier, меньше — лучше) против цены рынка,
 #   и бумажная ставка «купить по ask, если источник выше ask на ≥ порога после комиссии» — сколько дала бы на $1.
 #   Сигнал (бумага, $XED_USD) — когда источник выше ask на ≥ XED_MARG (4 п.п.) после комиссии, до старта матча.
+#   v2: + УМНЫЕ ДЕНЬГИ — лучшие спортивные трейдеры Polymarket (лидерборд, без маркетмейкеров): сколько их $ на каждом исходе
+#       (держатели рынка, /v2/holders) за ≤ 3 ч до старта; счёт «их сторона угадана», ставка «за ними» при доле ≥ 60/70/80%.
+#       + Pinnacle по футболу из API-Football (API_FOOTBALL_KEY): все лиги, без лимита The Odds API, раз в 2 ч → base_odds.
 #   Страницы (?t=STATS_TOKEN): /edge/brief — коротко, /edge — JSON, /edge/signals — открытые сигналы. XED_ON=0 — выкл.
 import os, re, sys, time, json, math, threading, logging, datetime as dt
 import requests
@@ -21,7 +24,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xedge v1.1 · 29.11"
+VERSION = "xedge v2 · 29.11"
 ON = env("XED_ON", "1") == "1"
 EVERY = max(120.0, float(env("XED_EVERY_S", "300")))
 HOURS = float(env("XED_HOURS", "10"))
@@ -33,12 +36,20 @@ KS_SERIES = [s.strip() for s in env("XED_KS_SERIES",
     "KXNBAGAME,KXNHLGAME,KXNFLGAME,KXNCAAFGAME,KXNCAAMBGAME,KXNCAAWBGAME,KXEPLGAME,KXLALIGAGAME,KXSERIEAGAME,KXBUNDESLIGAGAME,"
     "KXLIGUE1GAME,KXUCLGAME,KXUELGAME,KXUECLGAME,KXEFLCHAMPIONSHIPGAME,KXEREDIVISIEGAME,KXLIGAPORTUGALGAME,KXMLSGAME,KXLIGAMXGAME,"
     "KXATPMATCH,KXWTAMATCH,KXKHLGAME,KXSHLGAME,KXEUROLEAGUEGAME,KXNBLGAME,KXBBSERIEAGAME,KXBELGIANPLGAME,KXSUPERLIGGAME").split(",") if s.strip()]
+SM_EVERY = float(env("XED_SM_EVERY_S", "900"))          # умные деньги: опрос держателей, не чаще
+SM_HOURS = float(env("XED_SM_HOURS", "3"))              # только рынки со стартом в ближайшие 3 ч (позиции уже набраны)
+SM_MIN = float(env("XED_SM_MIN", "1000"))               # сколько $ лучших трейдеров на рынке нужно для оценки
+SM_SHARE = float(env("XED_SM_SHARE", "0.70"))           # сигнал: ≥ 70% денег лучших — на одной стороне
+APIF_EVERY = float(env("XED_APIF_EVERY_S", "7200"))     # Pinnacle по футболу из API-Football
+APIF_BOOK = env("XED_APIF_BOOK", "4")                   # id букмекера Pinnacle в API-Football
 GAMMA = "https://gamma-api.polymarket.com"
+DATA = "https://data-api.polymarket.com/v2"
+APIF = "https://v3.football.api-sports.io"
 KAL = "https://api.elections.kalshi.com/trade-api/v2"
 MON = {m: i for i, m in enumerate(["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"], 1)}
 log = logging.getLogger("xedge")
 S = requests.Session(); S.headers.update({"User-Agent": "Mozilla/5.0", "Accept-Encoding": "gzip"})
-L = {"stat": {}, "sig": {}}
+L = {"stat": {}, "sig": {}, "sharp": {}, "sharp_t": 0, "sm": {}, "sm_t": 0, "apif_t": 0, "apif": {}}
 LOCK = threading.RLock()
 
 def lt(t, f="%d.%m %H:%M"):
@@ -57,6 +68,9 @@ SQL = """CREATE TABLE IF NOT EXISTS edge_sh(id TEXT PRIMARY KEY, t BIGINT, gs BI
 def init():
     xpaper.q(SQL)
     xpaper.q("CREATE INDEX IF NOT EXISTS edge_sh_open ON edge_sh(gs) WHERE win IS NULL")
+    xpaper.q("ALTER TABLE edge_sh ADD COLUMN IF NOT EXISTS sm0 REAL")
+    xpaper.q("ALTER TABLE edge_sh ADD COLUMN IF NOT EXISTS sm1 REAL")
+    xpaper.q("ALTER TABLE edge_sh ADD COLUMN IF NOT EXISTS smn INT")
 
 # ---------- Kalshi ----------
 def ks_px(m):
@@ -208,7 +222,7 @@ def pm_moneylines(now):
                 continue
             fs = m.get("feeSchedule") or {}
             ev = m.get("events") or [{}]
-            out.append({"id": str(m["id"]), "q": m.get("question", ""), "slug": ev[0].get("slug") or m.get("slug", ""), "gs": int(gs),
+            out.append({"id": str(m["id"]), "cid": m.get("conditionId"), "q": m.get("question", ""), "slug": ev[0].get("slug") or m.get("slug", ""), "gs": int(gs),
                         "bid": bid, "ask": ask, "liq": liq, "outs": outs,
                         "rate": float(fs.get("rate") or 0) if m.get("feesEnabled", True) else 0.0})
         cur = d.get("next_cursor")
@@ -222,7 +236,100 @@ def edge_of(p, bid, ask, rate):
     e1 = (1 - p) - p1 - rate * p1 * (1 - p1)
     return (0, e0, ask) if e0 >= e1 else (1, e1, p1)
 
+# ---------- умные деньги: лучшие спортивные трейдеры Polymarket ----------
+def load_sharp(now):
+    """Лидерборд Polymarket по спорту (прибыль за месяц и за всё время). Маркетмейкеров отсекаю: прибыль < 1% оборота."""
+    out = {}
+    for per in ("MONTH", "ALL"):
+        cur = None
+        for _ in range(3):
+            p = {"time_period": per, "category": "SPORTS", "sort_by": "PNL", "limit": 100}
+            if cur: p["cursor"] = cur
+            d = S.get(DATA + "/leaderboard", params=p, timeout=30).json()
+            for r in d.get("data") or []:
+                w = (r.get("user_id") or "").lower()
+                pnl, vol = float(r.get("pnl") or 0), float(r.get("volume") or 0)
+                if w and pnl > 0 and vol > 0 and pnl / vol >= 0.01:
+                    x = out.setdefault(w, {"pnl": 0.0, "vol": 0.0, "name": r.get("user_name", "")[:30]})
+                    if pnl > x["pnl"]: x.update(pnl=pnl, vol=vol)
+            cur = (d.get("pagination") or {}).get("next_cursor")
+            if not cur: break
+    if len(out) >= 20:
+        L["sharp"] = out; L["sharp_t"] = int(now)
+
+def smart_money(cid):
+    """$ лучших трейдеров на каждом исходе рынка (по текущей цене) и сколько их."""
+    d = S.get(DATA + "/holders", params={"condition": cid, "limit": 100, "include_pnl": "true"}, timeout=25).json()
+    usd, n = [0.0, 0.0], 0
+    sh = L.get("sharp") or {}
+    for tok in d.get("data") or []:
+        for h in tok.get("holders") or []:
+            if (h.get("proxy_wallet") or "").lower() in sh:
+                i = int(h.get("outcome_index") or 0)
+                if i in (0, 1):
+                    usd[i] += float(h.get("current_value") or float(h.get("amount") or 0) * float(h.get("current_price") or 0)); n += 1
+    return usd[0], usd[1], n
+
+# ---------- Pinnacle по футболу из API-Football (платный ключ API_FOOTBALL_KEY) ----------
+def apif_get(path, params):
+    r = S.get(APIF + path, params=params, headers={"x-apisports-key": env("API_FOOTBALL_KEY")}, timeout=30)
+    d = r.json()
+    if d.get("errors"):
+        raise RuntimeError(f"API-Football {path}: {str(d['errors'])[:120]}")
+    return d
+
+def apif_pinnacle(now):
+    """Матчи на сегодня и завтра + коэффициенты Pinnacle «победа/ничья/победа» → таблица base_odds (её читает и xbase)."""
+    if not env("API_FOOTBALL_KEY"):
+        L["apif"] = {"ошибка": "нет API_FOOTBALL_KEY"}; return
+    rows, n_fx, n_odds, book = [], 0, 0, None
+    for k in (0, 1):
+        day = time.strftime("%Y-%m-%d", time.gmtime(now + k * 86400))
+        fx = {}
+        for f in apif_get("/fixtures", {"date": day}).get("response") or []:
+            t0 = (f.get("fixture") or {}).get("timestamp") or 0
+            if now - 1800 < t0 < now + 30 * 3600:
+                fx[f["fixture"]["id"]] = (t0, f["teams"]["home"]["name"], f["teams"]["away"]["name"], (f.get("league") or {}).get("name", ""))
+        n_fx += len(fx)
+        page, total = 1, 1
+        while page <= total and page <= 40:
+            d = apif_get("/odds", {"date": day, "bookmaker": APIF_BOOK, "bet": 1, "page": page})
+            total = int((d.get("paging") or {}).get("total") or 1)
+            for o in d.get("response") or []:
+                fid = (o.get("fixture") or {}).get("id")
+                if fid not in fx: continue
+                for bk in o.get("bookmakers") or []:
+                    book = bk.get("name")
+                    for bet in bk.get("bets") or []:
+                        v = {x["value"]: float(x["odd"]) for x in bet.get("values") or [] if float(x.get("odd") or 0) > 1}
+                        if not all(k_ in v for k_ in ("Home", "Draw", "Away")): continue
+                        inv = {k_: 1 / v[k_] for k_ in ("Home", "Draw", "Away")}; s_ = sum(inv.values())
+                        t0, hm, aw, lg = fx[fid]
+                        ph, pdr, pa = inv["Home"] / s_, inv["Draw"] / s_, inv["Away"] / s_
+                        rows.append((f"apif{fid}:{int(now)}", int(now), "apif:" + lg[:40], f"apif{fid}", int(t0), hm, aw, ph, pa, pdr, 1,
+                                     json.dumps({hm: ph, aw: pa, "Draw": pdr})))
+                        n_odds += 1
+            page += 1
+            time.sleep(0.2)
+    if book and "pinnacle" not in book.lower():
+        L["apif"] = {"ошибка": f"букмекер {APIF_BOOK} в API-Football — {book}, не Pinnacle; поправьте XED_APIF_BOOK"}; return
+    if rows:
+        conn = xpaper.psycopg2.connect(mm.DB_URL, connect_timeout=20)
+        try:
+            with conn, conn.cursor() as cur:
+                cur.executemany("INSERT INTO base_odds VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING", rows)
+        finally:
+            conn.close()
+    L["apif"] = {"t": int(now), "матчей": n_fx, "с_Pinnacle": n_odds, "букмекер": book}
+
 def step(now):
+    if now - L.get("sharp_t", 0) > 6 * 3600:
+        try: load_sharp(now)
+        except Exception as e: L["stat"]["ошибка_лидерборда"] = str(e)[:100]
+    if now - L.get("apif_t", 0) > APIF_EVERY:
+        L["apif_t"] = int(now)
+        try: apif_pinnacle(now)
+        except Exception as e: L["apif"] = {"ошибка": str(e)[:150]}
     games, kerr = kalshi_games()
     pins = pin_rows(now)
     ms = pm_moneylines(now)
@@ -231,12 +338,29 @@ def step(now):
     for m in ms:                                       # футбол: названия обеих команд из вопроса о ничьей
         mm_ = re.match(r"Will (.+?) vs\.? (.+?) end in a draw", m["q"])
         if mm_: pairs[m["slug"]] = (mm_.group(1), mm_.group(2))
+    do_sm = now - L.get("sm_t", 0) >= SM_EVERY and L.get("sharp")
+    if do_sm: L["sm_t"] = int(now)
+    n_sm = 0
     for m in ms:
+        if do_sm and m.get("cid") and m["gs"] - now <= SM_HOURS * 3600 and m["liq"] >= 2 * MIN_LIQ:
+            try:
+                L["sm"][m["id"]] = smart_money(m["cid"]); n_sm += 1
+                time.sleep(0.05)
+            except Exception:
+                pass
         pp = pin_match(m["q"], m["gs"], pins, pairs.get(m["slug"]))
         kk = ks_match(m["slug"], m["q"], m["outs"], m["gs"], games, pairs.get(m["slug"]))
         pk, kspr = (kk if kk else (None, None))
         n_pin += pp is not None; n_ks += pk is not None
-        rows.append((m["id"], int(now), m["gs"], m["q"][:120], m["slug"][:80], m["liq"], m["bid"], m["ask"], m["rate"], pp, pk, kspr))
+        s0, s1, sn = L["sm"].get(m["id"], (None, None, None))
+        rows.append((m["id"], int(now), m["gs"], m["q"][:120], m["slug"][:80], m["liq"], m["bid"], m["ask"], m["rate"], pp, pk, kspr, s0, s1, sn))
+        if s0 is not None and s0 + s1 >= SM_MIN:
+            sh = s0 / (s0 + s1); side = 0 if sh >= 0.5 else 1; share = max(sh, 1 - sh)
+            px = m["ask"] if side == 0 else 1 - m["bid"]
+            if share >= SM_SHARE and px <= 0.85 and (s0 + s1) >= 3 * SM_MIN and (sn or 0) >= 4:
+                sig[f"{m['id']}:умные"] = {"q": m["q"][:90], "исход": m["outs"][side], "источник": "умные деньги",
+                                         "доля_%": round(share * 100), "сумма_$": round(s0 + s1), "кошельков": sn,
+                                         "цена": round(px, 3), "старт": lt(m["gs"]), "ликв": round(m["liq"]), "перевес_пп": 0}
         srcs = {"Pinnacle": pp, "Kalshi": pk if (pk is not None and kspr <= KS_SPR) else None}
         if srcs["Pinnacle"] is not None and srcs["Kalshi"] is not None:
             srcs["консенсус"] = (srcs["Pinnacle"] + srcs["Kalshi"]) / 2
@@ -251,15 +375,18 @@ def step(now):
         conn = xpaper.psycopg2.connect(mm.DB_URL, connect_timeout=20)
         try:
             with conn, conn.cursor() as cur:
-                psycopg2.extras.execute_values(cur, """INSERT INTO edge_sh(id, t, gs, q, slug, liq, bid, ask, rate, p_pin, p_ks, ks_spr) VALUES %s
+                psycopg2.extras.execute_values(cur, """INSERT INTO edge_sh(id, t, gs, q, slug, liq, bid, ask, rate, p_pin, p_ks, ks_spr, sm0, sm1, smn) VALUES %s
                     ON CONFLICT (id) DO UPDATE SET t=EXCLUDED.t, gs=EXCLUDED.gs, liq=EXCLUDED.liq, bid=EXCLUDED.bid, ask=EXCLUDED.ask,
                     p_pin=EXCLUDED.p_pin, p_ks=COALESCE(EXCLUDED.p_ks, edge_sh.p_ks),
+                    sm0=COALESCE(EXCLUDED.sm0, edge_sh.sm0), sm1=COALESCE(EXCLUDED.sm1, edge_sh.sm1), smn=COALESCE(EXCLUDED.smn, edge_sh.smn),
                     ks_spr=COALESCE(EXCLUDED.ks_spr, edge_sh.ks_spr) WHERE edge_sh.win IS NULL""", rows, page_size=500)
         finally:
             conn.close()
     L["sig"] = sig
     L["stat"] = {"t": int(now), "рынков": len(ms), "с_Pinnacle": n_pin, "с_Kalshi": n_ks, "событий_Kalshi": len(games),
-                 "ошибки_Kalshi": kerr[:5], "снимков_Pinnacle": len(pins)}
+                 "ошибки_Kalshi": kerr[:5], "снимков_Pinnacle": len(pins), "умные_опрошено": n_sm,
+                 "лучших_трейдеров": len(L.get("sharp") or {})}
+    L["sm"] = {k: v for k, v in L["sm"].items() if k in {m["id"] for m in ms}}
 
 def resolve(now):
     ids = [r[0] for r in xpaper.q("SELECT id FROM edge_sh WHERE win IS NULL AND gs < %s ORDER BY gs LIMIT 1500",
@@ -287,7 +414,7 @@ def resolve(now):
 
 # ---------- счёт ----------
 def score(days=60):
-    rows = xpaper.q("""SELECT bid, ask, rate, p_pin, p_ks, ks_spr, win, liq FROM edge_sh WHERE win IN (0, 1) AND t > %s""",
+    rows = xpaper.q("""SELECT bid, ask, rate, p_pin, p_ks, ks_spr, win, liq, sm0, sm1 FROM edge_sh WHERE win IN (0, 1) AND t > %s""",
                     (int(time.time() - days * 86400),), fetch=True) or []
     srcs = {"рынок Polymarket": lambda r: (r[0] + r[1]) / 2, "Pinnacle": lambda r: r[3],
             "Kalshi": lambda r: r[4] if (r[4] is not None and (r[5] or 1) <= KS_SPR) else None,
@@ -315,6 +442,25 @@ def score(days=60):
                     d[f"ставка_перевес≥{int(thr * 100)}пп"] = {"ставок": len(rs), "угадано_%": round(sum(x > 0 for x in rs) / len(rs) * 100, 1),
                                                               "на_$1_%": round(mu * 100, 1), "ДИ95_%": [round((mu - 1.96 * se) * 100, 1), round((mu + 1.96 * se) * 100, 1)]}
         out[name] = d
+    # умные деньги: сторона, где больше $ лучших трейдеров
+    sm = [r for r in rows if r[8] is not None and (r[8] + r[9]) >= SM_MIN]
+    if sm:
+        d = {"рынков": len(sm)}
+        hit = sum(1 for r in sm if (r[8] >= r[9]) == (r[6] == 0)) / len(sm)
+        fav = sum(1 for r in sm if ((r[0] + r[1]) / 2 >= 0.5) == (r[6] == 0)) / len(sm)
+        d.update({"их_сторона_угадана_%": round(hit * 100, 1), "фаворит_рынка_угадан_%": round(fav * 100, 1)})
+        for thr in (0.6, 0.7, 0.8):
+            rs = []
+            for r in sm:
+                sh = r[8] / (r[8] + r[9]); side = 0 if sh >= 0.5 else 1
+                if max(sh, 1 - sh) < thr: continue
+                px = r[1] if side == 0 else 1 - r[0]
+                rs.append((1.0 if r[6] == side else 0.0) / (px * (1 + r[2] * (1 - px))) - 1)
+            if rs:
+                mu = sum(rs) / len(rs); sd = (sum((x - mu) ** 2 for x in rs) / max(1, len(rs) - 1)) ** 0.5; se = sd / len(rs) ** 0.5
+                d[f"ставка_за_ними_доля≥{int(thr * 100)}%"] = {"ставок": len(rs), "угадано_%": round(sum(x > 0 for x in rs) / len(rs) * 100, 1),
+                                                         "на_$1_%": round(mu * 100, 1), "ДИ95_%": [round((mu - 1.96 * se) * 100, 1), round((mu + 1.96 * se) * 100, 1)]}
+        out["умные деньги"] = d
     return out
 
 def brief():
@@ -333,6 +479,17 @@ def brief():
         for k, v in d.items():
             if k.startswith("ставка"):
                 t += f"\n    {k.replace('_', ' ')}: {v['ставок']} ставок, угадано {v['угадано_%']}%, на $1 {v['на_$1_%']:+}% (ДИ {v['ДИ95_%'][0]}…{v['ДИ95_%'][1]})"
+    d = sc.get("умные деньги")
+    if d:
+        t += (f"\n· умные деньги (лучшие спортивные трейдеры Polymarket): рынков {d['рынков']}, их сторона угадана {d['их_сторона_угадана_%']}% "
+              f"(фаворит рынка на тех же {d['фаворит_рынка_угадан_%']}%)")
+        for k, v in d.items():
+            if k.startswith("ставка"):
+                t += f"\n    {k.replace('_', ' ')}: {v['ставок']} ставок, угадано {v['угадано_%']}%, на $1 {v['на_$1_%']:+}% (ДИ {v['ДИ95_%'][0]}…{v['ДИ95_%'][1]})"
+    ap = L.get("apif") or {}
+    t += ("\nAPI-Football (Pinnacle по футболу): " + (f"ОШИБКА {ap['ошибка']}" if ap.get("ошибка") else
+          f"матчей {ap.get('матчей', '—')}, с коэффициентами {ap.get('с_Pinnacle', '—')} ({ap.get('букмекер', '—')}), {lt(ap['t']) if ap.get('t') else 'ещё не опрашивал'}"))
+    t += f"\nЛучших трейдеров в списке: {st.get('лучших_трейдеров', '—')}, рынков с проверкой их денег за проход: {st.get('умные_опрошено', '—')}"
     xp = sys.modules.get("xpm5")
     if xp is not None:
         try:
@@ -341,9 +498,13 @@ def brief():
         except Exception:
             pass
     sig = sorted((L.get("sig") or {}).values(), key=lambda s: -s["перевес_пп"])
-    t += f"\n\nСИГНАЛЫ сейчас (источник выше цены на ≥ {MARG * 100:g} п.п. после комиссии): {len(sig)}"
-    for s in sig[:10]:
+    t += f"\n\nСИГНАЛЫ сейчас — Pinnacle/Kalshi выше цены на ≥ {MARG * 100:g} п.п. после комиссии: {sum(1 for x in sig if x['источник'] != 'умные деньги')}"
+    for s in [x for x in sig if x["источник"] != "умные деньги"][:8]:
         t += f"\n→ {s['q']} — «{s['исход']}»: {s['источник']} {s['вероятность'] * 100:.0f}% против цены {s['цена'] * 100:.0f}¢ (+{s['перевес_пп']} п.п.), старт {s['старт']}, ликв ${s['ликв']:,}"
+    smi = sorted([x for x in sig if x["источник"] == "умные деньги"], key=lambda x: -x["сумма_$"])
+    t += f"\nУмные деньги (≥ {SM_SHARE * 100:.0f}% денег лучших на одной стороне, ≥ ${3 * SM_MIN:,.0f}, ≥ 4 кошелька): {len(smi)}"
+    for s in smi[:8]:
+        t += f"\n→ {s['q']} — «{s['исход']}»: {s['доля_%']}% из ${s['сумма_$']:,} ({s['кошельков']} кошельков), цена {s['цена'] * 100:.0f}¢, старт {s['старт']}"
     return t
 
 def loop():
