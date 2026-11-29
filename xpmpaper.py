@@ -27,7 +27,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xpmpaper v1.2 · 28.11"
+VERSION = "xpmpaper v1.3 · 29.11"
 ON = env("XPP_ON", "1") == "1"
 EVERY = max(120.0, float(env("XPP_EVERY_S", "600")))
 HOURS = float(env("XPP_HOURS", "10"))
@@ -42,6 +42,11 @@ MAX_STAKE, MAX_EVENT, MAX_OPEN, DAY_LOSS = 0.01, 0.02, 0.30, 0.05
 MIN_STAKE = 2.0
 TG_ALERTS = env("XPP_TG_ALERTS", "0") == "1"
 SHADOW = env("XPP_SHADOW", "1") == "1"
+# v1.3 (29.11, по тени за первую ночь, 16 тыс. рынков с итогом): модель ставит только на тоталы и форы всего матча —
+#   тоталы 1-го тайма (−42% на $1, 115 матчей, ДИ целиком < 0) и тоталы команды (−32%) выключены;
+#   рынки с ликвидностью < $1000 в тень не пишу: цены там старые (сторона по 95¢+ выигрывает лишь в 71%), данные бесполезны.
+BET_TYPES = {x.strip() for x in env("XPP_BET_TYPES", "totals,spreads").split(",") if x.strip()}
+SH_MIN_LIQ = float(env("XPP_SHADOW_MIN_LIQ", "1000"))
 SHADOW_DAYS = float(env("XPP_SHADOW_DAYS", "45"))       # тень хранится столько дней (~10 МБ в базе за сутки)
 COEF = {"спорт: фора": (0.069, 0.822), "спорт: тотал": (0.069, 0.822)}
 GAMMA = "https://gamma-api.polymarket.com"
@@ -183,6 +188,8 @@ def shadow(m, now, seen):
             return
         r = SH.get(mid_)
         liq = float(m.get("liquidityNum") or 0)
+        if liq < SH_MIN_LIQ and not r:                 # v1.3: неликвид в тень не пишу
+            return
         if r:
             r.update(t=int(now), bid=bid, ask=ask, liq=liq)
             return
@@ -289,6 +296,8 @@ def ev_slug(m):
 def evaluate(m, now):
     cat = category(m.get("question"), m.get("feeType"))
     if not cat or not m.get("acceptingOrders", True):
+        return None
+    if BET_TYPES and (m.get("sportsMarketType") or "") not in BET_TYPES:   # v1.3: только тоталы и форы всего матча
         return None
     try:
         outs = json.loads(m.get("outcomes") or "[]")
