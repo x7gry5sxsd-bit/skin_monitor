@@ -108,7 +108,7 @@ import xexec_api as api
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xupbit v3.0 · 28.11"
+VERSION = "xupbit v3.1 · 29.11"
 MODE = env("XUP_MODE", "live").lower()                 # live | paper | off
 LIVE = MODE == "live"
 USD = float(env("XUP_USD", "300"))                     # размер позиции, $ (маржа = USD / плечо); v2.7: было 200
@@ -1215,6 +1215,7 @@ def step(now):
         for m in sorted(cur - known):
             L["wait"][f"{src}|{m}"] = int(now)
             say(f"{NAME[src]} добавил {m} — жду начала торгов")
+            pre_open(src, m, now)
         if cur - known:
             L["known_by"][src] = sorted(known | cur)
             save()
@@ -1229,6 +1230,7 @@ def step(now):
             continue
         if ts is None:
             continue
+        pre_mark(key, ts, now)
         if now < ts + DELAY_H * 3600:                  # (v3.0) первый час памп на Gate ещё идёт — жду
             if not (L.setdefault("delay_note", {})).get(key):
                 L["delay_note"][key] = int(now)
@@ -1307,6 +1309,51 @@ def loop():
 def ok():
     return mm.STATS_TOKEN and request.args.get("t") == mm.STATS_TOKEN
 
+# ---------- (v3.1, 29.11) бумага «лонг до старта торгов» ----------
+# На истории (111 листингов) Gate растёт ДО старта корейских торгов: −6…−3 ч +5,6%, −3…−1 ч +6,9% (рост в 72%), −1…0 ч +2,8%,
+# пик цены — за 2–4 ч до старта (момент объявления), после старта сползает. Проверяю на бумаге: как только биржа добавила рынок
+# (бот видит его раньше старта торгов) — лонг на Gate по текущей цене; итог на старте торгов (А) и через 1 ч после старта (Б).
+# Главное, что меряю, — сколько минут от «увидел рынок» до старта: если 0, ловить нечего.
+PRE_COST = 2 * (0.00075 + 0.002)
+
+def pre_open(src, m, now):
+    try:
+        q = gt_ticker(m.split("-", 1)[1])
+    except Exception:
+        q = None
+    L.setdefault("pre", {})[f"{src}|{m}"] = {"coin": m.split("-", 1)[1], "src": src, "t": int(now), "px": q["last"] if q else None}
+    if q:
+        say(f"🧪 бумага «лонг до старта»: {NAME[src]} добавил {m} — лонг на Gate по {q['last']:.6g}, итог на старте торгов и через 1 ч", live=False)
+
+def pre_mark(key, ts, now):
+    p = (L.get("pre") or {}).get(key)
+    if not p or not p.get("px"):
+        return
+    try:
+        q = gt_ticker(p["coin"])
+    except Exception:
+        return
+    if not q:
+        return
+    if "px_a" not in p:
+        p.update(px_a=q["last"], t_start=int(ts), lead_min=round((ts - p["t"]) / 60))
+    if now >= ts + 3600 and "px_b" not in p:
+        p["px_b"] = q["last"]
+        a, b = p["px_a"] / p["px"] - 1 - PRE_COST, p["px_b"] / p["px"] - 1 - PRE_COST
+        L.setdefault("pre_done", []).append(dict(p, ret_a=round(a, 4), ret_b=round(b, 4)))
+        L["pre_done"] = L["pre_done"][-200:]
+        L["pre"].pop(key, None)
+        say(f"🧪 «лонг до старта» {p['coin']} ({NAME[p['src']]}): увидел за {p['lead_min']} мин до старта; "
+            f"до старта {a * 100:+.1f}%, до +1 ч {b * 100:+.1f}% (после издержек)", live=False)
+
+def pre_summary():
+    d = L.get("pre_done") or []
+    if not d:
+        return f"Бумага «лонг до старта»: жду первых листингов (сейчас слежу: {len(L.get('pre') or {})})"
+    a = [x["ret_a"] for x in d]; b = [x["ret_b"] for x in d]; lead = sorted(x["lead_min"] for x in d)
+    return (f"Бумага «лонг до старта»: листингов {len(d)}, видел рынок за {lead[len(lead) // 2]} мин до старта (медиана); "
+            f"лонг до старта {sum(a) / len(a) * 100:+.1f}% (в плюсе {sum(x > 0 for x in a)}), до +1 ч {sum(b) / len(b) * 100:+.1f}%")
+
 def brief():
     t = L.get("tot") or {}
     kb = L.get("known_by") or {}
@@ -1363,6 +1410,7 @@ def brief():
         for e in [x for x in (L.get("fev") or []) if x.get("live")][-4:]:
             out.append(f"  метка {e['coin']} {lt(e['t'])} «{e['flag']}» → {e['live']}")
         out.append(flags_summary())
+    out.append(pre_summary())
     return "\n".join(out)
 
 @mm.app.route("/upbit")
