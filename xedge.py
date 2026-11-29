@@ -24,7 +24,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xedge v2 · 29.11"
+VERSION = "xedge v2.1 · 30.11"
 ON = env("XED_ON", "1") == "1"
 EVERY = max(120.0, float(env("XED_EVERY_S", "300")))
 HOURS = float(env("XED_HOURS", "10"))
@@ -414,7 +414,7 @@ def resolve(now):
 
 # ---------- счёт ----------
 def score(days=60):
-    rows = xpaper.q("""SELECT bid, ask, rate, p_pin, p_ks, ks_spr, win, liq, sm0, sm1 FROM edge_sh WHERE win IN (0, 1) AND t > %s""",
+    rows = xpaper.q("""SELECT bid, ask, rate, p_pin, p_ks, ks_spr, win, liq, sm0, sm1, slug FROM edge_sh WHERE win IN (0, 1) AND t > %s""",
                     (int(time.time() - days * 86400),), fetch=True) or []
     srcs = {"рынок Polymarket": lambda r: (r[0] + r[1]) / 2, "Pinnacle": lambda r: r[3],
             "Kalshi": lambda r: r[4] if (r[4] is not None and (r[5] or 1) <= KS_SPR) else None,
@@ -461,6 +461,23 @@ def score(days=60):
                 d[f"ставка_за_ними_доля≥{int(thr * 100)}%"] = {"ставок": len(rs), "угадано_%": round(sum(x > 0 for x in rs) / len(rs) * 100, 1),
                                                          "на_$1_%": round(mu * 100, 1), "ДИ95_%": [round((mu - 1.96 * se) * 100, 1), round((mu + 1.96 * se) * 100, 1)]}
         out["умные деньги"] = d
+    # (v2.1) честная калибровка: покупка КАЖДОЙ стороны по реальной цене перед стартом (исход 0 — по ask, исход 1 — по 1−bid)
+    #   по корзинам цены и видам спорта. Отбор рынков — по ликвидности ДО матча, поэтому без ошибки «сенсации торгуют больше».
+    grp = lambda sl: ("теннис" if sl.split("-")[0] in ("atp", "wta") else "НБА/НХЛ/НФЛ" if sl.split("-")[0] in ("nba", "nhl", "nfl")
+                      else "студенч." if sl.split("-")[0] in ("cbb", "cfb", "cwbb") else "киберспорт" if sl.split("-")[0] in ("cs2", "lol", "dota2", "val")
+                      else "футбол/прочее")
+    cal = {}
+    for r in rows:
+        for side, px in ((0, r[1]), (1, 1 - r[0])):
+            if not (0.02 < px < 0.98): continue
+            k = ("аутсайдер <35¢" if px < 0.35 else "середина 35–65¢" if px < 0.65 else "фаворит ≥65¢")
+            v = (1.0 if r[6] == side else 0.0) / (px * (1 + r[2] * (1 - px))) - 1
+            for key in (k, f"{k} · {grp(r[10] or '')}"):
+                cal.setdefault(key, []).append(v)
+    out["калибровка"] = {k: {"сторон": len(v), "на_$1_%": round(sum(v) / len(v) * 100, 1),
+                             "ДИ95_%": [round((sum(v) / len(v) - 1.96 * ((sum((x - sum(v) / len(v)) ** 2 for x in v) / max(1, len(v) - 1)) ** 0.5) / len(v) ** 0.5) * 100, 1),
+                                        round((sum(v) / len(v) + 1.96 * ((sum((x - sum(v) / len(v)) ** 2 for x in v) / max(1, len(v) - 1)) ** 0.5) / len(v) ** 0.5) * 100, 1)]}
+                        for k, v in sorted(cal.items()) if len(v) >= 10}
     return out
 
 def brief():
@@ -486,6 +503,10 @@ def brief():
         for k, v in d.items():
             if k.startswith("ставка"):
                 t += f"\n    {k.replace('_', ' ')}: {v['ставок']} ставок, угадано {v['угадано_%']}%, на $1 {v['на_$1_%']:+}% (ДИ {v['ДИ95_%'][0]}…{v['ДИ95_%'][1]})"
+    cb = {k: v for k, v in (sc.get("калибровка") or {}).items() if "·" not in k}
+    if cb:
+        t += "\n· покупка по реальной цене перед стартом (все рынки): " + "; ".join(
+            f"{k}: {v['на_$1_%']:+}% на $1 ({v['сторон']} ст., ДИ {v['ДИ95_%'][0]}…{v['ДИ95_%'][1]})" for k, v in cb.items())
     ap = L.get("apif") or {}
     t += ("\nAPI-Football (Pinnacle по футболу): " + (f"ОШИБКА {ap['ошибка']}" if ap.get("ошибка") else
           f"матчей {ap.get('матчей', '—')}, с коэффициентами {ap.get('с_Pinnacle', '—')} ({ap.get('букмекер', '—')}), {lt(ap['t']) if ap.get('t') else 'ещё не опрашивал'}"))
