@@ -105,6 +105,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xokxl не загрузился")
 try:
+    import xkrlag  # разгон в Корее по минутам: алерт и бумажный лонг на Gate «на догонялку»; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xkrlag не загрузился")
+try:
     import xdata  # служебные страницы /data/*: чтение The Odds API, FRED, Helius с ключами из Render, ничего не торгует
 except Exception:
     logging.getLogger("tm").exception("xdata не загрузился")
