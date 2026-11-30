@@ -25,7 +25,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xedge v2.4 · 30.11"
+VERSION = "xedge v2.5 · 30.11"
 ON = env("XED_ON", "1") == "1"
 EVERY = max(120.0, float(env("XED_EVERY_S", "300")))
 HOURS = float(env("XED_HOURS", "10"))
@@ -423,7 +423,11 @@ def verdict(s):
     if s["цена"] > 0.85:
         return "❌ НЕ СТАВИТЬ — цена выше 85¢, выигрыш мал"
     lim = min(0.99, s["цена"] + 0.01)
-    return f"✅ СТАВИТЬ (бумага): купить {side} по цене до {lim * 100:.0f}¢"
+    if s["исход"] in ("Yes", "No"):
+        what = "НА «ДА» (Yes)" if s["исход"] == "Yes" else "НА «НЕТ» (No)"
+    else:
+        what = f"НА «{s['исход']}»"
+    return f"✅ СТАВЬ {what} — по цене не выше {lim * 100:.0f}¢"
 
 def tg_alerts(sig, now):
     """Новый сигнал → одно сообщение на рынок (повторно — нет), в конце каждого — СТАВИТЬ / НЕ СТАВИТЬ."""
@@ -443,14 +447,17 @@ def tg_alerts(sig, now):
     blocks = []
     for mid, (_, s) in list(by_m.items()):
         sent[mid] = int(now)
+        v = verdict(s)
+        if not v.startswith("✅"):                      # (v2.5) в Telegram — только сигналы, куда ставить
+            continue
         if s["источник"] in ("умные деньги", "правило v2"):
             head = (f"{s['q']}\nУмные деньги: {s['доля_%']}% из ${s['сумма_$']:,} ({s['кошельков']} кошельков) на «{s['исход']}», "
                     f"цена {s['цена'] * 100:.0f}¢, старт {s['старт']}")
         else:
             head = (f"{s['q']}\n{s['источник']}: «{s['исход']}» {s['вероятность'] * 100:.0f}% против цены {s['цена'] * 100:.0f}¢, старт {s['старт']}")
-        blocks.append(head + "\n" + verdict(s))
+        blocks.append(head + "\n" + v)
     for i in range(0, len(blocks), 6):
-        mm.tg("🎯 Polymarket (время Франкфурта):\n\n" + "\n\n".join(blocks[i:i + 6]))
+        mm.tg("🎯 Polymarket — КУДА СТАВИТЬ (бумага, время Франкфурта):\n\n" + "\n\n".join(blocks[i:i + 6]))
 
 def tg_daily(now):
     day = time.strftime("%Y-%m-%d", time.gmtime(now))
