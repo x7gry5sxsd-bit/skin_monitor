@@ -8,6 +8,8 @@
 #   не новая (была в первом опросе или видна ≥ 24 ч). По монете — не чаще раза в 6 ч.
 #   → алерт в Telegram (XKL_TG=1) и бумажный лонг на Gate по ask; отметки цены через 5, 15, 30, 60, 180 мин, максимум и минимум;
 #   итог после комиссии 0,075% ×2 и половины спреда. Итог по корзинам «отставание Gate». Решаем по данным, не на глаз.
+#   v1.1: + перекос стакана Upbit/Bithumb в момент сигнала (доля покупок в первых 10 уровнях) — итог отдельно для «покупатели давят»;
+#         + бумажный лонг по каждой новой метке корейской биржи из xupbit (XKL_FLAG=1), отметки до 4 ч, итог по видам меток.
 #   Страницы (?t=STATS_TOKEN): /krlag — всё (JSON), /krlag/brief — коротко. XKL_ON=0 — выкл.
 import os, time, json, threading, logging, collections
 import requests
@@ -18,7 +20,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xkrlag v1 · 30.11"
+VERSION = "xkrlag v1.1 · 30.11"
 ON = env("XKL_ON", "1") == "1"
 TG = env("XKL_TG", "1") == "1"
 EVERY = max(30.0, float(env("XKL_EVERY_S", "60")))
@@ -27,7 +29,8 @@ UP = float(env("XKL_UP", "0.08"))
 MINV = float(env("XKL_MINV", "300000"))
 LAG = float(env("XKL_LAG", "0.04"))
 TAKER = 0.00075
-MARKS = [5, 15, 30, 60, 180]
+MARKS = [5, 15, 30, 60, 180, 240]
+FLAG = env("XKL_FLAG", "1") == "1"                    # (v1.1) бумажный лонг по меткам Upbit/Bithumb («скачки цены», «наплыв депозитов» и др.)
 GATE = "https://api.gateio.ws/api/v4/futures/usdt"
 log = logging.getLogger("xkrlag")
 S = requests.Session(); S.headers.update({"User-Agent": "Mozilla/5.0"})
@@ -79,6 +82,20 @@ def back(buf, t):
         else: break
     return v
 
+def kr_book(src, coin):
+    """(v1.1) перекос стакана в Корее: доля заявок на покупку в первых уровнях (0,5 — поровну, > 0,6 — покупатели давят)."""
+    try:
+        if src == "upbit":
+            d = S.get("https://api.upbit.com/v1/orderbook", params={"markets": f"KRW-{coin}"}, timeout=10).json()[0]
+            u = d.get("orderbook_units") or []
+            b = sum(float(x["bid_size"]) * float(x["bid_price"]) for x in u[:10]); a = sum(float(x["ask_size"]) * float(x["ask_price"]) for x in u[:10])
+        else:
+            d = S.get(f"https://api.bithumb.com/public/orderbook/{coin}_KRW", params={"count": 10}, timeout=10).json()["data"]
+            b = sum(float(x["quantity"]) * float(x["price"]) for x in d["bids"][:10]); a = sum(float(x["quantity"]) * float(x["price"]) for x in d["asks"][:10])
+        return round(b / (a + b), 3) if a + b > 0 else None
+    except Exception:
+        return None
+
 def book(coin):
     d = S.get(f"{GATE}/order_book", params={"contract": f"{coin}_USDT", "limit": 1}, timeout=10).json()
     return float(d["bids"][0]["p"]), float(d["asks"][0]["p"])
@@ -118,13 +135,17 @@ def step(now):
             continue
         L["cool"][c] = int(now); L["n_sig"] += 1
         prem = (p1 / usdt) / gt[c][0] - 1
-        o = {"coin": c, "src": src, "t": int(now), "kr_up": round(up * 100, 1), "g_up": round(gup * 100, 1), "lag": round((up - gup) * 100, 1),
+        ob = kr_book(src, c)
+        o = {"kind": "разгон", "ob": ob, "coin": c, "src": src, "t": int(now), "kr_up": round(up * 100, 1), "g_up": round(gup * 100, 1), "lag": round((up - gup) * 100, 1),
              "turn": round(turn), "prem": round(prem * 100, 1), "px": ask, "spr": (ask - bid) / ask, "m": {}, "hi": ask, "lo": ask}
         L["open"].append(o)
         if TG:
             mm.tg(f"🇰🇷⚡ Разгон в Корее: {c} {('Upbit' if src == 'upbit' else 'Bithumb')} {o['kr_up']:+.1f}% за {WIN / 60:.0f} мин "
-                  f"(оборот ${turn / 1e3:,.0f} тыс.), Gate {o['g_up']:+.1f}% — отстаёт на {o['lag']} п.п., премия Кореи {o['prem']:+.1f}%. "
+                  f"(оборот ${turn / 1e3:,.0f} тыс.), Gate {o['g_up']:+.1f}% — отстаёт на {o['lag']} п.п., премия Кореи {o['prem']:+.1f}%"
+                  + (f", стакан: покупки {ob * 100:.0f}%" if ob is not None else "") + ". "
                   f"Бумажный лонг Gate по {ask:g}. Шорт-памп xupbit сработает позже, по закрытому часу.")
+    if FLAG:
+        flags(now, gt)
     keep = []
     for o in L["open"]:
         px = gt.get(o["coin"], (None,))[0]
@@ -137,20 +158,46 @@ def step(now):
             keep.append(o); continue
         o["max_%"] = round((o["hi"] / o["px"] - 1) * 100, 1); o["min_%"] = round((o["lo"] / o["px"] - 1) * 100, 1)
         L["done"] = (L["done"] + [o])[-500:]
-        if TG:
+        if TG and o.get("kind", "разгон") == "разгон":
             mm.tg(f"🇰🇷⚡ Итог догонялки {o['coin']}: через 15 мин {o['m'].get('15', 0) * 100:+.1f}%, 60 мин {o['m'].get('60', 0) * 100:+.1f}%, "
                   f"3 ч {o['m'].get('180', 0) * 100:+.1f}% (максимум {o['max_%']:+.1f}%, минимум {o['min_%']:+.1f}%)")
     L["open"] = keep
     if len(L["known"]) > 4000:
         L["known"] = dict(list(L["known"].items())[-3000:])
 
+def flags(now, gt):
+    """(v1.1) Новая метка корейской биржи (из модуля xupbit) → бумажный лонг на Gate: проверяем, что метка ставится в начале движения."""
+    import sys
+    xu = sys.modules.get("xupbit")
+    if xu is None: return
+    seen = L.setdefault("flag_seen", [])
+    for e in list((getattr(xu, "L", {}) or {}).get("fev", []))[-60:]:
+        key = f"{e.get('src')}:{e.get('coin')}:{e.get('flag')}:{e.get('t')}"
+        if key in seen or now - (e.get("t") or 0) > 600: continue
+        seen.append(key)
+        c = e.get("coin")
+        if c not in gt or gt[c][1] < 1e6: continue
+        try:
+            bid, ask = book(c)
+        except Exception:
+            continue
+        L["open"].append({"kind": f"метка: {e.get('flag')}", "coin": c, "src": e.get("src"), "t": int(now), "kr_up": 0, "g_up": 0, "lag": 0,
+                          "turn": 0, "prem": 0, "ob": kr_book(e.get("src"), c), "px": ask, "spr": (ask - bid) / ask, "m": {}, "hi": ask, "lo": ask})
+    L["flag_seen"] = seen[-500:]
+
 def stats():
     d = L.get("done") or []
     out = {}
-    for mk in MARKS:
-        v = [o["m"][str(mk)] for o in d if str(mk) in o["m"]]
+    for kind in sorted({o.get("kind", "разгон") for o in d}):
+        for mk in MARKS:
+            v = [o["m"][str(mk)] for o in d if str(mk) in o["m"] and o.get("kind", "разгон") == kind]
+            if v:
+                out[f"{kind} · {mk} мин"] = {"n": len(v), "ср_%": round(sum(v) / len(v) * 100, 2), "в_плюсе_%": round(sum(x > 0 for x in v) / len(v) * 100)}
+    # перекос стакана в момент сигнала: покупатели давят (> 60%) или нет
+    for lab, f in (("стакан: покупки > 60%", lambda o: (o.get("ob") or 0) > 0.6), ("стакан: покупки ≤ 60%", lambda o: o.get("ob") is not None and o["ob"] <= 0.6)):
+        v = [o["m"]["60"] for o in d if "60" in o["m"] and o.get("kind", "разгон") == "разгон" and f(o)]
         if v:
-            out[f"{mk} мин"] = {"n": len(v), "ср_%": round(sum(v) / len(v) * 100, 2), "в_плюсе_%": round(sum(x > 0 for x in v) / len(v) * 100)}
+            out[f"разгон · {lab} · 60 мин"] = {"n": len(v), "ср_%": round(sum(v) / len(v) * 100, 2), "в_плюсе_%": round(sum(x > 0 for x in v) / len(v) * 100)}
     return out
 
 def brief():
@@ -158,7 +205,7 @@ def brief():
          f"оборот ≥ ${MINV / 1e3:.0f} тыс., Gate отстал ≥ {LAG * 100:g} п.п. Сигналов: {L.get('n_sig', 0)}, открыто {len(L.get('open', []))}, "
          f"закрыто {len(L.get('done', []))}.")
     for k, v in stats().items():
-        t += f"\nЛонг Gate, выход через {k}: {v['n']} сд., в среднем {v['ср_%']:+.2f}%, в плюсе {v['в_плюсе_%']}%"
+        t += f"\nЛонг Gate — {k}: {v['n']} сд., в среднем {v['ср_%']:+.2f}%, в плюсе {v['в_плюсе_%']}%"
     for o in (L.get("open") or [])[-5:]:
         t += f"\nОткрыт {o['coin']} ({o['src']}) с {lt(o['t'])}: Корея {o['kr_up']:+}%, Gate {o['g_up']:+}%, вход {o['px']:g}"
     for o in (L.get("done") or [])[-5:]:
