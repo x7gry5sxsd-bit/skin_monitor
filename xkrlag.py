@@ -10,6 +10,8 @@
 #   итог после комиссии 0,075% ×2 и половины спреда. Итог по корзинам «отставание Gate». Решаем по данным, не на глаз.
 #   v1.1: + перекос стакана Upbit/Bithumb в момент сигнала (доля покупок в первых 10 уровнях) — итог отдельно для «покупатели давят»;
 #         + бумажный лонг по каждой новой метке корейской биржи из xupbit (XKL_FLAG=1), отметки до 4 ч, итог по видам меток.
+#   v1.2: + ЗАЖИГАНИЕ НА GATE (XKL_IGN=1): за 5 мин ≥ +8%, оборот ≥ ×20, выше суточного максимума → алерт «🚀» и бумажный лонг
+#         с тейком +20% и стопом −7% (не дольше 4 ч). Ловит разгоны, начатые не в Корее (VANA 30.11).
 #   Страницы (?t=STATS_TOKEN): /krlag — всё (JSON), /krlag/brief — коротко. XKL_ON=0 — выкл.
 import os, time, json, threading, logging, collections
 import requests
@@ -20,7 +22,10 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xkrlag v1.1 · 30.11"
+VERSION = "xkrlag v1.2 · 30.11"
+IGN = env("XKL_IGN", "1") == "1"                      # (v1.2) «зажигание» на самом Gate
+IGN_UP = float(env("XKL_IGN_UP", "0.08")); IGN_K = float(env("XKL_IGN_K", "20"))
+IGN_TP = float(env("XKL_IGN_TP", "0.20")); IGN_SL = float(env("XKL_IGN_SL", "0.07"))
 ON = env("XKL_ON", "1") == "1"
 TG = env("XKL_TG", "1") == "1"
 EVERY = max(30.0, float(env("XKL_EVERY_S", "60")))
@@ -71,7 +76,7 @@ def kr_tickers():
 
 def gate_tickers():
     d = S.get(f"{GATE}/tickers", timeout=20).json()
-    return {x["contract"][:-5]: (float(x["last"]), float(x.get("volume_24h_quote") or 0)) for x in d
+    return {x["contract"][:-5]: (float(x["last"]), float(x.get("volume_24h_quote") or 0), float(x.get("high_24h") or 0)) for x in d
             if x["contract"].endswith("_USDT") and float(x.get("last") or 0) > 0}
 
 def back(buf, t):
@@ -109,8 +114,9 @@ def step(now):
         b = BUF[(src, c)]; b.append((now, p, v))
         while b and now - b[0][0] > WIN + 600: b.popleft()
         L["known"].setdefault(f"{src}:{c}", 0 if first else int(now))
-    for c, (p, v) in gt.items():
-        b = GB[c]; b.append((now, p))
+    for c, (p, v, h24) in gt.items():
+        b = GB[c]; b.append((now, p, v, L.setdefault("hi", {}).get(c, h24)))
+        L["hi"][c] = h24
         while b and now - b[0][0] > WIN + 600: b.popleft()
     if first:
         return
@@ -121,12 +127,13 @@ def step(now):
         a = back(b, now - WIN)
         if not a or now - a[0] < WIN - 120: continue
         p1, v1 = b[-1][1], b[-1][2]
+        if a[1] <= 0 or p1 <= 0: continue
         up = p1 / a[1] - 1
         if up < UP: continue
         turn = max(0.0, v1 - a[2]) / usdt
         if turn < MINV: continue
         g0 = back(GB[c], now - WIN)
-        if not g0: continue
+        if not g0 or g0[1] <= 0: continue
         gup = gt[c][0] / g0[1] - 1
         if up - gup < LAG: continue
         try:
@@ -146,9 +153,15 @@ def step(now):
                   f"Бумажный лонг Gate по {ask:g}. Шорт-памп xupbit сработает позже, по закрытому часу.")
     if FLAG:
         flags(now, gt)
+    if IGN:
+        ignite(now, gt)
     keep = []
     for o in L["open"]:
         px = gt.get(o["coin"], (None,))[0]
+        if px and o.get("tp") and "итог" not in o:            # (v1.2) тейк/стоп для зажигания
+            if px >= o["tp"]: o["итог"] = round(IGN_TP - 2 * TAKER - o["spr"] / 2, 4)
+            elif px <= o["sl"]: o["итог"] = round(-IGN_SL - 2 * TAKER - o["spr"] / 2 - 0.002, 4)
+            elif now - o["t"] >= 4 * 3600: o["итог"] = round(px * (1 - o["spr"] / 2) / o["px"] - 1 - 2 * TAKER, 4)
         if px:
             o["hi"] = max(o["hi"], px); o["lo"] = min(o["lo"], px)
             for mk in MARKS:
@@ -158,6 +171,8 @@ def step(now):
             keep.append(o); continue
         o["max_%"] = round((o["hi"] / o["px"] - 1) * 100, 1); o["min_%"] = round((o["lo"] / o["px"] - 1) * 100, 1)
         L["done"] = (L["done"] + [o])[-500:]
+        if TG and o.get("kind") == "зажигание Gate":
+            mm.tg(f"🚀 Итог зажигания {o['coin']}: {o.get('итог', 0) * 100:+.1f}% (тейк/стоп/4 ч), максимум {o['max_%']:+.1f}%, минимум {o['min_%']:+.1f}%")
         if TG and o.get("kind", "разгон") == "разгон":
             mm.tg(f"🇰🇷⚡ Итог догонялки {o['coin']}: через 15 мин {o['m'].get('15', 0) * 100:+.1f}%, 60 мин {o['m'].get('60', 0) * 100:+.1f}%, "
                   f"3 ч {o['m'].get('180', 0) * 100:+.1f}% (максимум {o['max_%']:+.1f}%, минимум {o['min_%']:+.1f}%)")
@@ -185,6 +200,31 @@ def flags(now, gt):
                           "turn": 0, "prem": 0, "ob": kr_book(e.get("src"), c), "px": ask, "spr": (ask - bid) / ask, "m": {}, "hi": ask, "lo": ask})
     L["flag_seen"] = seen[-500:]
 
+def ignite(now, gt):
+    """(v1.2) Зажигание на Gate: за 5 мин ≥ +8%, оборот за 5 мин ≥ ×20 к обычным 5 мин, цена выше суточного максимума до рывка.
+    На истории (994 перпа Gate, 34 дня, 63 сигнала): лонг со следующей свечи, тейк +20% / стоп −7% / 4 ч — +1,6% на сделку,
+    обе половины периода +1,6%; в 34% случаев цена прибавляла ещё ≥ +20%. Не доказано — поэтому бумага."""
+    for c, (p, v, h24) in gt.items():
+        if v < 1e6 or now - L["cool"].get("ign:" + c, 0) < 6 * 3600: continue
+        a = back(GB[c], now - 300)
+        if not a or now - a[0] < 240 or a[1] <= 0: continue
+        up = p / a[1] - 1
+        if up < IGN_UP: continue
+        turn5 = v - a[2]
+        if turn5 < IGN_K * (a[2] / 288): continue
+        if a[3] and p <= a[3]: continue                       # не выше суточного максимума, бывшего до рывка
+        try:
+            bid, ask = book(c)
+        except Exception:
+            continue
+        L["cool"]["ign:" + c] = int(now)
+        L["open"].append({"kind": "зажигание Gate", "coin": c, "src": "gate", "t": int(now), "kr_up": round(up * 100, 1), "g_up": round(up * 100, 1),
+                          "lag": 0, "turn": round(turn5), "prem": 0, "ob": None, "px": ask, "spr": (ask - bid) / ask, "m": {}, "hi": ask, "lo": ask,
+                          "tp": ask * (1 + IGN_TP), "sl": ask * (1 - IGN_SL)})
+        if TG:
+            mm.tg(f"🚀 Зажигание на Gate: {c} {up * 100:+.1f}% за 5 мин, оборот ${turn5 / 1e3:,.0f} тыс. (×{turn5 / max(1, a[2] / 288):.0f} к обычному), "
+                  f"выше суточного максимума. Бумажный лонг по {ask:g}, тейк {ask * (1 + IGN_TP):g} (+{IGN_TP * 100:g}%), стоп {ask * (1 - IGN_SL):g} (−{IGN_SL * 100:g}%), не дольше 4 ч.")
+
 def stats():
     d = L.get("done") or []
     out = {}
@@ -193,6 +233,9 @@ def stats():
             v = [o["m"][str(mk)] for o in d if str(mk) in o["m"] and o.get("kind", "разгон") == kind]
             if v:
                 out[f"{kind} · {mk} мин"] = {"n": len(v), "ср_%": round(sum(v) / len(v) * 100, 2), "в_плюсе_%": round(sum(x > 0 for x in v) / len(v) * 100)}
+    v = [o["итог"] for o in d if o.get("kind") == "зажигание Gate" and "итог" in o]
+    if v:
+        out["зажигание Gate · тейк +20% / стоп −7%"] = {"n": len(v), "ср_%": round(sum(v) / len(v) * 100, 2), "в_плюсе_%": round(sum(x > 0 for x in v) / len(v) * 100)}
     # перекос стакана в момент сигнала: покупатели давят (> 60%) или нет
     for lab, f in (("стакан: покупки > 60%", lambda o: (o.get("ob") or 0) > 0.6), ("стакан: покупки ≤ 60%", lambda o: o.get("ob") is not None and o["ob"] <= 0.6)):
         v = [o["m"]["60"] for o in d if "60" in o["m"] and o.get("kind", "разгон") == "разгон" and f(o)]
@@ -207,9 +250,9 @@ def brief():
     for k, v in stats().items():
         t += f"\nЛонг Gate — {k}: {v['n']} сд., в среднем {v['ср_%']:+.2f}%, в плюсе {v['в_плюсе_%']}%"
     for o in (L.get("open") or [])[-5:]:
-        t += f"\nОткрыт {o['coin']} ({o['src']}) с {lt(o['t'])}: Корея {o['kr_up']:+}%, Gate {o['g_up']:+}%, вход {o['px']:g}"
+        t += f"\nОткрыт {o['coin']} [{o.get('kind', 'разгон')}] с {lt(o['t'])}: рост {o['kr_up']:+}%, вход {o['px']:g}"
     for o in (L.get("done") or [])[-5:]:
-        t += f"\n{lt(o['t'])} {o['coin']}: Корея {o['kr_up']:+}%, отставание {o['lag']} п.п. → 15 мин {o['m'].get('15', 0) * 100:+.1f}%, 60 мин {o['m'].get('60', 0) * 100:+.1f}%, макс {o.get('max_%')}%"
+        t += f"\n{lt(o['t'])} {o['coin']} [{o.get('kind', 'разгон')}]: → 15 мин {o['m'].get('15', 0) * 100:+.1f}%, 60 мин {o['m'].get('60', 0) * 100:+.1f}%, макс {o.get('max_%')}%" + (f", итог {o['итог'] * 100:+.1f}%" if "итог" in o else "")
     for k in ("err_upbit", "err_bithumb"):
         if L.get(k): t += f"\nОшибка {k}: {L[k]}"
     return t
