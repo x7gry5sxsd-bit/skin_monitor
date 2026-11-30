@@ -24,7 +24,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xedge v2.1 · 30.11"
+VERSION = "xedge v2.2 · 30.11"
 ON = env("XED_ON", "1") == "1"
 EVERY = max(120.0, float(env("XED_EVERY_S", "300")))
 HOURS = float(env("XED_HOURS", "10"))
@@ -42,6 +42,8 @@ SM_MIN = float(env("XED_SM_MIN", "1000"))               # сколько $ лу�
 SM_SHARE = float(env("XED_SM_SHARE", "0.70"))           # сигнал: ≥ 70% денег лучших — на одной стороне
 APIF_EVERY = float(env("XED_APIF_EVERY_S", "7200"))     # Pinnacle по футболу из API-Football
 APIF_BOOK = env("XED_APIF_BOOK", "4")                   # id букмекера Pinnacle в API-Football
+SOCCER = {"epl", "lal", "ucl", "uel", "uecl", "bun", "fl1", "sea", "bra", "mls", "unl", "ere", "por", "efl", "tur", "arg", "mex", "jap",
+          "kor", "sau", "aus", "isp", "ukr1", "bel", "sco", "den", "nor", "swe", "sui", "aut", "gre", "pol", "cze", "chi", "col"}
 GAMMA = "https://gamma-api.polymarket.com"
 DATA = "https://data-api.polymarket.com/v2"
 APIF = "https://v3.football.api-sports.io"
@@ -71,6 +73,7 @@ def init():
     xpaper.q("ALTER TABLE edge_sh ADD COLUMN IF NOT EXISTS sm0 REAL")
     xpaper.q("ALTER TABLE edge_sh ADD COLUMN IF NOT EXISTS sm1 REAL")
     xpaper.q("ALTER TABLE edge_sh ADD COLUMN IF NOT EXISTS smn INT")
+    xpaper.q("ALTER TABLE edge_sh ADD COLUMN IF NOT EXISTS smw REAL")
 
 # ---------- Kalshi ----------
 def ks_px(m):
@@ -260,15 +263,18 @@ def load_sharp(now):
 def smart_money(cid):
     """$ лучших трейдеров на каждом исходе рынка (по текущей цене) и сколько их."""
     d = S.get(DATA + "/holders", params={"condition": cid, "limit": 100, "include_pnl": "true"}, timeout=25).json()
-    usd, n = [0.0, 0.0], 0
+    usd, n, top = [0.0, 0.0], 0, [0.0, 0.0]
     sh = L.get("sharp") or {}
     for tok in d.get("data") or []:
         for h in tok.get("holders") or []:
             if (h.get("proxy_wallet") or "").lower() in sh:
                 i = int(h.get("outcome_index") or 0)
                 if i in (0, 1):
-                    usd[i] += float(h.get("current_value") or float(h.get("amount") or 0) * float(h.get("current_price") or 0)); n += 1
-    return usd[0], usd[1], n
+                    v = float(h.get("current_value") or float(h.get("amount") or 0) * float(h.get("current_price") or 0))
+                    usd[i] += v; n += 1; top[i] = max(top[i], v)
+    side = 0 if usd[0] >= usd[1] else 1
+    whale = top[side] / usd[side] if usd[side] > 0 else None     # (v2.2) доля крупнейшего кошелька на их стороне
+    return usd[0], usd[1], n, whale
 
 # ---------- Pinnacle по футболу из API-Football (платный ключ API_FOOTBALL_KEY) ----------
 def apif_get(path, params):
@@ -352,11 +358,15 @@ def step(now):
         kk = ks_match(m["slug"], m["q"], m["outs"], m["gs"], games, pairs.get(m["slug"]))
         pk, kspr = (kk if kk else (None, None))
         n_pin += pp is not None; n_ks += pk is not None
-        s0, s1, sn = L["sm"].get(m["id"], (None, None, None))
-        rows.append((m["id"], int(now), m["gs"], m["q"][:120], m["slug"][:80], m["liq"], m["bid"], m["ask"], m["rate"], pp, pk, kspr, s0, s1, sn))
+        s0, s1, sn, sw = (list(L["sm"].get(m["id"], (None, None, None, None))) + [None])[:4]
+        rows.append((m["id"], int(now), m["gs"], m["q"][:120], m["slug"][:80], m["liq"], m["bid"], m["ask"], m["rate"], pp, pk, kspr, s0, s1, sn, sw))
         if s0 is not None and s0 + s1 >= SM_MIN:
             sh = s0 / (s0 + s1); side = 0 if sh >= 0.5 else 1; share = max(sh, 1 - sh)
             px = m["ask"] if side == 0 else 1 - m["bid"]
+            if px < 0.5 and m["slug"].split("-")[0] not in SOCCER and (sw is None or sw < 0.7):
+                sig[f"{m['id']}:правило"] = {"q": m["q"][:90], "исход": m["outs"][side], "источник": "правило v2",
+                                           "доля_%": round(share * 100), "сумма_$": round(s0 + s1), "кошельков": sn,
+                                           "цена": round(px, 3), "старт": lt(m["gs"]), "ликв": round(m["liq"]), "перевес_пп": 0}
             if share >= SM_SHARE and px <= 0.85 and (s0 + s1) >= 3 * SM_MIN and (sn or 0) >= 4:
                 sig[f"{m['id']}:умные"] = {"q": m["q"][:90], "исход": m["outs"][side], "источник": "умные деньги",
                                          "доля_%": round(share * 100), "сумма_$": round(s0 + s1), "кошельков": sn,
@@ -375,10 +385,11 @@ def step(now):
         conn = xpaper.psycopg2.connect(mm.DB_URL, connect_timeout=20)
         try:
             with conn, conn.cursor() as cur:
-                psycopg2.extras.execute_values(cur, """INSERT INTO edge_sh(id, t, gs, q, slug, liq, bid, ask, rate, p_pin, p_ks, ks_spr, sm0, sm1, smn) VALUES %s
+                psycopg2.extras.execute_values(cur, """INSERT INTO edge_sh(id, t, gs, q, slug, liq, bid, ask, rate, p_pin, p_ks, ks_spr, sm0, sm1, smn, smw) VALUES %s
                     ON CONFLICT (id) DO UPDATE SET t=EXCLUDED.t, gs=EXCLUDED.gs, liq=EXCLUDED.liq, bid=EXCLUDED.bid, ask=EXCLUDED.ask,
                     p_pin=EXCLUDED.p_pin, p_ks=COALESCE(EXCLUDED.p_ks, edge_sh.p_ks),
                     sm0=COALESCE(EXCLUDED.sm0, edge_sh.sm0), sm1=COALESCE(EXCLUDED.sm1, edge_sh.sm1), smn=COALESCE(EXCLUDED.smn, edge_sh.smn),
+                    smw=COALESCE(EXCLUDED.smw, edge_sh.smw),
                     ks_spr=COALESCE(EXCLUDED.ks_spr, edge_sh.ks_spr) WHERE edge_sh.win IS NULL""", rows, page_size=500)
         finally:
             conn.close()
@@ -414,7 +425,7 @@ def resolve(now):
 
 # ---------- счёт ----------
 def score(days=60):
-    rows = xpaper.q("""SELECT bid, ask, rate, p_pin, p_ks, ks_spr, win, liq, sm0, sm1, slug FROM edge_sh WHERE win IN (0, 1) AND t > %s""",
+    rows = xpaper.q("""SELECT bid, ask, rate, p_pin, p_ks, ks_spr, win, liq, sm0, sm1, slug, smw FROM edge_sh WHERE win IN (0, 1) AND t > %s""",
                     (int(time.time() - days * 86400),), fetch=True) or []
     srcs = {"рынок Polymarket": lambda r: (r[0] + r[1]) / 2, "Pinnacle": lambda r: r[3],
             "Kalshi": lambda r: r[4] if (r[4] is not None and (r[5] or 1) <= KS_SPR) else None,
@@ -460,6 +471,25 @@ def score(days=60):
                 mu = sum(rs) / len(rs); sd = (sum((x - mu) ** 2 for x in rs) / max(1, len(rs) - 1)) ** 0.5; se = sd / len(rs) ** 0.5
                 d[f"ставка_за_ними_доля≥{int(thr * 100)}%"] = {"ставок": len(rs), "угадано_%": round(sum(x > 0 for x in rs) / len(rs) * 100, 1),
                                                          "на_$1_%": round(mu * 100, 1), "ДИ95_%": [round((mu - 1.96 * se) * 100, 1), round((mu + 1.96 * se) * 100, 1)]}
+        # (v2.2) правило из истории (2845 ставок): не футбол + их сторона — аутсайдер (< 50¢) + не один «кит» (< 70% их суммы).
+        #   На истории +16% на $1 (t 2,5, все четверти в плюсе), но «просто аутсайдер» там же +12% — проверяем, добавляют ли что-то умные деньги.
+        soccer = lambda sl: sl.split("-")[0] in SOCCER
+        rs_rule, rs_ctrl = [], []
+        for r in sm:
+            sh = r[8] / (r[8] + r[9]); side = 0 if sh >= 0.5 else 1
+            px = r[1] if side == 0 else 1 - r[0]
+            if px < 0.5 and not soccer(r[10] or "") and (r[11] is None or r[11] < 0.7):
+                rs_rule.append((1.0 if r[6] == side else 0.0) / (px * (1 + r[2] * (1 - px))) - 1)
+        for r in rows:                                       # контроль: любой аутсайдер < 50¢ вне футбола по реальной цене
+            if soccer(r[10] or ""): continue
+            for side, px in ((0, r[1]), (1, 1 - r[0])):
+                if 0.05 < px < 0.5:
+                    rs_ctrl.append((1.0 if r[6] == side else 0.0) / (px * (1 + r[2] * (1 - px))) - 1)
+        for name, rs in (("правило_v2", rs_rule), ("контроль_аутсайдер", rs_ctrl)):
+            if rs:
+                mu = sum(rs) / len(rs); sd = (sum((x - mu) ** 2 for x in rs) / max(1, len(rs) - 1)) ** 0.5; se = sd / len(rs) ** 0.5
+                d[name] = {"ставок": len(rs), "угадано_%": round(sum(x > 0 for x in rs) / len(rs) * 100, 1), "на_$1_%": round(mu * 100, 1),
+                           "ДИ95_%": [round((mu - 1.96 * se) * 100, 1), round((mu + 1.96 * se) * 100, 1)]}
         out["умные деньги"] = d
     # (v2.1) честная калибровка: покупка КАЖДОЙ стороны по реальной цене перед стартом (исход 0 — по ask, исход 1 — по 1−bid)
     #   по корзинам цены и видам спорта. Отбор рынков — по ликвидности ДО матча, поэтому без ошибки «сенсации торгуют больше».
@@ -503,6 +533,11 @@ def brief():
         for k, v in d.items():
             if k.startswith("ставка"):
                 t += f"\n    {k.replace('_', ' ')}: {v['ставок']} ставок, угадано {v['угадано_%']}%, на $1 {v['на_$1_%']:+}% (ДИ {v['ДИ95_%'][0]}…{v['ДИ95_%'][1]})"
+    if d:
+        for k, lab in (("правило_v2", "правило v2 (не футбол, их сторона — аутсайдер, не один кит)"), ("контроль_аутсайдер", "контроль: любой аутсайдер вне футбола")):
+            v = d.get(k)
+            if v:
+                t += f"\n    {lab}: {v['ставок']} ставок, угадано {v['угадано_%']}%, на $1 {v['на_$1_%']:+}% (ДИ {v['ДИ95_%'][0]}…{v['ДИ95_%'][1]})"
     cb = {k: v for k, v in (sc.get("калибровка") or {}).items() if "·" not in k}
     if cb:
         t += "\n· покупка по реальной цене перед стартом (все рынки): " + "; ".join(
@@ -519,9 +554,13 @@ def brief():
         except Exception:
             pass
     sig = sorted((L.get("sig") or {}).values(), key=lambda s: -s["перевес_пп"])
-    t += f"\n\nСИГНАЛЫ сейчас — Pinnacle/Kalshi выше цены на ≥ {MARG * 100:g} п.п. после комиссии: {sum(1 for x in sig if x['источник'] != 'умные деньги')}"
-    for s in [x for x in sig if x["источник"] != "умные деньги"][:8]:
+    t += f"\n\nСИГНАЛЫ сейчас — Pinnacle/Kalshi выше цены на ≥ {MARG * 100:g} п.п. после комиссии: {sum(1 for x in sig if x['источник'] not in ('умные деньги', 'правило v2'))}"
+    for s in [x for x in sig if x["источник"] not in ("умные деньги", "правило v2")][:8]:
         t += f"\n→ {s['q']} — «{s['исход']}»: {s['источник']} {s['вероятность'] * 100:.0f}% против цены {s['цена'] * 100:.0f}¢ (+{s['перевес_пп']} п.п.), старт {s['старт']}, ликв ${s['ликв']:,}"
+    rl = [x for x in sig if x["источник"] == "правило v2"]
+    t += f"\nПравило v2 (не футбол, их сторона — аутсайдер < 50¢, не один кит): {len(rl)}"
+    for s in rl[:6]:
+        t += f"\n→ {s['q']} — «{s['исход']}»: {s['доля_%']}% из ${s['сумма_$']:,} ({s['кошельков']} кошельков), цена {s['цена'] * 100:.0f}¢, старт {s['старт']}"
     smi = sorted([x for x in sig if x["источник"] == "умные деньги"], key=lambda x: -x["сумма_$"])
     t += f"\nУмные деньги (≥ {SM_SHARE * 100:.0f}% денег лучших на одной стороне, ≥ ${3 * SM_MIN:,.0f}, ≥ 4 кошелька): {len(smi)}"
     for s in smi[:8]:
