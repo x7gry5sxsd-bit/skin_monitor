@@ -30,7 +30,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xbase v2.1 · 29.11"
+VERSION = "xbase v2.2 · 30.11"
 ON = env("XB_ON", "1") == "1"
 MIN_N = int(env("XB_MIN_N", "30"))
 CB_THR = float(env("XB_CB_THR", "0.0015"))
@@ -72,6 +72,14 @@ def load():
     for row in xpaper.q("SELECT id, t, kind, sub, sym, src, p0, b0, t0, m FROM base_ev WHERE done = 0 ORDER BY t LIMIT 5000", fetch=True) or []:
         PEND[row[0]] = dict(id=row[0], t=row[1], kind=row[2], sub=row[3], sym=row[4], src=row[5], p0=row[6], b0=row[7],
                             t0=row[8], m=json.loads(row[9] or "{}"))
+    if not ST.get("fix_mexc_v22"):                           # (v2.2) удаляю ложные «новые рынки»: тикер появлялся больше одного раза
+        xpaper.q("""DELETE FROM base_ev WHERE kind = 'new_market' AND (sub, sym) IN
+                    (SELECT sub, sym FROM base_ev WHERE kind = 'new_market' GROUP BY sub, sym HAVING COUNT(*) > 1)""")
+        for k in [k for k in PEND if k.startswith("nm:")]:
+            PEND.pop(k, None)
+        for row in xpaper.q("SELECT id, t, kind, sub, sym, src, p0, b0, t0, m FROM base_ev WHERE done = 0 AND kind = 'new_market'", fetch=True) or []:
+            PEND[row[0]] = dict(id=row[0], t=row[1], kind=row[2], sub=row[3], sym=row[4], src=row[5], p0=row[6], b0=row[7], t0=row[8], m=json.loads(row[9] or "{}"))
+        ST["fix_mexc_v22"] = 1
     ST["loaded"] = 1
 
 def save():
@@ -583,12 +591,18 @@ def src_newmkt(now):
         if len(cur) < 20:
             errs.append(f"{ex}: мало рынков ({len(cur)})"); continue
         old = MK.get(ex)
+        if ex + ":ever" not in MK:                         # (v2.2) всё, что биржа когда-либо показывала (+ уже записанные события)
+            past = {r[0] for r in xpaper.q("SELECT DISTINCT sym FROM base_ev WHERE kind = 'new_market' AND sub = %s", (ex,), fetch=True) or []}
+            MK[ex + ":ever"] = set(old or ()) | past
+        ever = MK[ex + ":ever"]
         if old is not None:
-            new = sorted(cur - old)
+            new = sorted(cur - ever)                       # MEXC прячет токены акций на ночь и возвращает утром — это не листинг
             if len(new) <= 15:                         # больше 15 разом — сбой/смена формата, не листинг
                 for s in new:
                     add_event(f"nm:{ex}:{s}:{int(now) // 3600}", now, "new_market", ex, s,
                               {"на_Gate": s in MK.get("gate", set()) or s in MK.get("gate_perp", set())}, now=now)
+        if not cur <= ever:
+            ever |= cur; ch = True
         if old != cur:
             MK[ex] = cur; ch = True
     if ch:
@@ -791,7 +805,7 @@ def brief():
     if ST.get("tga"):
         t += f"\nСчёт Минфина (TGA): ${ST['tga']['$млрд']} млрд, за день {ST['tga']['за_день_$млрд']:+} млрд."
     if MK:
-        t += "\nСлежу за рынками: " + ", ".join(f"{k} {len(v)}" for k, v in MK.items()) + "."
+        t += "\nСлежу за рынками: " + ", ".join(f"{k} {len(v)}" for k, v in MK.items() if ":ever" not in k) + "."
     if ST.get("odds_left") is not None:
         t += f"\nThe Odds API: осталось {ST['odds_left']} запросов в месяце, сегодня {sum(ST['odds_day'].values())} из {ODDS_DAY}."
     try:

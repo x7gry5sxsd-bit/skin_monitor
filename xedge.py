@@ -14,6 +14,7 @@
 #   v2: + УМНЫЕ ДЕНЬГИ — лучшие спортивные трейдеры Polymarket (лидерборд, без маркетмейкеров): сколько их $ на каждом исходе
 #       (держатели рынка, /v2/holders) за ≤ 3 ч до старта; счёт «их сторона угадана», ставка «за ними» при доле ≥ 60/70/80%.
 #       + Pinnacle по футболу из API-Football (API_FOOTBALL_KEY): все лиги, без лимита The Odds API, раз в 2 ч → base_odds.
+#   v2.3: алерты в Telegram (XED_TG=1): новый сигнал — сразу, один раз на рынок и источник; счёт — раз в день в 9:00 Франкфурта.
 #   Страницы (?t=STATS_TOKEN): /edge/brief — коротко, /edge — JSON, /edge/signals — открытые сигналы. XED_ON=0 — выкл.
 import os, re, sys, time, json, math, threading, logging, datetime as dt
 import requests
@@ -24,7 +25,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xedge v2.2 · 30.11"
+VERSION = "xedge v2.5 · 30.11"
 ON = env("XED_ON", "1") == "1"
 EVERY = max(120.0, float(env("XED_EVERY_S", "300")))
 HOURS = float(env("XED_HOURS", "10"))
@@ -44,6 +45,12 @@ APIF_EVERY = float(env("XED_APIF_EVERY_S", "7200"))     # Pinnacle по футб
 APIF_BOOK = env("XED_APIF_BOOK", "4")                   # id букмекера Pinnacle в API-Football
 SOCCER = {"epl", "lal", "ucl", "uel", "uecl", "bun", "fl1", "sea", "bra", "mls", "unl", "ere", "por", "efl", "tur", "arg", "mex", "jap",
           "kor", "sau", "aus", "isp", "ukr1", "bel", "sco", "den", "nor", "swe", "sui", "aut", "gre", "pol", "cze", "chi", "col"}
+TG_ON = env("XED_TG", "1") == "1"                      # алерты в Telegram: новый сигнал — сразу, счёт — раз в день
+TG_HOUR_UTC = int(env("XED_TG_HOUR_UTC", "8"))          # 8 UTC = 9:00 Франкфурт
+def is_soccer(slug, q):
+    """Футбол: лига из списка ИЛИ формулировка «Will X win on …» / «… end in a draw» (так на Polymarket бывает только футбол)."""
+    ql = (q or "").lower()
+    return (slug or "").split("-")[0] in SOCCER or (ql.startswith("will ") and (" win on " in ql or "end in a draw" in ql))
 GAMMA = "https://gamma-api.polymarket.com"
 DATA = "https://data-api.polymarket.com/v2"
 APIF = "https://v3.football.api-sports.io"
@@ -363,13 +370,15 @@ def step(now):
         if s0 is not None and s0 + s1 >= SM_MIN:
             sh = s0 / (s0 + s1); side = 0 if sh >= 0.5 else 1; share = max(sh, 1 - sh)
             px = m["ask"] if side == 0 else 1 - m["bid"]
-            if px < 0.5 and m["slug"].split("-")[0] not in SOCCER and (sw is None or sw < 0.7):
+            if px < 0.5 and not is_soccer(m["slug"], m["q"]) and (sw is None or sw < 0.7):
                 sig[f"{m['id']}:правило"] = {"q": m["q"][:90], "исход": m["outs"][side], "источник": "правило v2",
                                            "доля_%": round(share * 100), "сумма_$": round(s0 + s1), "кошельков": sn,
+                                           "кит": sw, "лига": m["slug"].split("-")[0],
                                            "цена": round(px, 3), "старт": lt(m["gs"]), "ликв": round(m["liq"]), "перевес_пп": 0}
             if share >= SM_SHARE and px <= 0.85 and (s0 + s1) >= 3 * SM_MIN and (sn or 0) >= 4:
                 sig[f"{m['id']}:умные"] = {"q": m["q"][:90], "исход": m["outs"][side], "источник": "умные деньги",
                                          "доля_%": round(share * 100), "сумма_$": round(s0 + s1), "кошельков": sn,
+                                         "кит": sw, "лига": m["slug"].split("-")[0],
                                          "цена": round(px, 3), "старт": lt(m["gs"]), "ликв": round(m["liq"]), "перевес_пп": 0}
         srcs = {"Pinnacle": pp, "Kalshi": pk if (pk is not None and kspr <= KS_SPR) else None}
         if srcs["Pinnacle"] is not None and srcs["Kalshi"] is not None:
@@ -393,11 +402,85 @@ def step(now):
                     ks_spr=COALESCE(EXCLUDED.ks_spr, edge_sh.ks_spr) WHERE edge_sh.win IS NULL""", rows, page_size=500)
         finally:
             conn.close()
+    if TG_ON:
+        try: tg_alerts(sig, now)
+        except Exception: log.exception("xedge tg")
     L["sig"] = sig
     L["stat"] = {"t": int(now), "рынков": len(ms), "с_Pinnacle": n_pin, "с_Kalshi": n_ks, "событий_Kalshi": len(games),
                  "ошибки_Kalshi": kerr[:5], "снимков_Pinnacle": len(pins), "умные_опрошено": n_sm,
                  "лучших_трейдеров": len(L.get("sharp") or {})}
     L["sm"] = {k: v for k, v in L["sm"].items() if k in {m["id"] for m in ms}}
+
+def verdict(s):
+    """Итог для человека: ставить или нет — по тому, что показал счёт на истории (2845 ставок) и вживую."""
+    side = f"«{s['исход']}»" + (f" в рынке «{s['q'][:60]}»" if s["исход"] in ("Yes", "No") else "")
+    if s["источник"] not in ("умные деньги", "правило v2"):
+        return f"❌ НЕ СТАВИТЬ — {s['источник']} на счёте не точнее рынка"
+    if is_soccer(s.get("лига", ""), s.get("q", "")):
+        return "❌ НЕ СТАВИТЬ — футбол: за умными деньгами в истории −12%"
+    if s.get("кит") is not None and s["кит"] >= 0.7:
+        return "❌ НЕ СТАВИТЬ — почти все деньги одного кошелька (в истории −8%)"
+    if s["цена"] > 0.85:
+        return "❌ НЕ СТАВИТЬ — цена выше 85¢, выигрыш мал"
+    lim = min(0.99, s["цена"] + 0.01)
+    if s["исход"] in ("Yes", "No"):
+        what = "НА «ДА» (Yes)" if s["исход"] == "Yes" else "НА «НЕТ» (No)"
+    else:
+        what = f"НА «{s['исход']}»"
+    return f"✅ СТАВЬ {what} — по цене не выше {lim * 100:.0f}¢"
+
+def tg_alerts(sig, now):
+    """Новый сигнал → одно сообщение на рынок (повторно — нет), в конце каждого — СТАВИТЬ / НЕ СТАВИТЬ."""
+    sent = L.setdefault("tg_sent", {})
+    for k in [k for k, t in sent.items() if now - t > 3 * 86400]:
+        sent.pop(k, None)
+    by_m = {}
+    for k, s in sig.items():
+        mid = k.split(":")[0]
+        if mid in sent: continue
+        cur = by_m.get(mid)
+        rank = {"правило v2": 0, "умные деньги": 1}.get(s["источник"], 2)
+        if cur is None or rank < cur[0]:
+            by_m[mid] = (rank, s)
+    if not by_m:
+        return
+    blocks = []
+    for mid, (_, s) in list(by_m.items()):
+        sent[mid] = int(now)
+        v = verdict(s)
+        if not v.startswith("✅"):                      # (v2.5) в Telegram — только сигналы, куда ставить
+            continue
+        if s["источник"] in ("умные деньги", "правило v2"):
+            head = (f"{s['q']}\nУмные деньги: {s['доля_%']}% из ${s['сумма_$']:,} ({s['кошельков']} кошельков) на «{s['исход']}», "
+                    f"цена {s['цена'] * 100:.0f}¢, старт {s['старт']}")
+        else:
+            head = (f"{s['q']}\n{s['источник']}: «{s['исход']}» {s['вероятность'] * 100:.0f}% против цены {s['цена'] * 100:.0f}¢, старт {s['старт']}")
+        blocks.append(head + "\n" + v)
+    for i in range(0, len(blocks), 6):
+        mm.tg("🎯 Polymarket — КУДА СТАВИТЬ (бумага, время Франкфурта):\n\n" + "\n\n".join(blocks[i:i + 6]))
+
+def tg_daily(now):
+    day = time.strftime("%Y-%m-%d", time.gmtime(now))
+    if L.get("tg_day") == day or time.gmtime(now).tm_hour != TG_HOUR_UTC:
+        return
+    L["tg_day"] = day
+    sc = score()
+    t = f"🎯 Polymarket — счёт за всё время ({sc.get('рынков_с_исходом', 0)} рынков с исходом):"
+    d = sc.get("умные деньги") or {}
+    for k, lab in (("ставка_за_ними_доля≥60%", "умные деньги ≥60%"), ("ставка_за_ними_доля≥70%", "умные деньги ≥70%"),
+                   ("правило_v2", "правило v2"), ("контроль_аутсайдер", "контроль: любой аутсайдер")):
+        v = d.get(k)
+        if v:
+            t += f"\n• {lab}: {v['ставок']} ставок, угадано {v['угадано_%']}%, на $1 {v['на_$1_%']:+}% (ДИ {v['ДИ95_%'][0]}…{v['ДИ95_%'][1]})"
+    for name in ("Pinnacle", "Kalshi"):
+        v = sc.get(name)
+        if v:
+            t += f"\n• {name}: точность {v['Brier']} против рынка {v['Brier_рынка_на_тех_же']} ({v['рынков']} рынков)"
+    v = d.get("ставка_за_ними_доля≥60%")
+    if v and v["ставок"] >= 150:
+        t += ("\n✅ Умные деньги: нижняя граница ДИ выше нуля — можно делать ставки" if v["ДИ95_%"][0] > 0
+              else "\n⏳ Умные деньги: нижняя граница ДИ пока ниже нуля — копим")
+    mm.tg(t)
 
 def resolve(now):
     ids = [r[0] for r in xpaper.q("SELECT id FROM edge_sh WHERE win IS NULL AND gs < %s ORDER BY gs LIMIT 1500",
@@ -425,7 +508,7 @@ def resolve(now):
 
 # ---------- счёт ----------
 def score(days=60):
-    rows = xpaper.q("""SELECT bid, ask, rate, p_pin, p_ks, ks_spr, win, liq, sm0, sm1, slug, smw FROM edge_sh WHERE win IN (0, 1) AND t > %s""",
+    rows = xpaper.q("""SELECT bid, ask, rate, p_pin, p_ks, ks_spr, win, liq, sm0, sm1, slug, smw, q FROM edge_sh WHERE win IN (0, 1) AND t > %s""",
                     (int(time.time() - days * 86400),), fetch=True) or []
     srcs = {"рынок Polymarket": lambda r: (r[0] + r[1]) / 2, "Pinnacle": lambda r: r[3],
             "Kalshi": lambda r: r[4] if (r[4] is not None and (r[5] or 1) <= KS_SPR) else None,
@@ -473,15 +556,15 @@ def score(days=60):
                                                          "на_$1_%": round(mu * 100, 1), "ДИ95_%": [round((mu - 1.96 * se) * 100, 1), round((mu + 1.96 * se) * 100, 1)]}
         # (v2.2) правило из истории (2845 ставок): не футбол + их сторона — аутсайдер (< 50¢) + не один «кит» (< 70% их суммы).
         #   На истории +16% на $1 (t 2,5, все четверти в плюсе), но «просто аутсайдер» там же +12% — проверяем, добавляют ли что-то умные деньги.
-        soccer = lambda sl: sl.split("-")[0] in SOCCER
+        soccer = lambda r: is_soccer(r[10], r[12])
         rs_rule, rs_ctrl = [], []
         for r in sm:
             sh = r[8] / (r[8] + r[9]); side = 0 if sh >= 0.5 else 1
             px = r[1] if side == 0 else 1 - r[0]
-            if px < 0.5 and not soccer(r[10] or "") and (r[11] is None or r[11] < 0.7):
+            if px < 0.5 and not soccer(r) and (r[11] is None or r[11] < 0.7):
                 rs_rule.append((1.0 if r[6] == side else 0.0) / (px * (1 + r[2] * (1 - px))) - 1)
         for r in rows:                                       # контроль: любой аутсайдер < 50¢ вне футбола по реальной цене
-            if soccer(r[10] or ""): continue
+            if soccer(r): continue
             for side, px in ((0, r[1]), (1, 1 - r[0])):
                 if 0.05 < px < 0.5:
                     rs_ctrl.append((1.0 if r[6] == side else 0.0) / (px * (1 + r[2] * (1 - px))) - 1)
@@ -582,6 +665,8 @@ def loop():
                 step(now)
             if now - last_res > 1800:
                 resolve(now); last_res = now
+            if TG_ON:
+                tg_daily(now)
         except Exception as e:
             log.exception("xedge"); L["stat"]["ошибка"] = str(e)[:150]
         time.sleep(EVERY)
