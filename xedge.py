@@ -14,6 +14,7 @@
 #   v2: + УМНЫЕ ДЕНЬГИ — лучшие спортивные трейдеры Polymarket (лидерборд, без маркетмейкеров): сколько их $ на каждом исходе
 #       (держатели рынка, /v2/holders) за ≤ 3 ч до старта; счёт «их сторона угадана», ставка «за ними» при доле ≥ 60/70/80%.
 #       + Pinnacle по футболу из API-Football (API_FOOTBALL_KEY): все лиги, без лимита The Odds API, раз в 2 ч → base_odds.
+#   v2.3: алерты в Telegram (XED_TG=1): новый сигнал — сразу, один раз на рынок и источник; счёт — раз в день в 9:00 Франкфурта.
 #   Страницы (?t=STATS_TOKEN): /edge/brief — коротко, /edge — JSON, /edge/signals — открытые сигналы. XED_ON=0 — выкл.
 import os, re, sys, time, json, math, threading, logging, datetime as dt
 import requests
@@ -24,7 +25,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xedge v2.2 · 30.11"
+VERSION = "xedge v2.3 · 30.11"
 ON = env("XED_ON", "1") == "1"
 EVERY = max(120.0, float(env("XED_EVERY_S", "300")))
 HOURS = float(env("XED_HOURS", "10"))
@@ -44,6 +45,8 @@ APIF_EVERY = float(env("XED_APIF_EVERY_S", "7200"))     # Pinnacle по футб
 APIF_BOOK = env("XED_APIF_BOOK", "4")                   # id букмекера Pinnacle в API-Football
 SOCCER = {"epl", "lal", "ucl", "uel", "uecl", "bun", "fl1", "sea", "bra", "mls", "unl", "ere", "por", "efl", "tur", "arg", "mex", "jap",
           "kor", "sau", "aus", "isp", "ukr1", "bel", "sco", "den", "nor", "swe", "sui", "aut", "gre", "pol", "cze", "chi", "col"}
+TG_ON = env("XED_TG", "1") == "1"                      # алерты в Telegram: новый сигнал — сразу, счёт — раз в день
+TG_HOUR_UTC = int(env("XED_TG_HOUR_UTC", "8"))          # 8 UTC = 9:00 Франкфурт
 GAMMA = "https://gamma-api.polymarket.com"
 DATA = "https://data-api.polymarket.com/v2"
 APIF = "https://v3.football.api-sports.io"
@@ -393,11 +396,57 @@ def step(now):
                     ks_spr=COALESCE(EXCLUDED.ks_spr, edge_sh.ks_spr) WHERE edge_sh.win IS NULL""", rows, page_size=500)
         finally:
             conn.close()
+    if TG_ON:
+        try: tg_alerts(sig, now)
+        except Exception: log.exception("xedge tg")
     L["sig"] = sig
     L["stat"] = {"t": int(now), "рынков": len(ms), "с_Pinnacle": n_pin, "с_Kalshi": n_ks, "событий_Kalshi": len(games),
                  "ошибки_Kalshi": kerr[:5], "снимков_Pinnacle": len(pins), "умные_опрошено": n_sm,
                  "лучших_трейдеров": len(L.get("sharp") or {})}
     L["sm"] = {k: v for k, v in L["sm"].items() if k in {m["id"] for m in ms}}
+
+def tg_alerts(sig, now):
+    """Новый сигнал → одно сообщение (повторно по тому же рынку и источнику — нет)."""
+    sent = L.setdefault("tg_sent", {})
+    for k in [k for k, t in sent.items() if now - t > 3 * 86400]:
+        sent.pop(k, None)
+    new = [(k, s) for k, s in sig.items() if k not in sent]
+    if not new:
+        return
+    lines = []
+    for k, s in new[:8]:
+        sent[k] = int(now)
+        if s["источник"] in ("умные деньги", "правило v2"):
+            lines.append(f"• {s['источник']}: {s['q']} — «{s['исход']}», {s['доля_%']}% из ${s['сумма_$']:,} ({s['кошельков']} кош.), цена {s['цена'] * 100:.0f}¢, старт {s['старт']}")
+        else:
+            lines.append(f"• {s['источник']}: {s['q']} — «{s['исход']}» {s['вероятность'] * 100:.0f}% против цены {s['цена'] * 100:.0f}¢ (+{s['перевес_пп']} п.п.), старт {s['старт']}")
+    for k, s in new[8:]:
+        sent[k] = int(now)
+    more = f"\n…и ещё {len(new) - 8}" if len(new) > 8 else ""
+    mm.tg("🎯 Polymarket — новые сигналы (бумага, время Франкфурта):\n" + "\n".join(lines) + more)
+
+def tg_daily(now):
+    day = time.strftime("%Y-%m-%d", time.gmtime(now))
+    if L.get("tg_day") == day or time.gmtime(now).tm_hour != TG_HOUR_UTC:
+        return
+    L["tg_day"] = day
+    sc = score()
+    t = f"🎯 Polymarket — счёт за всё время ({sc.get('рынков_с_исходом', 0)} рынков с исходом):"
+    d = sc.get("умные деньги") or {}
+    for k, lab in (("ставка_за_ними_доля≥60%", "умные деньги ≥60%"), ("ставка_за_ними_доля≥70%", "умные деньги ≥70%"),
+                   ("правило_v2", "правило v2"), ("контроль_аутсайдер", "контроль: любой аутсайдер")):
+        v = d.get(k)
+        if v:
+            t += f"\n• {lab}: {v['ставок']} ставок, угадано {v['угадано_%']}%, на $1 {v['на_$1_%']:+}% (ДИ {v['ДИ95_%'][0]}…{v['ДИ95_%'][1]})"
+    for name in ("Pinnacle", "Kalshi"):
+        v = sc.get(name)
+        if v:
+            t += f"\n• {name}: точность {v['Brier']} против рынка {v['Brier_рынка_на_тех_же']} ({v['рынков']} рынков)"
+    v = d.get("ставка_за_ними_доля≥60%")
+    if v and v["ставок"] >= 150:
+        t += ("\n✅ Умные деньги: нижняя граница ДИ выше нуля — можно делать ставки" if v["ДИ95_%"][0] > 0
+              else "\n⏳ Умные деньги: нижняя граница ДИ пока ниже нуля — копим")
+    mm.tg(t)
 
 def resolve(now):
     ids = [r[0] for r in xpaper.q("SELECT id FROM edge_sh WHERE win IS NULL AND gs < %s ORDER BY gs LIMIT 1500",
@@ -582,6 +631,8 @@ def loop():
                 step(now)
             if now - last_res > 1800:
                 resolve(now); last_res = now
+            if TG_ON:
+                tg_daily(now)
         except Exception as e:
             log.exception("xedge"); L["stat"]["ошибка"] = str(e)[:150]
         time.sleep(EVERY)
