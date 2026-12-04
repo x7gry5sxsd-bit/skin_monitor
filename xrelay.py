@@ -76,7 +76,7 @@ def signal(moves):
     return x, (1 if x >= THR else -1 if x <= -THR else 0)
 
 def say(text):
-    mm.tg("🧪🇰🇷→🇺🇸 Эстафета [бумага]: " + text)
+    mm.tg("🧪🇰🇷→🇺🇸 ЭСТАФЕТА · бумага: " + text)
 
 def load():
     r = xpaper.q("SELECT js FROM paper_xarb WHERE id = 'relay_v1'", fetch=True)

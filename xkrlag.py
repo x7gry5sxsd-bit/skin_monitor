@@ -22,7 +22,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xkrlag v1.2 · 30.11"
+VERSION = "xkrlag v1.3 · 04.12"
 IGN = env("XKL_IGN", "1") == "1"                      # (v1.2) «зажигание» на самом Gate
 IGN_UP = float(env("XKL_IGN_UP", "0.08")); IGN_K = float(env("XKL_IGN_K", "20"))
 IGN_TP = float(env("XKL_IGN_TP", "0.20")); IGN_SL = float(env("XKL_IGN_SL", "0.07"))
@@ -35,7 +35,8 @@ MINV = float(env("XKL_MINV", "300000"))
 LAG = float(env("XKL_LAG", "0.04"))
 TAKER = 0.00075
 MARKS = [5, 15, 30, 60, 180, 240]
-FLAG = env("XKL_FLAG", "1") == "1"                    # (v1.1) бумажный лонг по меткам Upbit/Bithumb («скачки цены», «наплыв депозитов» и др.)
+FLAG = env("XKL_FLAG", "0") == "1"                    # (04.12) выкл.: все метки вживую в минусе за час (−0,7…−2,3%)
+GRID_TP = [0.05, 0.08, 0.10, 0.15, 0.20, 0.30]; GRID_SL = [0.05, 0.07, 0.10]   # (04.12) какой уровень цена достигла первой                    # (v1.1) бумажный лонг по меткам Upbit/Bithumb («скачки цены», «наплыв депозитов» и др.)
 GATE = "https://api.gateio.ws/api/v4/futures/usdt"
 log = logging.getLogger("xkrlag")
 S = requests.Session(); S.headers.update({"User-Agent": "Mozilla/5.0"})
@@ -147,7 +148,7 @@ def step(now):
              "turn": round(turn), "prem": round(prem * 100, 1), "px": ask, "spr": (ask - bid) / ask, "m": {}, "hi": ask, "lo": ask}
         L["open"].append(o)
         if TG:
-            mm.tg(f"🇰🇷⚡ Разгон в Корее: {c} {('Upbit' if src == 'upbit' else 'Bithumb')} {o['kr_up']:+.1f}% за {WIN / 60:.0f} мин "
+            mm.tg(f"🧪⚡ РАЗГОН-КОРЕЯ · бумага: {c} {('Upbit' if src == 'upbit' else 'Bithumb')} {o['kr_up']:+.1f}% за {WIN / 60:.0f} мин "
                   f"(оборот ${turn / 1e3:,.0f} тыс.), Gate {o['g_up']:+.1f}% — отстаёт на {o['lag']} п.п., премия Кореи {o['prem']:+.1f}%"
                   + (f", стакан: покупки {ob * 100:.0f}%" if ob is not None else "") + ". "
                   f"Бумажный лонг Gate по {ask:g}. Шорт-памп xupbit сработает позже, по закрытому часу.")
@@ -164,6 +165,11 @@ def step(now):
             elif now - o["t"] >= 4 * 3600: o["итог"] = round(px * (1 - o["spr"] / 2) / o["px"] - 1 - 2 * TAKER, 4)
         if px:
             o["hi"] = max(o["hi"], px); o["lo"] = min(o["lo"], px)
+            fh = o.setdefault("first", {})               # (04.12) первое касание уровней тейка/стопа — для выбора оптимального тейка
+            for tp in GRID_TP:
+                if f"t{tp}" not in fh and px >= o["px"] * (1 + tp): fh[f"t{tp}"] = int(now)
+            for sl in GRID_SL:
+                if f"s{sl}" not in fh and px <= o["px"] * (1 - sl): fh[f"s{sl}"] = int(now)
             for mk in MARKS:
                 if str(mk) not in o["m"] and now - o["t"] >= mk * 60:
                     o["m"][str(mk)] = round(px * (1 - o["spr"] / 2) / o["px"] - 1 - 2 * TAKER, 4)
@@ -172,9 +178,9 @@ def step(now):
         o["max_%"] = round((o["hi"] / o["px"] - 1) * 100, 1); o["min_%"] = round((o["lo"] / o["px"] - 1) * 100, 1)
         L["done"] = (L["done"] + [o])[-500:]
         if TG and o.get("kind") == "зажигание Gate":
-            mm.tg(f"🚀 Итог зажигания {o['coin']}: {o.get('итог', 0) * 100:+.1f}% (тейк/стоп/4 ч), максимум {o['max_%']:+.1f}%, минимум {o['min_%']:+.1f}%")
+            mm.tg(f"🧪🚀 ЗАЖИГАНИЕ-GATE · итог {o['coin']}: {o.get('итог', 0) * 100:+.1f}% (тейк/стоп/4 ч), максимум {o['max_%']:+.1f}%, минимум {o['min_%']:+.1f}%")
         if TG and o.get("kind", "разгон") == "разгон":
-            mm.tg(f"🇰🇷⚡ Итог догонялки {o['coin']}: через 15 мин {o['m'].get('15', 0) * 100:+.1f}%, 60 мин {o['m'].get('60', 0) * 100:+.1f}%, "
+            mm.tg(f"🧪⚡ РАЗГОН-КОРЕЯ · итог {o['coin']}: через 15 мин {o['m'].get('15', 0) * 100:+.1f}%, 60 мин {o['m'].get('60', 0) * 100:+.1f}%, "
                   f"3 ч {o['m'].get('180', 0) * 100:+.1f}% (максимум {o['max_%']:+.1f}%, минимум {o['min_%']:+.1f}%)")
     L["open"] = keep
     if len(L["known"]) > 4000:
@@ -222,8 +228,26 @@ def ignite(now, gt):
                           "lag": 0, "turn": round(turn5), "prem": 0, "ob": None, "px": ask, "spr": (ask - bid) / ask, "m": {}, "hi": ask, "lo": ask,
                           "tp": ask * (1 + IGN_TP), "sl": ask * (1 - IGN_SL)})
         if TG:
-            mm.tg(f"🚀 Зажигание на Gate: {c} {up * 100:+.1f}% за 5 мин, оборот ${turn5 / 1e3:,.0f} тыс. (×{turn5 / max(1, a[2] / 288):.0f} к обычному), "
+            mm.tg(f"🧪🚀 ЗАЖИГАНИЕ-GATE · бумага: {c} {up * 100:+.1f}% за 5 мин, оборот ${turn5 / 1e3:,.0f} тыс. (×{turn5 / max(1, a[2] / 288):.0f} к обычному), "
                   f"выше суточного максимума. Бумажный лонг по {ask:g}, тейк {ask * (1 + IGN_TP):g} (+{IGN_TP * 100:g}%), стоп {ask * (1 - IGN_SL):g} (−{IGN_SL * 100:g}%), не дольше 4 ч.")
+
+def grid(kind):
+    """(04.12) Что дала бы каждая пара тейк/стоп (не дольше 4 ч) по реальным сигналам этого вида."""
+    d = [o for o in (L.get("done") or []) if o.get("kind", "разгон") == kind and "first" in o and "240" in o["m"]]
+    out = []
+    for tp in GRID_TP:
+        for sl in GRID_SL:
+            rs = []
+            for o in d:
+                a, b = o["first"].get(f"t{tp}"), o["first"].get(f"s{sl}")
+                if a and (not b or a < b): r = tp - 2 * TAKER - o["spr"] / 2
+                elif b: r = -sl - 2 * TAKER - o["spr"] / 2 - 0.002
+                else: r = o["m"]["240"]
+                rs.append(r)
+            if rs:
+                out.append({"тейк_%": tp * 100, "стоп_%": sl * 100, "n": len(rs), "ср_%": round(sum(rs) / len(rs) * 100, 2),
+                            "тейк_сработал_%": round(sum(1 for o in d if o["first"].get(f"t{tp}") and (not o["first"].get(f"s{sl}") or o["first"][f"t{tp}"] < o["first"][f"s{sl}"])) / len(d) * 100)})
+    return sorted(out, key=lambda x: -x["ср_%"])
 
 def stats():
     d = L.get("done") or []
@@ -247,6 +271,12 @@ def brief():
     t = (f"{VERSION}. Слежу за Кореей раз в {EVERY:.0f} с: {len(BUF)} монет. Сигнал: Корея ≥ +{UP * 100:g}% за {WIN / 60:.0f} мин, "
          f"оборот ≥ ${MINV / 1e3:.0f} тыс., Gate отстал ≥ {LAG * 100:g} п.п. Сигналов: {L.get('n_sig', 0)}, открыто {len(L.get('open', []))}, "
          f"закрыто {len(L.get('done', []))}.")
+    for kind in ("разгон", "зажигание Gate"):
+        g = grid(kind)
+        if g:
+            b = g[0]
+            t += (f"\nЛучший тейк/стоп «{kind}» по реальным сделкам ({b['n']} сд.): тейк +{b['тейк_%']:g}% / стоп −{b['стоп_%']:g}% → "
+                  f"{b['ср_%']:+.2f}% на сделку, тейк срабатывал в {b['тейк_сработал_%']}%")
     for k, v in stats().items():
         t += f"\nЛонг Gate — {k}: {v['n']} сд., в среднем {v['ср_%']:+.2f}%, в плюсе {v['в_плюсе_%']}%"
     for o in (L.get("open") or [])[-5:]:
@@ -281,7 +311,7 @@ def ok():
 def krlag_page():
     if not ok(): return "forbidden", 403
     with LOCK:
-        return jsonify({"версия": VERSION, "итог": stats(), "открыто": L.get("open"), "закрыто": (L.get("done") or [])[-100:]})
+        return jsonify({"версия": VERSION, "итог": stats(), "тейк_стоп_разгон": grid("разгон"), "тейк_стоп_зажигание": grid("зажигание Gate"), "открыто": L.get("open"), "закрыто": (L.get("done") or [])[-100:]})
 
 @mm.app.route("/krlag/brief")
 def krlag_brief():

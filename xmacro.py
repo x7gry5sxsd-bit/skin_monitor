@@ -40,7 +40,7 @@ def lt(t, f="%d.%m %H:%M"):
     return time.strftime(f, time.gmtime(t + 3600))
 
 def say(text):
-    mm.tg("🧪🇺🇸 Макро [бумага]: " + text)
+    mm.tg("🧪🇺🇸 МАКРО-США · бумага: " + text)
 
 def load():
     r = xpaper.q("SELECT js FROM paper_xarb WHERE id = 'macro_v1'", fetch=True)

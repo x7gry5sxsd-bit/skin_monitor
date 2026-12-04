@@ -25,7 +25,7 @@ def env(k, d=""):
     return os.getenv(k, d).strip()
 
 VERSION = "xpoly v1 · 16.11"
-ON = env("XPM_ON", "1") == "1"
+ON = env("XPM_ON", "0") == "1"
 TG = env("XPM_TG", "1") == "1"
 COINS = [c.strip().upper() for c in env("XPM_COINS", "ETH,SOL,XRP").split(",") if c.strip()]
 WATCH = ["BTC", "ETH", "SOL", "XRP"]                    # считаем и показываем все, алерты — только по COINS

@@ -229,7 +229,7 @@ def scan():
                 and now - ST["sent"].get(key, 0) > 3600):
             ST["sent"][key] = now
             sz = f"~${r['size_usd']:.0f} в стакане" if r["size_usd"] else "объём стакана проверить"
-            mm.tg(f"🎯 Радар: {r['coin']} +{after:.1f}% после всех комиссий\n"
+            mm.tg(f"🧪🔭 АРБИТРАЖ-ОКНО Gate→HTX · бумага: {r['coin']} +{after:.1f}% после всех комиссий\n"
                   f"Купить {r['buy']} по {r['ask']:.6g} → продать {r['sell']} по {r['bid']:.6g}\n"
                   f"{rt['text']} | {sz}")
     if ideal_changed:

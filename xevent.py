@@ -56,7 +56,7 @@ def env(k, d=""):
     return os.getenv(k, d).strip()
 
 VERSION = "xevent v2 · 21.11"
-ON = env("XEV_ON", "1") == "1"
+ON = env("XEV_ON", "0") == "1"
 TG = env("XEV_TG", "1") == "1"
 DAILY = env("XEV_DAILY", "1") == "1"
 DAILY_HOUR = int(env("XEV_DAILY_HOUR", "9"))

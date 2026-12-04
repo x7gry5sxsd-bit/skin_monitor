@@ -457,7 +457,7 @@ def tg_alerts(sig, now):
             head = (f"{s['q']}\n{s['источник']}: «{s['исход']}» {s['вероятность'] * 100:.0f}% против цены {s['цена'] * 100:.0f}¢, старт {s['старт']}")
         blocks.append(head + "\n" + v)
     for i in range(0, len(blocks), 6):
-        mm.tg("🎯 Polymarket — КУДА СТАВИТЬ (бумага, время Франкфурта):\n\n" + "\n\n".join(blocks[i:i + 6]))
+        mm.tg("🧪🎯 POLYMARKET · куда ставить (бумага, время Франкфурта):\n\n" + "\n\n".join(blocks[i:i + 6]))
 
 def tg_daily(now):
     day = time.strftime("%Y-%m-%d", time.gmtime(now))

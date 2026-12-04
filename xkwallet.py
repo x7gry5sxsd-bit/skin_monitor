@@ -21,7 +21,7 @@ def env(k, d=""):
     return os.getenv(k, d).strip()
 
 VERSION = "xkwallet v1.1 · 23.11"
-ON = env("XKW_ON", "1") == "1"
+ON = env("XKW_ON", "0") == "1"
 EVERY = max(1.0, float(env("XKW_EVERY_MIN", "5"))) * 60
 MIN_VOL = float(env("XKW_MIN_VOL", "300000"))
 MASS = int(env("XKW_MASS", "25"))                         # столько смен за опрос — общая смена на бирже
