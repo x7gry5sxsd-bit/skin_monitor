@@ -116,7 +116,7 @@ def data_keys():
         return "forbidden", 403
     out = {}
     names = ["ODDS_API_KEY", "FRED_API_KEY", "HELIUS_API_KEY", "ETHERSCAN_KEY", "COINGECKO_KEY", "CMC_KEY", "FINNHUB_KEY",
-             "ALPHAVANTAGE_KEY", "BLS_KEY", "GITHUB_TOKEN", "API_FOOTBALL_KEY", "PKLIST_TOKEN"]
+             "ALPHAVANTAGE_KEY", "BLS_KEY", "GITHUB_TOKEN", "API_FOOTBALL_KEY", "PKLIST_TOKEN", "COINALYZE_KEY"]
     for n in names:
         out[n] = {"есть": bool(_key(n)), "длина": len(_key(n))}
     if _key("ODDS_API_KEY"):
@@ -159,6 +159,7 @@ def data_keys():
         "ALPHAVANTAGE_KEY": lambda k: requests.get("https://www.alphavantage.co/query", params={"function": "GLOBAL_QUOTE", "symbol": "IBM", "apikey": k}, timeout=20),
         "BLS_KEY": lambda k: requests.post("https://api.bls.gov/publicAPI/v2/timeseries/data/", json={"seriesid": ["CUSR0000SA0"], "registrationkey": k}, timeout=20),
         "API_FOOTBALL_KEY": lambda k: requests.get("https://v3.football.api-sports.io/status", headers={"x-apisports-key": k}, timeout=20),
+        "COINALYZE_KEY": lambda k: requests.get("https://api.coinalyze.net/v1/exchanges", headers={"api_key": k}, timeout=20),
         "GITHUB_TOKEN": lambda k: requests.get("https://api.github.com/rate_limit", headers={"Authorization": "Bearer " + k}, timeout=20),
     }
     for n, f in tests.items():
@@ -201,3 +202,31 @@ def data_sys():
         cur = None
     return jsonify({"внешний_IP": xexec_api.my_ip(), "память_сейчас_МБ": round(cur) if cur else None, "память_пик_МБ": round(rss),
                     "работает_минут": round((time.time() - _T0) / 60), "потоков": _thr.active_count()})
+
+
+# ---------- Coinalyze (04.12): открытый интерес, фандинг, ликвидации, лонг/шорт по биржам — только чтение ----------
+CZ_OK = {"exchanges", "future-markets", "spot-markets", "open-interest", "funding-rate", "predicted-funding-rate",
+         "open-interest-history", "funding-rate-history", "predicted-funding-rate-history", "liquidation-history",
+         "long-short-ratio-history", "ohlcv-history"}
+
+def cz_get(path, params):
+    return requests.get("https://api.coinalyze.net/v1/" + path, params=params, headers={"api_key": _key("COINALYZE_KEY")}, timeout=30)
+
+@mm.app.route("/data/coinalyze")
+def data_coinalyze():
+    if not _ok():
+        return "forbidden", 403
+    if not _key("COINALYZE_KEY"):
+        return jsonify({"ошибка": "нет COINALYZE_KEY в переменных Render"}), 400
+    path = request.args.get("path", "exchanges")
+    if path not in CZ_OK:
+        return jsonify({"ошибка": "path не из списка", "можно": sorted(CZ_OK)}), 400
+    try:
+        r = cz_get(path, _args({"t", "path"}))
+        try:
+            body = r.json()
+        except Exception:
+            body = _clean(r.text, _key("COINALYZE_KEY"))
+        return jsonify({"код": r.status_code, "осталось": r.headers.get("x-ratelimit-remaining"), "данные": body})
+    except Exception as e:
+        return jsonify({"ошибка": _clean(e, _key("COINALYZE_KEY"))}), 502
