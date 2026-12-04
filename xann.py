@@ -15,7 +15,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xann v1 · 04.12"
+VERSION = "xann v1.1 · 04.12"
 ON = env("XAN_ON", "1") == "1"
 TG = env("XAN_TG", "1") == "1"
 USD = float(env("XAN_USD", "5")); LEV = float(env("XAN_LEV", "7"))
@@ -108,9 +108,31 @@ def new_events(now):
                   f"${USD:g} × {LEV:g}, стоп −{SL_MAIN * 100:.0f}% цены (−50% маржи); пишу, какой тейк +3…50% сработал бы первым, 24 ч."
                   + (f" Перпу на Gate {o['age']:g} дн." if o["age"] is not None else ""))
 
+def kr_start(c, after):
+    """(v1.1) Время старта торгов в Корее по монете — из модуля xupbit (когда торги реально открылись)."""
+    try:
+        import xupbit
+        ts = [int(e["t_start"]) for e in (xupbit.L.get("ev") or []) if e.get("coin") == c and int(e.get("t_start") or 0) >= after - 3600]
+        return min(ts) if ts else None
+    except Exception:
+        return None
+
 def track(now):
     keep = []
     for o in L["open"]:
+        if o["src"].startswith("Корея") and "до_старта" not in o:      # (v1.1) правило P1: выход через 1 ч после старта торгов
+            ts = o.get("t_start") or kr_start(o["c"], o["t_ev"])
+            if ts: o["t_start"] = ts
+            if (ts and now >= ts + 3600) or now - o["t"] >= 12 * 3600:
+                try:
+                    p_ = last(o["c"])
+                except Exception:
+                    p_ = None
+                if p_:
+                    o["до_старта"] = round(p_ / o["px"] - 1 - 2 * TAKER - o["spr"] / 2, 4)
+                    if TG:
+                        mm.tg(f"🧪📢 АНОНС-ЛИСТИНГ · итог «до старта» {o['c']}: лонг от анонса до +1 ч после старта торгов в Корее → "
+                              f"{o['до_старта'] * 100:+.1f}% после издержек" + ("" if ts else " (старт не увидел — закрыл через 12 ч)"))
         try:
             p = last(o["c"])
         except Exception:
@@ -163,12 +185,16 @@ def stats():
 
 def brief():
     s = stats()
+    pre = [o["до_старта"] for o in (L.get("done") or []) + (L.get("open") or []) if "до_старта" in o]
     t = f"{VERSION}. С {lt(L.get('start', time.time()))}: сделок закрыто {len(L.get('done') or [])}, открыто {len(L.get('open') or [])}."
     for k, v in s.items():
         b = v["лучшие"][0] if v["лучшие"] else None
         if b:
             t += (f"\n{k}: {v['n']} сд., лучший тейк +{b['тейк_%']}% / стоп −{b['стоп_%']}% → {b['ср_%']:+.2f}% на сделку "
                   f"(≈${b['$_на_сделку']:+.2f} при ${USD:g}×{LEV:g}), в плюсе {b['в_плюсе_%']}%")
+    if pre:
+        t += (f"\nКорея «вход до старта» (анонс → +1 ч после старта): {len(pre)} сд., в среднем {sum(pre) / len(pre) * 100:+.2f}%, "
+              f"в плюсе {round(100 * sum(x > 0 for x in pre) / len(pre))}% (история Upbit: +10,8%, не доказано — копим)")
     for o in (L.get("open") or [])[-5:]:
         t += f"\nоткрыт {o['c']} ({o['src']}) с {lt(o['t'])}: максимум {(o['hi'] / o['px'] - 1) * 100:+.1f}%"
     return t
