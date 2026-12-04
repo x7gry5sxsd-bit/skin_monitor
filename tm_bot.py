@@ -109,6 +109,14 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xkrlag не загрузился")
 try:
+    import xann  # бумага «вход на анонсе листинга»: лонг Gate по анонсам Upbit/Bithumb/Binance/OKX/Bitget, сетка тейков; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xann не загрузился")
+try:
+    import xbook  # запись стакана Gate перед пампами и в контрольные моменты — поиск «предпампа»; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xbook не загрузился")
+try:
     import xdata  # служебные страницы /data/*: чтение The Odds API, FRED, Helius с ключами из Render, ничего не торгует
 except Exception:
     logging.getLogger("tm").exception("xdata не загрузился")
