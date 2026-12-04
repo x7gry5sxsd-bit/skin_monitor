@@ -230,3 +230,27 @@ def data_coinalyze():
         return jsonify({"код": r.status_code, "осталось": r.headers.get("x-ratelimit-remaining"), "данные": body})
     except Exception as e:
         return jsonify({"ошибка": _clean(e, _key("COINALYZE_KEY"))}), 502
+
+# ---------- Etherscan v2 (05.12): переводы токенов, балансы — только чтение, для исследования on-chain потоков ----------
+ES_OK = {("account", "tokentx"), ("account", "tokenbalance"), ("account", "txlist"), ("account", "balance"),
+         ("block", "getblocknobytime"), ("token", "tokeninfo"), ("stats", "tokensupply")}
+
+@mm.app.route("/data/etherscan")
+def data_etherscan():
+    if not _ok():
+        return "forbidden", 403
+    k = _key("ETHERSCAN_KEY")
+    if not k:
+        return jsonify({"ошибка": "нет ETHERSCAN_KEY в переменных Render"}), 400
+    mod, act = request.args.get("module", "stats"), request.args.get("action", "tokensupply")
+    if (mod, act) not in ES_OK:
+        return jsonify({"ошибка": "разрешены только чтения", "можно": sorted(f"{a}.{b}" for a, b in ES_OK)}), 400
+    q = _args({"t"}); q["apikey"] = k; q.setdefault("chainid", "1")
+    try:
+        r = requests.get("https://api.etherscan.io/v2/api", params=q, timeout=30)
+        try:
+            return jsonify({"код": r.status_code, "данные": r.json()})
+        except Exception:
+            return jsonify({"код": r.status_code, "данные": _clean(r.text, k)})
+    except Exception as e:
+        return jsonify({"ошибка": _clean(e, k)}), 502
