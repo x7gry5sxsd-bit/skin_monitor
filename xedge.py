@@ -25,7 +25,9 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xedge v2.5 · 30.11"
+VERSION = "xedge v2.6 · 04.12"
+WETT = float(env("XED_WETT", "0.053"))                   # налог на ставки в Германии (часто перекладывают на игрока)
+TG_ONLY_RULE = env("XED_TG_RULE", "1") == "1"            # в Telegram — только правило v2
 ON = env("XED_ON", "1") == "1"
 EVERY = max(120.0, float(env("XED_EVERY_S", "300")))
 HOURS = float(env("XED_HOURS", "10"))
@@ -427,7 +429,9 @@ def verdict(s):
         what = "НА «ДА» (Yes)" if s["исход"] == "Yes" else "НА «НЕТ» (No)"
     else:
         what = f"НА «{s['исход']}»"
-    return f"✅ СТАВЬ {what} — по цене не выше {lim * 100:.0f}¢"
+    odds = 1 / lim / (1 - WETT)                         # (04.12) тот же выигрыш у букмекера с лицензией GGL (налог на ставки 5,3%)
+    return (f"✅ СТАВЬ {what} — по цене не выше {lim * 100:.0f}¢; у букмекера с немецкой лицензией — "
+            f"только при коэффициенте не ниже {odds:.2f}")
 
 def tg_alerts(sig, now):
     """Новый сигнал → одно сообщение на рынок (повторно — нет), в конце каждого — СТАВИТЬ / НЕ СТАВИТЬ."""
@@ -450,6 +454,8 @@ def tg_alerts(sig, now):
         v = verdict(s)
         if not v.startswith("✅"):                      # (v2.5) в Telegram — только сигналы, куда ставить
             continue
+        if TG_ONLY_RULE and s["источник"] != "правило v2":   # (04.12) «умные деньги ≥60%» на счёте −1,4% — не шлём
+            continue
         if s["источник"] in ("умные деньги", "правило v2"):
             head = (f"{s['q']}\nУмные деньги: {s['доля_%']}% из ${s['сумма_$']:,} ({s['кошельков']} кошельков) на «{s['исход']}», "
                     f"цена {s['цена'] * 100:.0f}¢, старт {s['старт']}")
@@ -457,7 +463,7 @@ def tg_alerts(sig, now):
             head = (f"{s['q']}\n{s['источник']}: «{s['исход']}» {s['вероятность'] * 100:.0f}% против цены {s['цена'] * 100:.0f}¢, старт {s['старт']}")
         blocks.append(head + "\n" + v)
     for i in range(0, len(blocks), 6):
-        mm.tg("🧪🎯 POLYMARKET · куда ставить (бумага, время Франкфурта):\n\n" + "\n\n".join(blocks[i:i + 6]))
+        mm.tg("🎯 СТАВКА-СПОРТ · правило v2 · вручную (время Франкфурта):\n\n" + "\n\n".join(blocks[i:i + 6]))
 
 def tg_daily(now):
     day = time.strftime("%Y-%m-%d", time.gmtime(now))
