@@ -19,9 +19,10 @@ def env(k, d=""):
 
 VERSION = "xrelay v1.1 · 04.12"
 ON = env("XRL_ON", "1") == "1"
-# (04.12) ЖИВОЙ вариант А. По умолчанию ВЫКЛ. Проверка на свечах Gate 06–12.2026: порог 2% → 64 дня, +1,17% в день корзины
+# (04.12) ЖИВОЙ вариант А, только шорт. Проверка на свечах Gate 06–12.2026: порог 2% → 64 дня, +1,17% в день корзины
 # после издержек тейкера (ДИ +0,10…+2,24%), 5 из 6 месяцев в плюсе. Тейк 0,5% убивает результат (+0,07%), стоп 2–8% — тоже хуже.
-LIVE = env("XRL_LIVE", "0") == "1"
+LIVE = env("XRL_LIVE", "1") == "1"                     # (04.12) включено по решению пользователя
+LIVE_SIDE = int(env("XRL_LIVE_SIDE", "-1"))            # −1 — только шорт (лонг на Gate-свечах: +0,11%/день, ненадёжен); 0 — обе стороны
 USD = float(env("XRL_USD", "15"))                      # позиция на одну бумагу, $ (7 бумаг → ~$105 в рынке)
 LEV = int(env("XRL_LEV", "2"))
 EMERG = float(env("XRL_EMERG", "0.12"))                # аварийный выход: бумага ушла против на 12% (на истории не нужен)
@@ -173,7 +174,7 @@ def step(now):
                 L["open"].append({"day": key, "c": c, "side": side, "var": "Б", "p0": None, "t0": nyt(d, 9, 30), "exit": ex, "vol": v.get(c, 0)})
             say(f"{key}: SK hynix+Samsung за сессию KRX {x * 100:+.2f}% → {'ЛОНГ' if side > 0 else 'ШОРТ'} "
                 f"{', '.join(c[:-5] for c in US)} (А — с 15:00 KST, Б — с открытия NYSE), закрою в 16:00 NY")
-            if LIVE and now - kst(d, 15) < 1800:          # после перезапуска сервера поздно не входим
+            if LIVE and now - kst(d, 15) < 1800 and (LIVE_SIDE == 0 or side == LIVE_SIDE):          # после перезапуска сервера поздно не входим
                 live_open(key, side, ex)
     if LIVE or L.get("live"):
         live_manage(now)
@@ -216,7 +217,7 @@ def brief():
     s = stats(); n = len(L["days"]); sig = sum(1 for v in L["days"].values() if v["side"])
     t = f"{VERSION}. С {lt(L['start'])}: торговых дней {n}, с сигналом (|ход| ≥ {THR * 100:g}%) {sig}, открыто позиций {len(L['open'])}."
     ld = L.get("live_done") or []
-    t += (f"\nЖИВОЙ (А, ${USD:g} на бумагу): " + (f"сделок {len(ld)}, итог ≈${sum(x['pnl'] for x in ld):+.2f}" if ld else "сделок ещё нет")
+    t += (f"\nЖИВОЙ (А, {'только шорт' if LIVE_SIDE < 0 else 'только лонг' if LIVE_SIDE > 0 else 'обе стороны'}, ${USD:g} на бумагу): " + (f"сделок {len(ld)}, итог ≈${sum(x['pnl'] for x in ld):+.2f}" if ld else "сделок ещё нет")
           + (f", открыто {len(L['live'])}" if L.get("live") else "")) if LIVE or ld else "\nЖивой режим выкл. (XRL_LIVE=0)"
     for k, v in s.items():
         t += f"\n{k.replace('_', ', ')}: дней {v['дней']}, день {v['средний_день_%']:+.2f}% (ДИ {v['ДИ95_%'][0]:+.2f}…{v['ДИ95_%'][1]:+.2f}%), в плюсе {v['дней_в_плюсе']}"
