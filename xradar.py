@@ -125,7 +125,7 @@ def step(now):
             near3 = feats(SP, coin, now)[0]
             S["alerts"].append([int(now), coin, "; ".join(why), round(best3, 2), near3, None])
             fee = f"${wd:.2f}" if wd is not None else "не известна"
-            mm.tg(f"🔭 Радар: {coin} — {'; '.join(why)}. Пачка {PARTNER.upper()}→HTX {fee}, "
+            mm.tg(f"🧪🔭 АРБИТРАЖ-РАДАР Gate→HTX · бумага: {coin} — {'; '.join(why)}. Пачка {PARTNER.upper()}→HTX {fee}, "
                   f"фандинг шорта {fd:+.2f}$/сутки. Ставлю под частую проверку бумаги. "
                   f"Через 6–12 ч смотри /shopp?coin={coin}, перед заходом — /alloc/check?coin={coin}")
     for c in [c for c, t in S["picks"].items() if now - t > PICK_H * 3600]:

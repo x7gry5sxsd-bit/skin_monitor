@@ -17,8 +17,16 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xrelay v1 · 28.11"
+VERSION = "xrelay v1.1 · 04.12"
 ON = env("XRL_ON", "1") == "1"
+# (04.12) ЖИВОЙ вариант А, только шорт. Проверка на свечах Gate 06–12.2026: порог 2% → 64 дня, +1,17% в день корзины
+# после издержек тейкера (ДИ +0,10…+2,24%), 5 из 6 месяцев в плюсе. Тейк 0,5% убивает результат (+0,07%), стоп 2–8% — тоже хуже.
+LIVE = env("XRL_LIVE", "1") == "1"                     # (04.12) включено по решению пользователя
+LIVE_SIDE = int(env("XRL_LIVE_SIDE", "-1"))            # −1 — только шорт (лонг на Gate-свечах: +0,11%/день, ненадёжен); 0 — обе стороны
+USD = float(env("XRL_USD", "15"))                      # позиция на одну бумагу, $ (7 бумаг → ~$105 в рынке)
+LEV = int(env("XRL_LEV", "2"))
+EMERG = float(env("XRL_EMERG", "0.12"))                # аварийный выход: бумага ушла против на 12% (на истории не нужен)
+TXT = "t-relay"
 THR = float(env("XRL_THR", "0.02"))
 KR = ["SKHYNIX_USDT", "SAMSUNG_USDT"]
 US = ["SOXL_USDT", "AMD_USDT", "TSM_USDT", "MU_USDT", "NVDA_USDT", "WDC_USDT", "SNDK_USDT"]
@@ -75,8 +83,58 @@ def signal(moves):
     x = sum(xs) / len(xs)
     return x, (1 if x >= THR else -1 if x <= -THR else 0)
 
-def say(text):
-    mm.tg("🧪🇰🇷→🇺🇸 Эстафета [бумага]: " + text)
+def say(text, live=False):
+    mm.tg(("💰🇰🇷→🇺🇸 ЭСТАФЕТА · ЖИВОЙ: " if live else "🧪🇰🇷→🇺🇸 ЭСТАФЕТА · бумага: ") + text)
+
+def live_open(key, side, ex):
+    """(04.12) Живой вход А: по каждой бумаге рыночная позиция на USD, выход в 16:00 NY (live_manage)."""
+    import xexec_api as api
+    a = api.gt("GET", "/futures/usdt/accounts") or {}
+    if a.get("in_dual_mode") or a.get("position_mode", "single") != "single":
+        say("на Gate двусторонний режим позиций — живой вход пропущен", True); return
+    pos = {x["contract"] for x in (api.gt("GET", "/futures/usdt/positions") or []) if float(x.get("size") or 0)}
+    done = []
+    for c in US:
+        try:
+            if c in pos:
+                continue
+            d = S.get(f"{API}/contracts/{c}", timeout=20).json()
+            px = float(d.get("last_price") or d.get("mark_price")); cs = float(d["quanto_multiplier"])
+            n = int(USD / (px * cs))
+            if n < max(1, int(float(d.get("order_size_min") or 1))):
+                continue
+            if float(a.get("available") or 0) < n * cs * px / LEV * 1.1:
+                say(f"мало свободной маржи на Gate — {c[:-5]} пропущен", True); continue
+            api.gt("POST", f"/futures/usdt/positions/{c}/leverage", {"leverage": str(LEV)})
+            api.gt("POST", "/futures/usdt/orders", body={"contract": c, "size": side * n, "price": "0", "tif": "ioc", "text": TXT})
+            L.setdefault("live", []).append({"day": key, "c": c, "side": side, "n": n, "cs": cs, "px": px, "t0": int(time.time()), "exit": ex})
+            done.append(c[:-5])
+        except Exception as x:
+            say(f"{c[:-5]}: ошибка входа {str(x)[:120]}", True)
+    if done:
+        say(f"{'ЛОНГ' if side > 0 else 'ШОРТ'} {', '.join(done)} по ${USD:g} (плечо {LEV}), без тейка и стопа, закрою в 16:00 NY "
+            f"({lt(ex)} по Франкфурту); аварийно — если бумага уйдёт против на {EMERG * 100:g}%", True)
+
+def live_manage(now):
+    import xexec_api as api
+    keep = []
+    for p in L.get("live") or []:
+        try:
+            last = float(S.get(f"{API}/tickers", params={"contract": p["c"]}, timeout=20).json()[0]["last"])
+        except Exception:
+            keep.append(p); continue
+        r = p["side"] * (last / p["px"] - 1)
+        why = "время" if now >= p["exit"] else "аварийно" if r <= -EMERG else None
+        if not why:
+            keep.append(p); continue
+        try:
+            api.gt("POST", "/futures/usdt/orders", body={"contract": p["c"], "size": 0, "price": "0", "close": True, "tif": "ioc", "text": TXT})
+        except Exception as x:
+            say(f"{p['c'][:-5]}: не закрылась ({str(x)[:100]}) — пробую снова через 5 мин", True); keep.append(p); continue
+        pnl = r * p["n"] * p["cs"] * p["px"] - 2 * TAKER * p["n"] * p["cs"] * p["px"]
+        L.setdefault("live_done", []).append({"day": p["day"], "c": p["c"], "r": round(r, 5), "pnl": round(pnl, 2), "why": why})
+        say(f"{p['c'][:-5]} закрыт ({why}): {r * 100:+.2f}%, ≈${pnl:+.2f} после комиссии", True)
+    L["live"] = keep
 
 def load():
     r = xpaper.q("SELECT js FROM paper_xarb WHERE id = 'relay_v1'", fetch=True)
@@ -116,6 +174,10 @@ def step(now):
                 L["open"].append({"day": key, "c": c, "side": side, "var": "Б", "p0": None, "t0": nyt(d, 9, 30), "exit": ex, "vol": v.get(c, 0)})
             say(f"{key}: SK hynix+Samsung за сессию KRX {x * 100:+.2f}% → {'ЛОНГ' if side > 0 else 'ШОРТ'} "
                 f"{', '.join(c[:-5] for c in US)} (А — с 15:00 KST, Б — с открытия NYSE), закрою в 16:00 NY")
+            if LIVE and now - kst(d, 15) < 1800 and (LIVE_SIDE == 0 or side == LIVE_SIDE):          # после перезапуска сервера поздно не входим
+                live_open(key, side, ex)
+    if LIVE or L.get("live"):
+        live_manage(now)
     keep, closed = [], 0
     for p in L["open"]:
         if p["p0"] is None and now >= p["t0"] + 1800 + 180:          # Б: close свечи 9:00 NY ≈ цена после открытия 9:30
@@ -154,6 +216,9 @@ def stats():
 def brief():
     s = stats(); n = len(L["days"]); sig = sum(1 for v in L["days"].values() if v["side"])
     t = f"{VERSION}. С {lt(L['start'])}: торговых дней {n}, с сигналом (|ход| ≥ {THR * 100:g}%) {sig}, открыто позиций {len(L['open'])}."
+    ld = L.get("live_done") or []
+    t += (f"\nЖИВОЙ (А, {'только шорт' if LIVE_SIDE < 0 else 'только лонг' if LIVE_SIDE > 0 else 'обе стороны'}, ${USD:g} на бумагу): " + (f"сделок {len(ld)}, итог ≈${sum(x['pnl'] for x in ld):+.2f}" if ld else "сделок ещё нет")
+          + (f", открыто {len(L['live'])}" if L.get("live") else "")) if LIVE or ld else "\nЖивой режим выкл. (XRL_LIVE=0)"
     for k, v in s.items():
         t += f"\n{k.replace('_', ', ')}: дней {v['дней']}, день {v['средний_день_%']:+.2f}% (ДИ {v['ДИ95_%'][0]:+.2f}…{v['ДИ95_%'][1]:+.2f}%), в плюсе {v['дней_в_плюсе']}"
     return t

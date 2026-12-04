@@ -25,7 +25,10 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xedge v2.5 · 30.11"
+VERSION = "xedge v2.6 · 04.12"
+ONLY_RULE = env("XED_ONLY_RULE", "1") == "1"            # (04.12) только правило v2: Pinnacle, Kalshi, API-Football не опрашиваю
+TG_ONLY_RULE = True                                      # в Telegram — только правило v2
+BET = float(env("XED_BET", "5"))                         # ставка для подсчёта, $
 ON = env("XED_ON", "1") == "1"
 EVERY = max(120.0, float(env("XED_EVERY_S", "300")))
 HOURS = float(env("XED_HOURS", "10"))
@@ -339,12 +342,12 @@ def step(now):
     if now - L.get("sharp_t", 0) > 6 * 3600:
         try: load_sharp(now)
         except Exception as e: L["stat"]["ошибка_лидерборда"] = str(e)[:100]
-    if now - L.get("apif_t", 0) > APIF_EVERY:
+    if not ONLY_RULE and now - L.get("apif_t", 0) > APIF_EVERY:
         L["apif_t"] = int(now)
         try: apif_pinnacle(now)
         except Exception as e: L["apif"] = {"ошибка": str(e)[:150]}
-    games, kerr = kalshi_games()
-    pins = pin_rows(now)
+    games, kerr = kalshi_games() if not ONLY_RULE else ([], [])
+    pins = pin_rows(now) if not ONLY_RULE else []
     ms = pm_moneylines(now)
     rows, sig, n_pin, n_ks = [], {}, 0, 0
     pairs = {}
@@ -380,7 +383,7 @@ def step(now):
                                          "доля_%": round(share * 100), "сумма_$": round(s0 + s1), "кошельков": sn,
                                          "кит": sw, "лига": m["slug"].split("-")[0],
                                          "цена": round(px, 3), "старт": lt(m["gs"]), "ликв": round(m["liq"]), "перевес_пп": 0}
-        srcs = {"Pinnacle": pp, "Kalshi": pk if (pk is not None and kspr <= KS_SPR) else None}
+        srcs = {} if ONLY_RULE else {"Pinnacle": pp, "Kalshi": pk if (pk is not None and kspr <= KS_SPR) else None}
         if srcs["Pinnacle"] is not None and srcs["Kalshi"] is not None:
             srcs["консенсус"] = (srcs["Pinnacle"] + srcs["Kalshi"]) / 2
         for name, p in srcs.items():
@@ -427,7 +430,8 @@ def verdict(s):
         what = "НА «ДА» (Yes)" if s["исход"] == "Yes" else "НА «НЕТ» (No)"
     else:
         what = f"НА «{s['исход']}»"
-    return f"✅ СТАВЬ {what} — по цене не выше {lim * 100:.0f}¢"
+    return (f"✅ СТАВЬ {what} — по цене не выше {lim * 100:.0f}¢; у букмекера — только при коэффициенте "
+            f"не ниже {1 / lim:.2f}")
 
 def tg_alerts(sig, now):
     """Новый сигнал → одно сообщение на рынок (повторно — нет), в конце каждого — СТАВИТЬ / НЕ СТАВИТЬ."""
@@ -450,6 +454,8 @@ def tg_alerts(sig, now):
         v = verdict(s)
         if not v.startswith("✅"):                      # (v2.5) в Telegram — только сигналы, куда ставить
             continue
+        if TG_ONLY_RULE and s["источник"] != "правило v2":   # (04.12) «умные деньги ≥60%» на счёте −1,4% — не шлём
+            continue
         if s["источник"] in ("умные деньги", "правило v2"):
             head = (f"{s['q']}\nУмные деньги: {s['доля_%']}% из ${s['сумма_$']:,} ({s['кошельков']} кошельков) на «{s['исход']}», "
                     f"цена {s['цена'] * 100:.0f}¢, старт {s['старт']}")
@@ -457,7 +463,7 @@ def tg_alerts(sig, now):
             head = (f"{s['q']}\n{s['источник']}: «{s['исход']}» {s['вероятность'] * 100:.0f}% против цены {s['цена'] * 100:.0f}¢, старт {s['старт']}")
         blocks.append(head + "\n" + v)
     for i in range(0, len(blocks), 6):
-        mm.tg("🎯 Polymarket — КУДА СТАВИТЬ (бумага, время Франкфурта):\n\n" + "\n\n".join(blocks[i:i + 6]))
+        mm.tg("🎯 СТАВКА-СПОРТ · правило v2 · вручную (время Франкфурта):\n\n" + "\n\n".join(blocks[i:i + 6]))
 
 def tg_daily(now):
     day = time.strftime("%Y-%m-%d", time.gmtime(now))
@@ -465,8 +471,15 @@ def tg_daily(now):
         return
     L["tg_day"] = day
     sc = score()
-    t = f"🎯 Polymarket — счёт за всё время ({sc.get('рынков_с_исходом', 0)} рынков с исходом):"
     d = sc.get("умные деньги") or {}
+    if ONLY_RULE:
+        v = d.get("правило_v2")
+        if v:
+            mm.tg(f"🎯 СТАВКА-СПОРТ · правило v2 · счёт: {v['ставок']} ставок, угадано {v['угадано_%']}%, на $1 {v['на_$1_%']:+}% "
+                  f"(ДИ {v['ДИ95_%'][0]}…{v['ДИ95_%'][1]}). По ${BET:g} на ставку: поставлено ${v['ставок'] * BET:.0f}, "
+                  f"итог {v['ставок'] * BET * v['на_$1_%'] / 100:+.2f}$")
+        return
+    t = f"🎯 Polymarket — счёт за всё время ({sc.get('рынков_с_исходом', 0)} рынков с исходом):"
     for k, lab in (("ставка_за_ними_доля≥60%", "умные деньги ≥60%"), ("ставка_за_ними_доля≥70%", "умные деньги ≥70%"),
                    ("правило_v2", "правило v2"), ("контроль_аутсайдер", "контроль: любой аутсайдер")):
         v = d.get(k)

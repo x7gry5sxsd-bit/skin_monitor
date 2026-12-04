@@ -184,3 +184,20 @@ def data_keys():
         except Exception as e:
             out[n]["ответ"] = _clean(e, k)
     return jsonify(out)
+
+
+# (04.12) состояние сервера: внешний IP (для белых списков ключей бирж), память, время работы, потоки
+import resource as _res, threading as _thr
+_T0 = time.time()
+@mm.app.route("/data/sys")
+def data_sys():
+    if not _ok():
+        return "forbidden", 403
+    import xexec_api
+    rss = _res.getrusage(_res.RUSAGE_SELF).ru_maxrss / 1024
+    try:
+        cur = int(open("/proc/self/statm").read().split()[1]) * 4096 / 2 ** 20
+    except Exception:
+        cur = None
+    return jsonify({"внешний_IP": xexec_api.my_ip(), "память_сейчас_МБ": round(cur) if cur else None, "память_пик_МБ": round(rss),
+                    "работает_минут": round((time.time() - _T0) / 60), "потоков": _thr.active_count()})

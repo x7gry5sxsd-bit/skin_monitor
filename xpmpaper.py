@@ -28,7 +28,7 @@ def env(k, d=""):
     return os.getenv(k, d).strip()
 
 VERSION = "xpmpaper v1.3 · 29.11"
-ON = env("XPP_ON", "1") == "1"
+ON = env("XPP_ON", "0") == "1"
 EVERY = max(120.0, float(env("XPP_EVERY_S", "600")))
 HOURS = float(env("XPP_HOURS", "10"))
 MIN_EV = float(env("XPP_MIN_EV", "0.10"))

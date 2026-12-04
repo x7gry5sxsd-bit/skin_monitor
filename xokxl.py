@@ -34,7 +34,7 @@ def lt(t, f="%d.%m %H:%M"):
     return time.strftime(f, time.gmtime(t + 3600))
 
 def say(text):
-    mm.tg("🧪🅾️ Листинг OKX [бумага]: " + text)
+    mm.tg("🧪🅾️ OKX-ЛИСТИНГ-ШОРТ · бумага: " + text)
 
 def load():
     r = xpaper.q("SELECT js FROM paper_xarb WHERE id = 'okxl_v1'", fetch=True)

@@ -37,7 +37,7 @@ def lt(t, f="%d.%m %H:%M"):
     return time.strftime(f, time.gmtime(t + 3600))
 
 def say(text):
-    mm.tg("🧪🇰🇷⛔ Делистинг [бумага]: " + text)
+    mm.tg("🧪🇰🇷⛔ ДЕЛИСТИНГ-ШОРТ · бумага: " + text)
 
 def load():
     r = xpaper.q("SELECT js FROM paper_xarb WHERE id = 'delist_v1'", fetch=True)

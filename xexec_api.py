@@ -79,6 +79,7 @@ def hx(method, path, params=None, body=None):
     except ValueError:
         raise ApiError(f"HTX {path}: {r.status_code} {r.text[:200]}")
     if d.get("status") == "error" or d.get("code") not in (None, 200):
+        ip_alarm("HTX", str(d))
         raise ApiError(f"HTX {path}: {str(d)[:300]}")
     return d
 
@@ -139,8 +140,33 @@ def gt(method, path, query=None, body=None):
     except ValueError:
         raise ApiError(f"GATE {path}: {r.status_code} {r.text[:200]}")
     if r.status_code >= 300:
+        ip_alarm("Gate", str(d))
         raise ApiError(f"GATE {path}: {r.status_code} {str(d)[:300]}")
     return d
+
+_IPW = {"t": 0}
+def my_ip():
+    """Внешний IP сервера (Render) — его нужно вписать в белый список ключа на бирже."""
+    for u in ("https://api.ipify.org", "https://ifconfig.me/ip"):
+        try:
+            return S.get(u, timeout=10).text.strip()[:45]
+        except Exception:
+            pass
+    return "?"
+
+def ip_alarm(ex, text):
+    """(04.12) Биржа отказала из-за IP (белый список ключа) — сообщение с новым IP, не чаще раза в 30 мин."""
+    low = text.lower()
+    if not any(w in low for w in ("whitelist", "white list", "ip ", "ip:", "forbidden", "signature-not-valid", "not allowed")):
+        return
+    if time.time() - _IPW["t"] < 1800:
+        return
+    _IPW["t"] = time.time()
+    try:
+        import mm_scanner as _mm
+        _mm.tg(f"⛔ БИРЖА {ex}: ключ отклонён — вероятно, сменился IP сервера. Текущий IP: {my_ip()} — впишите его в белый список ключа {ex}. Ответ биржи: {text[:150]}")
+    except Exception:
+        pass
 
 def gt_free(cur):
     for a in gt("GET", "/spot/accounts", {"currency": cur.upper()}) or []:

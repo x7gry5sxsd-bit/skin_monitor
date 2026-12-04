@@ -210,9 +210,31 @@ class Skip(Exception):
 def lt(t=None, f="%d.%m %H:%M"):
     return time.strftime(f, time.gmtime((time.time() if t is None else t) + 3600))
 
-def say(text, live=None):
+FUND_SKIP = float(env("XUP_FUND_SKIP", "2.0"))          # (04.12) фандинг хуже −2% в сутки (за прошлые сутки или по текущей ставке) — не шортим
+FUND_EXIT = float(env("XUP_FUND_EXIT", "20.0"))         # (04.12) за последние сутки фандинг съел ≥ 20% позиции — аварийно закрываю (RITUAL: −54% за 40 ч)
+
+def say(text, live=None, kind=None):
+    """(04.12) Подпись по виду сделки, чтобы не путать: ПАМП-ШОРТ, ЛИСТИНГ-ШОРТ, ПЕРЕПЛАТА, МЕТКИ, ЛОНГ ДО СТАРТА."""
     live = LIVE if live is None else live
-    mm.tg(("🇰🇷 Корея-шорт: " if live else "🧪🇰🇷 Корея-шорт [бумага]: ") + text)
+    low = text.lower()
+    if kind is None:
+        kind = ("pump" if "памп" in low else "prem" if "переплат" in low else "flag" if ("метк" in low or "предупрежд" in low) else
+                "pre" if "до старта" in low else "listing" if "листинг" in low else "")
+    lab = {"pump": "ПАМП-ШОРТ", "listing": "ЛИСТИНГ-ШОРТ", "prem": "ПЕРЕПЛАТА-ШОРТ", "flag": "МЕТКИ UPBIT", "pre": "ЛОНГ ДО СТАРТА"}.get(kind, "КОРЕЯ")
+    mm.tg((f"💰🇰🇷 {lab} · ЖИВОЙ: " if live else f"🧪🇰🇷 {lab} · бумага: ") + text)
+
+def fund_day(coin, q=None, d=None, now=None):
+    """(04.12) Фандинг для шорта, % в сутки: (за прошлые 24 ч, по текущей ставке в пересчёте на сутки). Минус — шорт платит."""
+    now = now or time.time()
+    past = fund_short(coin, now - 86400, now)
+    cur = None
+    try:
+        if q is not None and d is not None:
+            iv = max(1.0, float(d.get("funding_interval") or 28800) / 3600)
+            cur = round(float(q.get("fund") or 0) * (24 / iv) * 100, 3)
+    except Exception:
+        cur = None
+    return past, cur
 
 # ---------- состояние ----------
 def load():
@@ -430,6 +452,10 @@ def try_open(e, q, now, kind="listing"):
         raise Skip(f"уже {mine} позиции ({K['ru']}) — лимит {lim}")
     d = gt_contract(coin)
     cs, mmr = float(d["quanto_multiplier"]), max(0.0, float(d.get("maintenance_rate") or 0.005))
+    fpast, fcur = fund_day(coin, q, d, now)               # (04.12) защита от дорогого фандинга
+    if fpast <= -FUND_SKIP or (fcur is not None and fcur <= -FUND_SKIP):
+        raise Skip(f"фандинг дорогой для шорта: за сутки {fpast:+.2f}%, по текущей ставке {fcur if fcur is not None else 0:+.2f}% в сутки "
+                   f"(порог −{FUND_SKIP:g}%; на истории пропуск таких входов поднял результат пампа с +1,9% до +2,8% на сделку)")
     px = q["last"]
     lev = max(1, min(LEV, int(float(d.get("leverage_max") or LEV)), int(1 / (slp + 0.03 + mmr + 0.002))))
     n = int(usd / (px * cs))
@@ -1127,6 +1153,15 @@ def manage(p, q, x, now):
     if now - p["t"] >= p.get("hold_h", HOLD_H) * 3600:
         close_now(p, "время", now)
         return
+    if now - p.get("f_chk", 0) >= 1800:                # (04.12) раз в 30 мин — сколько съел фандинг за сутки
+        p["f_chk"] = now
+        p["f24"] = fund_short(coin, max(p["t"], now - 86400), now)
+        p["f_all"] = fund_short(coin, p["t"], now)
+        if p["f24"] <= -FUND_EXIT:
+            say(f"{coin}: фандинг за сутки {p['f24']:+.1f}% позиции (всего с входа {p['f_all']:+.1f}%) — аварийно закрываю, "
+                f"иначе он съест маржу", kind=kind_of(p))
+            close_now(p, "фандинг", now)
+            return
     if not q:
         return
     if p.get("tp") and q["last"] <= p["tp"]:           # (v2.4) тейк ведёт бот
@@ -1407,7 +1442,8 @@ def brief():
                    f"{lt(p['t'] + p.get('hold_h', HOLD_H) * 3600)}" + (" · стоп на бирже ✅" if p.get("stop_ok") else "")
                    + (f" · добор: {'сделан' if p['add'].get('state') == 'done' else p['add'].get('state')}" if isinstance(p.get("add"), dict)
                       else f" · добор {str(p['add']).split(':')[0]}" if p.get("add")
-                      else f" · добор решу {lt(p['add_at'])}" if p.get("add_at") else ""))
+                      else f" · добор решу {lt(p['add_at'])}" if p.get("add_at") else "")
+                   + (f" · фандинг с входа {p['f_all']:+.2f}% (за сутки {p.get('f24', 0):+.2f}%)" if "f_all" in p else ""))
     for k in (L.get("wait") or {}):
         out.append(f"Жду начала торгов: {k.replace('|', ' ')}")
     for e in (L.get("ev") or [])[-8:]:
