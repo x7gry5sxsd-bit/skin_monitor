@@ -384,7 +384,7 @@ def step(now):
                                          "кит": sw, "лига": m["slug"].split("-")[0],
                                          "цена": round(px, 3), "старт": lt(m["gs"]), "ликв": round(m["liq"]), "перевес_пп": 0}
         srcs = {} if ONLY_RULE else {"Pinnacle": pp, "Kalshi": pk if (pk is not None and kspr <= KS_SPR) else None}
-        if srcs["Pinnacle"] is not None and srcs["Kalshi"] is not None:
+        if srcs.get("Pinnacle") is not None and srcs.get("Kalshi") is not None:   # (05.12) при «только правило v2» srcs пуст — раньше падало
             srcs["консенсус"] = (srcs["Pinnacle"] + srcs["Kalshi"]) / 2
         for name, p in srcs.items():
             if p is None: continue
