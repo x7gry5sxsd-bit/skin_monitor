@@ -254,4 +254,3 @@ def data_etherscan():
             return jsonify({"код": r.status_code, "данные": _clean(r.text, k)})
     except Exception as e:
         return jsonify({"ошибка": _clean(e, k)}), 502
-

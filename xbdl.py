@@ -192,6 +192,14 @@ def manage(now):
     L["open"] = keep
 
 def step(now):
+    ps = posts()                                          # сначала Binance (доказанный шорт) — OKX не может его задержать
+    if not L.get("init"):
+        L["seen"] = [pid for pid, _ in ps]; L["init"] = 1
+    else:
+        for pid, text in ps:
+            if pid in L["seen"]: continue
+            L["seen"] = (L["seen"] + [pid])[-300:]
+            on_post(pid, text, now)
     if OKX and now - L.get("okx_t", 0) >= 240:
         L["okx_t"] = now
         try:
@@ -204,13 +212,6 @@ def step(now):
                 on_okx(pt, title, now)
         except Exception:
             log.exception("xbdl okx")
-    ps = posts()
-    if not L.get("init"):
-        L["seen"] = [pid for pid, _ in ps]; L["init"] = 1; return
-    for pid, text in ps:
-        if pid in L["seen"]: continue
-        L["seen"] = (L["seen"] + [pid])[-300:]
-        on_post(pid, text, now)
 
 def brief():
     d = [p for p in L.get("done", []) if "итог" in p and p.get("src") != "okx"]
