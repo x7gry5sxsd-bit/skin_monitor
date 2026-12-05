@@ -22,6 +22,8 @@
 #   до 07.2025 −0,9%. На Gate проверить нельзя (такие монеты потом уходят с Gate) — копим вперёд. XBD_FDL=0 — выкл.
 #   Скорость (1-мин история делистинга 2023–2026, n=111, 4 ч): вход через 2 мин +17,2%, 5 мин +11,5%, 15 мин +11,7%, 30 мин +7,9%, 60 мин +4,7%.
 #   Поэтому цикл 15 с; Телеграм и страница новостей Binance (раз в 20 с) — оба источника, кто первый, тот и открывает.
+#   Живой режим (v1.3): стоп ставится на бирже (срабатывает и без сервера); закрытие проверяется по позиции на бирже и повторяется
+#   раз в минуту до успеха (с алертом ⚠️); если биржа закрыла по стопу сама — это видно в итогах.
 #   Страницы (?t=STATS_TOKEN): /bdl — всё (JSON), /bdl/brief — коротко. XBD_ON=0 — выкл.
 import os, re, time, json, threading, logging
 import datetime
@@ -99,7 +101,7 @@ def on_mt(src, text, now):
              "sl": bid * (1 + SL), "hi": bid, "lo": bid, "m": {}, "live": MT_LIVE, "pid": f"mt:{src}", "src": "mt", "via": src,
              "hold": MT_HOLD, "title": text[:120]}
         if MT_LIVE:
-            try: live_open(p)
+            try: live_open(p, d)
             except Exception as x: p["live_err"] = str(x)[:120]
         L["open"].append(p)
         say(f"Binance повесил тег мониторинга на {c}. ШОРТ перпа Gate по {bid:g}, держать {MT_HOLD / 3600:g} ч — закрою {lt(now + MT_HOLD)} по Франкфурту; "
@@ -165,7 +167,32 @@ def save():
         except Exception:
             log.exception("xbdl save")
 
-def live_open(p):
+def _ps(x, tick):
+    from decimal import Decimal, ROUND_HALF_UP
+    try:
+        t = Decimal(str(tick))
+        v = (Decimal(str(x)) / t).quantize(Decimal(1), rounding=ROUND_HALF_UP) * t if t > 0 else Decimal(str(x))
+    except Exception:
+        v = Decimal(str(x))
+    return format(v.normalize(), "f")
+
+def live_stop(p, tick):
+    """(v1.3) Стоп на бирже: справедливая цена ≥ стопа → закрыть шорт по рынку. Работает и когда сервер лежит."""
+    import xexec_api as api
+    api.gt("POST", "/futures/usdt/price_orders", body={
+        "initial": {"contract": f"{p['c']}_USDT", "size": 0, "price": "0", "close": True, "tif": "ioc", "reduce_only": True, "text": TXT},
+        "trigger": {"strategy_type": 0, "price_type": 1, "price": _ps(p["sl"], tick), "rule": 1, "expiration": 3 * 86400},
+        "order_type": "close-short-position"})
+    p["stop_ok"] = True
+
+def live_size(p):
+    import xexec_api as api
+    for x in api.gt("GET", "/futures/usdt/positions") or []:
+        if x.get("contract") == f"{p['c']}_USDT":
+            return abs(float(x.get("size") or 0))
+    return 0.0
+
+def live_open(p, d=None):
     import xexec_api as api
     a = api.gt("GET", "/futures/usdt/accounts") or {}
     if a.get("in_dual_mode") or a.get("position_mode", "single") != "single":
@@ -177,10 +204,19 @@ def live_open(p):
     api.gt("POST", f"/futures/usdt/positions/{p['c']}_USDT/leverage", {"leverage": str(LEV)})
     api.gt("POST", "/futures/usdt/orders", body={"contract": f"{p['c']}_USDT", "size": -n, "price": "0", "tif": "ioc", "text": TXT})
     p["live_n"] = n
+    try:
+        live_stop(p, (d or {}).get("order_price_round") or 0)
+    except Exception as x:
+        p["stop_err"] = str(x)[:120]
 
 def live_close(p):
     import xexec_api as api
+    try:
+        api.gt("DELETE", "/futures/usdt/price_orders", {"contract": f"{p['c']}_USDT"})   # снять свой стоп
+    except Exception:
+        pass
     api.gt("POST", "/futures/usdt/orders", body={"contract": f"{p['c']}_USDT", "size": 0, "price": "0", "close": True, "tif": "ioc", "text": TXT})
+    p["live_closed"] = True
 
 def okx_posts():
     r = S.get("https://www.okx.com/api/v5/support/announcements", params={"annType": "announcements-delistings", "page": 1}, timeout=20).json()
@@ -252,11 +288,11 @@ def on_post(pid, text, now, src="telegram"):
         p = {"c": c, "t": int(now), "px": bid, "spr": (ask - bid) / ask, "cs": float(d.get("quanto_multiplier") or 1), "dday": dday,
              "sl": bid * (1 + SL), "hi": bid, "lo": bid, "m": {}, "live": LIVE, "pid": pid, "via": src}
         if LIVE:
-            try: live_open(p)
+            try: live_open(p, d)
             except Exception as x: p["live_err"] = str(x)[:120]
         L["open"].append(p)
         say(f"Binance делистит {c} ({dday}). ШОРТ перпа Gate по {bid:g}, держать {HOLD_H:g} ч — закрою {lt(now + HOLD_H * 3600)} по Франкфурту; "
-            f"стоп {p['sl']:g} (+{SL * 100:.0f}%). История: 52 таких шорта, +7,4% в среднем за 4 ч, в плюсе 79%."
+            f"стоп {p['sl']:g} (+{SL * 100:.0f}%). История 2023–2026 (111): вход через 2 мин +17%, через 15 мин +12%, через 60 мин +4,7% за 4 ч."
             + (f" Живой: {p.get('live_n', 0)} конт. на ~${USD:g}" + (f" — ошибка: {p['live_err']}" if p.get("live_err") else "") if LIVE else ""), live=LIVE and not p.get("live_err"))
 
 def manage(now):
@@ -278,7 +314,31 @@ def manage(now):
             if p.get("src") not in ("okx", "fdl"):
                 say(f"{p['c']} закрыт ({why}): {p['итог'] * 100:+.1f}% после издержек; максимум против {(p['hi'] / p['px'] - 1) * 100:+.1f}%",
                     live=bool(p.get("live_n")), kind="mt" if p.get("src") == "mt" else "dl")
-        if "24ч" in p["m"] or now - p["t"] > 30 * 3600:
+        if p.get("live_n") and "итог" in p and not p.get("live_done"):     # (v1.3) убедиться, что на бирже позиции нет; иначе повторить
+            try:
+                if live_size(p) == 0:
+                    p["live_done"] = True; p.pop("live_close_err", None)
+                elif now - p.get("live_retry", 0) >= 60:
+                    p["live_retry"] = now; live_close(p)
+            except Exception as x:
+                p["live_close_err"] = str(x)[:120]
+                if not p.get("close_alarm"):
+                    p["close_alarm"] = True
+                    say(f"⚠️ {p['c']}: не удалось закрыть позицию на бирже ({p['live_close_err']}) — пробую снова раз в минуту; проверь вручную",
+                        live=True, kind="mt" if p.get("src") == "mt" else "dl")
+        if p.get("live_n") and "итог" not in p and now - p.get("chk_t", 0) >= 120:
+            p["chk_t"] = now                                              # (v1.3) позицию закрыл стоп на бирже?
+            try:
+                if live_size(p) == 0:
+                    p["итог"] = round(-SL - COST - p["spr"] / 2 - 0.003, 4); p["why"] = "стоп на бирже"; p["live_done"] = True
+                    say(f"{p['c']}: позицию закрыл стоп на бирже, ≈{p['итог'] * 100:+.1f}%", live=True, kind="mt" if p.get("src") == "mt" else "dl")
+            except Exception:
+                pass
+        if p.get("live_n") and "итог" not in p and not p.get("stop_ok") and now - p.get("stop_try", 0) >= 120:
+            p["stop_try"] = now                                           # (v1.3) стоп на бирже не встал — повторить
+            try: live_stop(p, (contract(p["c"]) or {}).get("order_price_round") or 0); p.pop("stop_err", None)
+            except Exception as x: p["stop_err"] = str(x)[:120]
+        if ("24ч" in p["m"] or now - p["t"] > 30 * 3600) and (not p.get("live_n") or p.get("live_done")):
             L["done"] = (L["done"] + [p])[-300:]; continue
         keep.append(p)
     L["open"] = keep
