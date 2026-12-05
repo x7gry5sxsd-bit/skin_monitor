@@ -254,3 +254,23 @@ def data_etherscan():
             return jsonify({"код": r.status_code, "данные": _clean(r.text, k)})
     except Exception as e:
         return jsonify({"ошибка": _clean(e, k)}), 502
+
+# ---------- Hyperliquid (05.12): таблица лучших трейдеров — только чтение, урезанная (верхние N по прибыли за всё время) ----------
+@mm.app.route("/data/hl_leaderboard")
+def data_hl_leaderboard():
+    if not _ok():
+        return "forbidden", 403
+    n = max(10, min(1000, int(request.args.get("n", "300"))))
+    try:
+        r = requests.get("https://stats-data.hyperliquid.xyz/Mainnet/leaderboard", timeout=60)
+        rows = (r.json() or {}).get("leaderboardRows") or []
+        def pnl(x, w):
+            for name, perf in x.get("windowPerformances") or []:
+                if name == w: return float(perf.get("pnl") or 0)
+            return 0.0
+        rows.sort(key=lambda x: -pnl(x, "allTime"))
+        out = [{"адрес": x.get("ethAddress"), "капитал": float(x.get("accountValue") or 0), "прибыль_всё": pnl(x, "allTime"),
+                "прибыль_месяц": pnl(x, "month"), "прибыль_неделя": pnl(x, "week")} for x in rows[:n]]
+        return jsonify({"код": r.status_code, "всего": len(rows), "данные": out})
+    except Exception as e:
+        return jsonify({"ошибка": str(e)[:200]}), 502
