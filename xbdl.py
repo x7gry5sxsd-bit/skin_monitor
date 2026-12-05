@@ -12,6 +12,11 @@
 #   v1.1 (05.12): + ДЕЛИСТИНГ OKX — ТОЛЬКО ТИХАЯ БУМАГА (никогда не живой, без алертов). Источник — публичный API объявлений OKX
 #   (/api/v5/support/announcements, раз в ~4 мин). История мала: 8 чистых событий 09.2025–12.2026 (цена перпа Binance),
 #   шорт 4 ч +0,4%, 24 ч +4,3% (выбрано после просмотра — поэтому только копим вперёд, держу 24 ч, отметки 1–24 ч). XBD_OKX=0 — выкл.
+#   v1.2 (05.12): + ТЕГ МОНИТОРИНГА Binance (гипотеза H13): «Binance Will Extend the Monitoring Tag to Include X» → шорт перпа Gate,
+#   4 ч, стоп +25%. История 2023–2026 (150 монет, спот Binance; перп Gate по часам совпадает со спотом): вход через 2 мин +6,5%,
+#   через 15 мин +4,5%, через 60 мин +2,6% за 4 ч (t≈6–7.5), каждый год в плюсе; с 06.2026 слабее: +1,7% (n=28) — важна скорость.
+#   По умолчанию бумага + алерт; живой — XBD_MT_LIVE=1 (те же $XBD_USD и плечо). Источники: Telegram-канал + страница новостей Binance
+#   (раз в 60 с, запасной; пишется, какой источник был первым). XBD_MT=0 — выкл.
 #   Страницы (?t=STATS_TOKEN): /bdl — всё (JSON), /bdl/brief — коротко. XBD_ON=0 — выкл.
 import os, re, time, json, threading, logging
 import requests
@@ -22,7 +27,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xbdl v1.1 · 05.12"
+VERSION = "xbdl v1.2 · 05.12"
 ON = env("XBD_ON", "1") == "1"
 LIVE = env("XBD_LIVE", "0") == "1"
 USD = float(env("XBD_USD", "20")); LEV = int(env("XBD_LEV", "2"))
@@ -35,6 +40,11 @@ TXT = "t-bdl"
 API = "https://api.gateio.ws/api/v4/futures/usdt"
 PAT = re.compile(r"Binance Will Delist (.+?) on (\d{4}-\d{2}-\d{2})", re.I)
 OKX = env("XBD_OKX", "1") == "1"
+MT = env("XBD_MT", "1") == "1"
+MT_LIVE = env("XBD_MT_LIVE", "0") == "1"
+MT_HOLD = float(env("XBD_MT_HOLD", "4")) * 3600
+MT_PAT = re.compile(r"Monitoring Tag to Include (.+?)(?: on \d{4}-\d{2}-\d{2}|, Remove| and Remove|\.|$)", re.I)
+CMS = "https://www.binance.com/bapi/composite/v1/public/cms/article/list/query"
 OKX_PAT = re.compile(r"OKX (?:to|will) delist (.+?) (?:spot|perpetual|margin|trading)", re.I)
 log = logging.getLogger("xbdl")
 S = requests.Session(); S.headers["User-Agent"] = "Mozilla/5.0"
@@ -44,8 +54,56 @@ LOCK = threading.RLock()
 def lt(t):
     return time.strftime("%d.%m %H:%M", time.gmtime(t + 3600))
 
-def say(text, live=False):
+def say(text, live=False, kind="dl"):
+    if kind == "mt":
+        mm.tg(("💰🏷 ТЕГ-МОНИТОРИНГА-ШОРТ · ЖИВОЙ: " if live else "🧪🏷 ТЕГ-МОНИТОРИНГА-ШОРТ · бумага: ") + text); return
     mm.tg(("💰⛔ ДЕЛИСТИНГ-BINANCE-ШОРТ · ЖИВОЙ: " if live else "🧪⛔ ДЕЛИСТИНГ-BINANCE-ШОРТ · бумага: ") + text)
+
+def coins_mt(text):
+    m = MT_PAT.search(text.replace("\n", " "))
+    if not m: return []
+    out = []
+    for c in re.split(r",\s*|\s+and\s+|\s*&\s*", m.group(1)):
+        c = re.sub(r"[^A-Z0-9]", "", c.strip().upper())
+        if 2 <= len(c) <= 12: out.append(c)
+    return out
+
+def on_mt(src, text, now):
+    """Тег мониторинга: шорт перпа Gate. Дубли из двух источников отсекаются по монете за 24 ч."""
+    for c in coins_mt(text):
+        prev = [o for o in L["open"] + L["done"][-100:] if o.get("src") == "mt" and o["c"] == c and now - o["t"] < 86400]
+        if prev:
+            continue
+        if any(o["c"] == c and o.get("src") in (None, "mt") and "итог" not in o for o in L["open"]): continue
+        try:
+            d = contract(c)
+        except Exception:
+            d = None
+        if not d or d.get("in_delisting"):
+            L["done"].append({"c": c, "t": int(now), "src": "mt", "via": src, "пропуск": "нет живого перпа на Gate"}); continue
+        try:
+            bid, ask = bid_ask(c)
+        except Exception:
+            continue
+        p = {"c": c, "t": int(now), "px": bid, "spr": (ask - bid) / ask, "cs": float(d.get("quanto_multiplier") or 1), "dday": None,
+             "sl": bid * (1 + SL), "hi": bid, "lo": bid, "m": {}, "live": MT_LIVE, "pid": f"mt:{src}", "src": "mt", "via": src,
+             "hold": MT_HOLD, "title": text[:120]}
+        if MT_LIVE:
+            try: live_open(p)
+            except Exception as x: p["live_err"] = str(x)[:120]
+        L["open"].append(p)
+        say(f"Binance повесил тег мониторинга на {c}. ШОРТ перпа Gate по {bid:g}, держать {MT_HOLD / 3600:g} ч — закрою {lt(now + MT_HOLD)} по Франкфурту; "
+            f"стоп {p['sl']:g} (+{SL * 100:.0f}%). История 2023–2026: 150 случаев, при входе за 2–15 мин +4,5…6,5% за 4 ч, в плюсе ~77%; "
+            f"с июня 2026 слабее (+1,7%)." + (f" Живой: {p.get('live_n', 0)} конт. на ~${USD:g}" + (f" — ошибка: {p['live_err']}" if p.get("live_err") else "") if MT_LIVE else ""),
+            live=MT_LIVE and not p.get("live_err"), kind="mt")
+
+def cms_titles():
+    out = []
+    for cat in (49, 161):
+        d = S.get(CMS, params={"type": 1, "catalogId": cat, "pageNo": 1, "pageSize": 10}, timeout=20).json()
+        c = (d.get("data") or {}).get("catalogs") or []
+        out += [(str(a["id"]), a.get("title") or "", int(a.get("releaseDate") or 0) // 1000) for a in (c[0]["articles"] if c else [])]
+    return out
 
 def coins_of(text):
     m = PAT.search(text.replace("\n", " "))
@@ -143,9 +201,11 @@ def on_okx(pt, title, now):
         log.info("xbdl okx paper short %s %s", c, title[:80])
 
 def on_post(pid, text, now):
+    if MT and MT_PAT.search(text.replace("\n", " ")):
+        on_mt("telegram", text, now)                     # делистинг в том же посте (если есть) разбирается ниже как обычно
     cs, dday = coins_of(text)
     for c in cs:
-        if any(o["c"] == c and o.get("src") != "okx" for o in L["open"]): continue   # тихая бумага OKX не мешает доказанному шорту
+        if any(o["c"] == c and not o.get("src") for o in L["open"]): continue   # бумага OKX/тега не мешает доказанному шорту делистинга
         try:
             d = contract(c)
         except Exception:
@@ -185,7 +245,8 @@ def manage(now):
                 try: live_close(p)
                 except Exception as x: p["live_close_err"] = str(x)[:120]
             if p.get("src") != "okx":
-                say(f"{p['c']} закрыт ({why}): {p['итог'] * 100:+.1f}% после издержек; максимум против {(p['hi'] / p['px'] - 1) * 100:+.1f}%", live=bool(p.get("live_n")))
+                say(f"{p['c']} закрыт ({why}): {p['итог'] * 100:+.1f}% после издержек; максимум против {(p['hi'] / p['px'] - 1) * 100:+.1f}%",
+                    live=bool(p.get("live_n")), kind="mt" if p.get("src") == "mt" else "dl")
         if "24ч" in p["m"] or now - p["t"] > 30 * 3600:
             L["done"] = (L["done"] + [p])[-300:]; continue
         keep.append(p)
@@ -200,6 +261,21 @@ def step(now):
             if pid in L["seen"]: continue
             L["seen"] = (L["seen"] + [pid])[-300:]
             on_post(pid, text, now)
+    if MT and now - L.get("cms_t", 0) >= 60:
+        L["cms_t"] = now
+        try:
+            arts = cms_titles()
+            if not L.get("cms_init"):
+                L["cms_seen"] = [a for a, _, _ in arts]; L["cms_init"] = 1
+            for aid, title, rt in arts:
+                if aid in L.setdefault("cms_seen", []): continue
+                L["cms_seen"] = (L["cms_seen"] + [aid])[-300:]
+                if MT_PAT.search(title) and now - rt < 3 * 3600:
+                    L.setdefault("cms_lag", []).append(round(now - rt)); L["cms_lag"] = L["cms_lag"][-50:]
+                    on_mt("binance.com", title, now)
+            L["cms_err"] = None
+        except Exception as e:
+            L["cms_err"] = str(e)[:120]
     if OKX and now - L.get("okx_t", 0) >= 240:
         L["okx_t"] = now
         try:
@@ -214,18 +290,24 @@ def step(now):
             log.exception("xbdl okx")
 
 def brief():
-    d = [p for p in L.get("done", []) if "итог" in p and p.get("src") != "okx"]
-    ok_ = [p for p in L.get("done", []) if "итог" in p and p.get("src") == "okx"]
+    allp = L.get("done", []) + L.get("open", [])
+    d = [p for p in allp if "итог" in p and p.get("src") not in ("okx", "mt")]
+    mt_ = [p for p in allp if "итог" in p and p.get("src") == "mt"]
+    ok_ = [p for p in allp if "итог" in p and p.get("src") == "okx"]
     t = f"{VERSION} · {'ЖИВОЙ' if LIVE else 'бумага'} · держу {HOLD_H:g} ч, стоп +{SL * 100:.0f}%. Сделок {len(d)}"
     if d:
         v = [p["итог"] for p in d]; t += f", в среднем {sum(v) / len(v) * 100:+.2f}%, в плюсе {round(100 * sum(x > 0 for x in v) / len(v))}%"
-    t += f". Открыто {len(L.get('open', []))}. Пропусков: {sum(1 for p in L.get('done', []) if 'пропуск' in p)}."
+    t += f". Открыто {sum(1 for p in L.get('open', []) if 'итог' not in p)}. Пропусков: {sum(1 for p in L.get('done', []) if 'пропуск' in p)}."
+    t += (f"\nТЕГ МОНИТОРИНГА ({'ЖИВОЙ' if MT_LIVE else 'бумага'}, {MT_HOLD / 3600:g} ч): сделок {len(mt_)}"
+          + (f", в среднем {sum(p['итог'] for p in mt_) / len(mt_) * 100:+.2f}%, в плюсе {round(100 * sum(p['итог'] > 0 for p in mt_) / len(mt_))}%" if mt_ else "")
+          + (f"; страница Binance: ошибка {L['cms_err']}" if L.get("cms_err") else "; страница Binance читается" if L.get("cms_init") else ""))
     if ok_:
         v4 = [p["m"].get("4ч") for p in ok_ if p["m"].get("4ч") is not None]
         t += (f"\nOKX (тихая бумага, 24 ч): сделок {len(ok_)}, в среднем {sum(p['итог'] for p in ok_) / len(ok_) * 100:+.2f}%"
               + (f", отметка 4 ч {sum(v4) / len(v4) * 100:+.2f}% до издержек" if v4 else ""))
     for p in L.get("open", []):
-        t += f"\nоткрыт{' (OKX)' if p.get('src') == 'okx' else ''} {p['c']} с {lt(p['t'])} по {p['px']:g}, сейчас макс. против {(p['hi'] / p['px'] - 1) * 100:+.1f}%"
+        if "итог" in p: continue
+        t += f"\nоткрыт{' (OKX)' if p.get('src') == 'okx' else ' (тег)' if p.get('src') == 'mt' else ''} {p['c']} с {lt(p['t'])} по {p['px']:g}, сейчас макс. против {(p['hi'] / p['px'] - 1) * 100:+.1f}%"
     return t
 
 def loop():

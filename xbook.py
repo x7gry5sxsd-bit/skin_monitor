@@ -15,7 +15,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xbook v1.1 · 05.12"
+VERSION = "xbook v1.2 · 05.12"
 ON = env("XBK_ON", "1") == "1"
 EVERY = int(env("XBK_EVERY", "120"))
 VMIN, VMAX = float(env("XBK_VMIN", "2e5")), float(env("XBK_VMAX", "3e7"))
@@ -91,7 +91,9 @@ def feats(js, t):
     base = [r for r in js if t - 3 * 3600 <= r[0] <= t - 3600]
     if len(base) < 15: return None
     med = lambda i: st.median([r[i] for r in base]) or 1e-9
-    out = {}
+    r30 = max((r for r in js if r[0] <= t - 1800), key=lambda r: r[0], default=None)
+    r5 = max((r for r in js if r[0] <= t - 300), key=lambda r: r[0], default=None)
+    out = {"провал": round(r5[1] / r30[1] - 1, 4) if r30 and r5 and r30[1] else 0}
     for lab, dt_ in (("за30", 1800), ("за5", 300)):
         r = max((r for r in js if r[0] <= t - dt_), key=lambda r: r[0], default=None)
         if not r: return None
@@ -130,6 +132,13 @@ def report():
             m = by["контроль_у_минимума"]; hm = sum(f[lab]["продажи2_к_базе"] <= 0.7 for f in m) / len(m) if m else None
             out[f"{lab} · продажи2 упали ≥30%"] = {"доля_пампов_%": round(hp * 100), "доля_контроля_%": round(hq * 100),
                                                     "доля_контроля_у_минимума_%": round(hm * 100) if hm is not None else None}
+    # 05.12: в день обвала почти все «пампы» были отскоком после провала −9%. Делю: «чистый памп» (провал за 25 мин до начала > −3%)
+    # против контроля у минимума с таким же малым провалом; «отскок» — против контроля с провалом ≤ −3%.
+    for nm, f in (("чистый памп", lambda x: x["провал"] > -0.03), ("отскок", lambda x: x["провал"] <= -0.03)):
+        p = [x for x in by["памп"] if f(x)]; m = [x for x in by["контроль_у_минимума"] if f(x)]
+        if p and m:
+            out[f"за5 · {nm}: продажи2 упали ≥30%"] = {"пампов": len(p), "доля_пампов_%": round(100 * sum(x["за5"]["продажи2_к_базе"] <= 0.7 for x in p) / len(p)),
+                                                     "контроль": len(m), "доля_контроля_%": round(100 * sum(x["за5"]["продажи2_к_базе"] <= 0.7 for x in m) / len(m))}
     return out
 
 def ratio_now(c):
