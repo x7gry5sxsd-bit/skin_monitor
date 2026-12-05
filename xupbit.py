@@ -211,6 +211,7 @@ def lt(t=None, f="%d.%m %H:%M"):
     return time.strftime(f, time.gmtime((time.time() if t is None else t) + 3600))
 
 FUND_SKIP = float(env("XUP_FUND_SKIP", "2.0"))          # (04.12) фандинг хуже −2% в сутки (за прошлые сутки или по текущей ставке) — не шортим
+PAUSE_UP = os.getenv("XUP_PAUSE_UP", "0").strip() == "1"   # (06.12) пауза памп-шорта в растущем рынке; по умолчанию только запись
 FUND_EXIT = float(env("XUP_FUND_EXIT", "20.0"))         # (04.12) за последние сутки фандинг съел ≥ 20% позиции — аварийно закрываю (RITUAL: −54% за 40 ч)
 
 def say(text, live=None, kind=None):
@@ -450,6 +451,15 @@ def try_open(e, q, now, kind="listing"):
     mine = sum(1 for x in L["pos"].values() if kind_of(x) == kind)
     if mine >= lim:
         raise Skip(f"уже {mine} позиции ({K['ru']}) — лимит {lim}")
+    rg = None
+    try:                                                  # (06.12) режим рынка: корейский памп-шорт в «росте» на истории −0,8%/−1,5% (обе половины)
+        import xregime
+        rg = xregime.current().get("режим")
+    except Exception:
+        pass
+    e["regime"] = rg
+    if kind == "pump" and rg == "рост" and PAUSE_UP:
+        raise Skip("пауза: растущий рынок (XUP_PAUSE_UP=1; на истории памп-шорт в росте −0,8%/−1,5%, в остальное время +8%)")
     d = gt_contract(coin)
     cs, mmr = float(d["quanto_multiplier"]), max(0.0, float(d.get("maintenance_rate") or 0.005))
     fpast, fcur = fund_day(coin, q, d, now)               # (04.12) защита от дорогого фандинга
@@ -468,6 +478,7 @@ def try_open(e, q, now, kind="listing"):
     p = {"coin": coin, "src": e["src"], "t": int(now), "t_start": e["t_start"], "px": px, "n": n, "cs": cs, "lev": lev, "tick": tick,
          "sl": rnd(px * (1 + slp), tick), "hi": px, "mode": "live" if live else "paper", "fund0": q["fund"],
          "chg24": q["chg"], "seen": 0, "kind": kind, "slp": slp, "hold_h": K["hold"]}
+    p["regime"] = e.get("regime")
     try:                                               # (05.12) только запись: соотношение лонг/шорт по счетам толпы на Gate на входе
         cs_ = api.S.get(f"{GTF}/contract_stats", params={"contract": f"{coin}_USDT", "interval": "1h", "limit": 2}, timeout=10).json()
         if isinstance(cs_, list) and cs_:
@@ -956,7 +967,7 @@ def finish(p, outcome, ex, pnl, now, note=""):
         pnl = nt * (p["px"] - ex) / p["px"] - nt * 0.001
     rec = {"coin": p["coin"], "mode": p["mode"], "t": p["t"], "t_close": int(now), "px": p["px"], "exit": ex,
            "pnl": round(pnl, 2), "outcome": outcome, "worst_pct": round((p["hi"] / p["px"] - 1) * 100, 1), "note": note,
-           "crowd_ls": p.get("crowd_ls")}
+           "crowd_ls": p.get("crowd_ls"), "regime": p.get("regime")}
     K = KINDS[kind_of(p)]
     rec["kind"] = kind_of(p)
     L["done"] = (L["done"] + [rec])[-200:]
@@ -1456,6 +1467,11 @@ def brief():
     for e in (L.get("ev") or [])[-8:]:
         out.append(f"{e['coin']} ({NAME.get(e.get('src', 'upbit'))}) {lt(e['t_start'])}: {e.get('action', '—')}" +
                    (f" | шорт по бумаге: {', '.join(f'{k} {v:+.1f}%' for k, v in e['after'].items())}" if e.get("after") else ""))
+    rd = [d for d in (L.get("done") or []) if d.get("regime") and d.get("kind") == "pump"]
+    if rd:                                             # (06.12) проверка паузы в растущем рынке на живых сделках
+        a_ = [d["pnl"] for d in rd if d["regime"] == "рост"]; b_ = [d["pnl"] for d in rd if d["regime"] != "рост"]
+        out.append(f"Режим рынка на входе памп-шорта: рост — сделок {len(a_)}, {sum(a_):+.2f}$; остальное — {len(b_)}, {sum(b_):+.2f}$"
+                   f" (пауза в росте {'ВКЛ' if PAUSE_UP else 'выкл, только запись'})")
     cd = [d for d in (L.get("done") or []) if d.get("crowd_ls")]
     if cd:                                             # (05.12) проверка фильтра: шорт, когда толпа уже в шортах, на истории хуже
         a_ = [d["pnl"] for d in cd if d["crowd_ls"] >= 1.0]; b_ = [d["pnl"] for d in cd if d["crowd_ls"] < 1.0]
