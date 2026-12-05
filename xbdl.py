@@ -9,6 +9,9 @@
 #   Берём только спот-делистинг («Binance Will Delist A, B on ДАТА»), не фьючерсы/маржу/Alpha (не проверялось).
 #   Вход: перп Gate есть и не в делистинге. Держу XBD_HOLD (4 ч), стоп +XBD_SL. Отметки 1/2/4/8/24 ч — для выбора удержания.
 #   Живой режим XBD_LIVE=1 (по умолчанию выкл.): позиция XBD_USD ($20) на монету, плечо XBD_LEV (2), стоп −50% маржи.
+#   v1.1 (05.12): + ДЕЛИСТИНГ OKX — ТОЛЬКО ТИХАЯ БУМАГА (никогда не живой, без алертов). Источник — публичный API объявлений OKX
+#   (/api/v5/support/announcements, раз в ~4 мин). История мала: 8 чистых событий 09.2025–12.2026 (цена перпа Binance),
+#   шорт 4 ч +0,4%, 24 ч +4,3% (выбрано после просмотра — поэтому только копим вперёд, держу 24 ч, отметки 1–24 ч). XBD_OKX=0 — выкл.
 #   Страницы (?t=STATS_TOKEN): /bdl — всё (JSON), /bdl/brief — коротко. XBD_ON=0 — выкл.
 import os, re, time, json, threading, logging
 import requests
@@ -19,7 +22,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xbdl v1 · 04.12"
+VERSION = "xbdl v1.1 · 05.12"
 ON = env("XBD_ON", "1") == "1"
 LIVE = env("XBD_LIVE", "0") == "1"
 USD = float(env("XBD_USD", "20")); LEV = int(env("XBD_LEV", "2"))
@@ -31,6 +34,8 @@ COST = 0.0025
 TXT = "t-bdl"
 API = "https://api.gateio.ws/api/v4/futures/usdt"
 PAT = re.compile(r"Binance Will Delist (.+?) on (\d{4}-\d{2}-\d{2})", re.I)
+OKX = env("XBD_OKX", "1") == "1"
+OKX_PAT = re.compile(r"OKX (?:to|will) delist (.+?) (?:spot|perpetual|margin|trading)", re.I)
 log = logging.getLogger("xbdl")
 S = requests.Session(); S.headers["User-Agent"] = "Mozilla/5.0"
 L = {}
@@ -104,10 +109,43 @@ def live_close(p):
     import xexec_api as api
     api.gt("POST", "/futures/usdt/orders", body={"contract": f"{p['c']}_USDT", "size": 0, "price": "0", "close": True, "tif": "ioc", "text": TXT})
 
+def okx_posts():
+    r = S.get("https://www.okx.com/api/v5/support/announcements", params={"annType": "announcements-delistings", "page": 1}, timeout=20).json()
+    d = (r.get("data") or [{}])[0].get("details") or []
+    return [(str(x.get("pTime")), x.get("title") or "") for x in d]
+
+def okx_coins(title):
+    m = OKX_PAT.search(title)
+    if not m or re.search(r"selected|USD |USDC|migration", title, re.I): return []
+    out = []
+    for c in re.split(r",\s*|\s+and\s+|\s*&\s*", m.group(1)):
+        c = re.sub(r"[^A-Z0-9]", "", c.strip().upper())
+        if 2 <= len(c) <= 12: out.append(c)
+    return out
+
+def on_okx(pt, title, now):
+    if now - int(pt) / 1000 > 6 * 3600: return                 # старое объявление — не входим
+    for c in okx_coins(title):
+        if any(o["c"] == c for o in L["open"]): continue
+        try:
+            d = contract(c)
+        except Exception:
+            d = None
+        if not d or d.get("in_delisting"):
+            L["done"].append({"c": c, "t": int(now), "src": "okx", "пропуск": "нет живого перпа на Gate"}); continue
+        try:
+            bid, ask = bid_ask(c)
+        except Exception:
+            continue
+        L["open"].append({"c": c, "t": int(now), "px": bid, "spr": (ask - bid) / ask, "cs": float(d.get("quanto_multiplier") or 1),
+                          "dday": None, "sl": bid * (1 + SL), "hi": bid, "lo": bid, "m": {}, "live": False, "pid": "okx:" + pt,
+                          "src": "okx", "hold": 86400, "title": title[:120]})
+        log.info("xbdl okx paper short %s %s", c, title[:80])
+
 def on_post(pid, text, now):
     cs, dday = coins_of(text)
     for c in cs:
-        if any(o["c"] == c for o in L["open"]): continue
+        if any(o["c"] == c and o.get("src") != "okx" for o in L["open"]): continue   # тихая бумага OKX не мешает доказанному шорту
         try:
             d = contract(c)
         except Exception:
@@ -140,35 +178,54 @@ def manage(now):
             p["hi"] = max(p["hi"], px); p["lo"] = min(p["lo"], px)
             for k, s in MARKS.items():
                 if k not in p["m"] and now - p["t"] >= s: p["m"][k] = round(1 - px / p["px"], 4)
-        why = "стоп" if px and px >= p["sl"] else "время" if now - p["t"] >= HOLD_H * 3600 and "итог" not in p else None
+        why = "стоп" if px and px >= p["sl"] else "время" if now - p["t"] >= p.get("hold", HOLD_H * 3600) and "итог" not in p else None
         if why and "итог" not in p:
             p["итог"] = round((-SL if why == "стоп" else 1 - px / p["px"]) - COST - p["spr"] / 2, 4); p["why"] = why
             if p.get("live_n"):
                 try: live_close(p)
                 except Exception as x: p["live_close_err"] = str(x)[:120]
-            say(f"{p['c']} закрыт ({why}): {p['итог'] * 100:+.1f}% после издержек; максимум против {(p['hi'] / p['px'] - 1) * 100:+.1f}%", live=bool(p.get("live_n")))
+            if p.get("src") != "okx":
+                say(f"{p['c']} закрыт ({why}): {p['итог'] * 100:+.1f}% после издержек; максимум против {(p['hi'] / p['px'] - 1) * 100:+.1f}%", live=bool(p.get("live_n")))
         if "24ч" in p["m"] or now - p["t"] > 30 * 3600:
             L["done"] = (L["done"] + [p])[-300:]; continue
         keep.append(p)
     L["open"] = keep
 
 def step(now):
-    ps = posts()
+    ps = posts()                                          # сначала Binance (доказанный шорт) — OKX не может его задержать
     if not L.get("init"):
-        L["seen"] = [pid for pid, _ in ps]; L["init"] = 1; return
-    for pid, text in ps:
-        if pid in L["seen"]: continue
-        L["seen"] = (L["seen"] + [pid])[-300:]
-        on_post(pid, text, now)
+        L["seen"] = [pid for pid, _ in ps]; L["init"] = 1
+    else:
+        for pid, text in ps:
+            if pid in L["seen"]: continue
+            L["seen"] = (L["seen"] + [pid])[-300:]
+            on_post(pid, text, now)
+    if OKX and now - L.get("okx_t", 0) >= 240:
+        L["okx_t"] = now
+        try:
+            op = okx_posts()
+            if not L.get("okx_init"):
+                L["okx_seen"] = [pt for pt, _ in op]; L["okx_init"] = 1
+            for pt, title in op:
+                if pt in L.setdefault("okx_seen", []): continue
+                L["okx_seen"] = (L["okx_seen"] + [pt])[-200:]
+                on_okx(pt, title, now)
+        except Exception:
+            log.exception("xbdl okx")
 
 def brief():
-    d = [p for p in L.get("done", []) if "итог" in p]
+    d = [p for p in L.get("done", []) if "итог" in p and p.get("src") != "okx"]
+    ok_ = [p for p in L.get("done", []) if "итог" in p and p.get("src") == "okx"]
     t = f"{VERSION} · {'ЖИВОЙ' if LIVE else 'бумага'} · держу {HOLD_H:g} ч, стоп +{SL * 100:.0f}%. Сделок {len(d)}"
     if d:
         v = [p["итог"] for p in d]; t += f", в среднем {sum(v) / len(v) * 100:+.2f}%, в плюсе {round(100 * sum(x > 0 for x in v) / len(v))}%"
     t += f". Открыто {len(L.get('open', []))}. Пропусков: {sum(1 for p in L.get('done', []) if 'пропуск' in p)}."
+    if ok_:
+        v4 = [p["m"].get("4ч") for p in ok_ if p["m"].get("4ч") is not None]
+        t += (f"\nOKX (тихая бумага, 24 ч): сделок {len(ok_)}, в среднем {sum(p['итог'] for p in ok_) / len(ok_) * 100:+.2f}%"
+              + (f", отметка 4 ч {sum(v4) / len(v4) * 100:+.2f}% до издержек" if v4 else ""))
     for p in L.get("open", []):
-        t += f"\nоткрыт {p['c']} с {lt(p['t'])} по {p['px']:g}, сейчас макс. против {(p['hi'] / p['px'] - 1) * 100:+.1f}%"
+        t += f"\nоткрыт{' (OKX)' if p.get('src') == 'okx' else ''} {p['c']} с {lt(p['t'])} по {p['px']:g}, сейчас макс. против {(p['hi'] / p['px'] - 1) * 100:+.1f}%"
     return t
 
 def loop():
