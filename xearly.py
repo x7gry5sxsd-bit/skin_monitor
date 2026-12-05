@@ -4,7 +4,11 @@
 #   180 дней) + рынок горячий (за последние 6 ч на Gate ≥ XER_HOT пампов +10%/ч) + последний час монеты +2…5% при обороте ×3
 #   к среднему часу → бумажный лонг, тейк +10%, стоп −7%, не дольше 48 ч.
 #   История: Gate 05–12.2026 (проверка) +0,72%/сделку (n=138), Binance 2026 +0,93% (n=156); тейк раньше стопа 50% против 36%.
-#   Не доказано (t≈1–1,6; в 2025 г. эффекта не было) — поэтому бумага. Страницы: /early, /early/brief (?t=STATS_TOKEN). XER_ON=0 — выкл.
+#   Проверка 05.12 (вторая): против честного нуля «склонная монета + горячий рынок, случайный час» (−0,05%) p=0,11; июль–ноябрь ≈ −0,2%.
+#   Не доказано — поэтому ТИХАЯ бумага: сделки пишутся, в Телеграм не шлёт (XER_TG=1 — включить алерты).
+#   v1.1: вход по закрытой часовой свече (граница «to» у Gate), тейк/стоп по 5-мин свечам (оба в одной — стоп), «горячо» = 6 ч,
+#   на входе пишется тонкость продаж из xbook («стакан2») — проверить, помогает ли фильтр.
+#   Страницы: /early, /early/brief (?t=STATS_TOKEN). XER_ON=0 — выкл.
 import os, time, json, threading, logging, collections
 import requests
 from flask import jsonify, request
@@ -14,9 +18,9 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xearly v1 · 05.12"
+VERSION = "xearly v1.1 · 05.12"
 ON = env("XER_ON", "1") == "1"
-TG = env("XER_TG", "1") == "1"
+TG = env("XER_TG", "0") == "1"
 HOT = int(env("XER_HOT", "7"))
 PRONE_MIN = 50
 TP, SL, HOLD_H = 0.10, 0.07, 48
@@ -48,9 +52,10 @@ def save():
 def candles(c, frm, to):
     out = []; t = frm
     while t < to:
-        r = S.get(f"{API}/candlesticks", params={"contract": f"{c}_USDT", "interval": "1h", "from": t, "to": min(to, t + 1999 * 3600)}, timeout=20).json()
+        # «to» ровно на начале свечи Gate отдаёт пустую заглушку (o=c, объём 0) — поэтому граница на секунду раньше
+        r = S.get(f"{API}/candlesticks", params={"contract": f"{c}_USDT", "interval": "1h", "from": t, "to": min(to, t + 1999 * 3600 - 1)}, timeout=20).json()
         if not isinstance(r, list): break
-        out += r; t += 2000 * 3600; time.sleep(0.15)
+        out += r; t += 1999 * 3600; time.sleep(0.15)
     return out
 
 def refresh_prone(now):
@@ -104,18 +109,24 @@ def on_hour(now, cur):
     for c, (px, v) in cur.items():                       # пампы прошлого часа по всему рынку (для «горячего рынка»)
         r = hour_ret(c, t1)
         if r is not None and r >= 0.10 and v >= 3e5: L["pumps"].append([t1, c])
-    L["pumps"] = [p for p in L["pumps"] if t1 - p[0] <= 6 * 3600]
+    L["pumps"] = [p for p in L["pumps"] if t1 - p[0] < 6 * 3600]          # 6 закрытых часов, включая час сигнала (как в исследовании)
     hot = len(L["pumps"]); L["hot_now"] = hot
     if hot < HOT or not L["prone"]: return
     for c in L["prone"]:
         if c not in cur or any(o["c"] == c for o in L["open"]): continue
         if now - L.get("cool", {}).get(c, 0) < 48 * 3600: continue
-        r = hour_ret(c, t1)
-        if r is None or not (0.02 <= r <= 0.05): continue
-        try:
-            k = S.get(f"{API}/candlesticks", params={"contract": f"{c}_USDT", "interval": "1h", "limit": 26}, timeout=15).json()
-            vs = [float(x.get("sum") or 0) for x in k]
-            v1, v24 = vs[-2], sum(vs[-26:-2])
+        r = hour_ret(c, t1)                              # быстрый отбор по выборкам; точная проверка ниже
+        if r is None or not (0.015 <= r <= 0.06): continue
+        try:                                             # подтверждение по закрытой часовой свече (как в исследовании)
+            k = S.get(f"{API}/candlesticks", params={"contract": f"{c}_USDT", "interval": "1h", "from": t1 - 25 * 3600, "to": t1}, timeout=15).json()
+            k = {int(x["t"]): x for x in k}
+            h1 = k.get(t1 - 3600)
+            if not h1: continue
+            o1, c1 = float(h1["o"]), float(h1["c"])
+            r = c1 / o1 - 1 if o1 > 0 else 0
+            if not (0.02 <= r <= 0.05): continue
+            v1 = float(h1.get("sum") or 0)
+            v24 = sum(float(k[t].get("sum") or 0) for t in range(t1 - 25 * 3600, t1 - 3600, 3600) if t in k)
             if v24 < 3e5 or v1 < 3 * v24 / 24: continue
             ob = S.get(f"{API}/order_book", params={"contract": f"{c}_USDT", "limit": 1}, timeout=15).json()
             ask, bid = float(ob["asks"][0]["p"]), float(ob["bids"][0]["p"])
@@ -124,19 +135,45 @@ def on_hour(now, cur):
         L.setdefault("cool", {})[c] = int(now)
         o = {"c": c, "t": int(now), "px": ask, "spr": (ask - bid) / ask, "r1": round(r * 100, 1), "vx": round(v1 / (v24 / 24), 1), "hot": hot,
              "hi": ask, "lo": ask}
+        try:                                             # тонкость продаж в стакане на входе (xbook) — для разбора: помогает ли фильтр
+            import xbook
+            o["стакан2"] = xbook.ratio_now(c)
+        except Exception:
+            pass
         L["open"].append(o)
         if TG:
             mm.tg(f"🧪🎯 РАННИЙ-РАЗГОН · бумага: {c} — монета из группы риска пампов, рынок горячий ({hot} пампов за 6 ч), "
                   f"за час {r * 100:+.1f}% при обороте ×{o['vx']:g}. Бумажный лонг по {ask:g}, тейк +10%, стоп −7%, до 48 ч. "
                   f"(История: тейк раньше стопа в 50% против 36% у случайного входа; не доказано — проверяем.)")
 
+def path(o, now):
+    """Путь цены по 5-минутным свечам с прошлой проверки: тейк/стоп по максимумам и минимумам внутри свечи.
+    Если тейк и стоп задеты в одной свече — считаем стоп (осторожно)."""
+    frm = max(o["t"], o.get("seen", o["t"])) // 300 * 300
+    k = S.get(f"{API}/candlesticks", params={"contract": f"{o['c']}_USDT", "interval": "5m", "from": frm, "to": int(now)}, timeout=15).json()
+    why = None
+    for x in sorted(k, key=lambda x: int(x["t"])):
+        t = int(x["t"])
+        if t + 300 > now: break                          # только закрытые свечи
+        hi, lo = float(x["h"]), float(x["l"])
+        if t < o["t"] // 300 * 300 + 300:                 # свеча входа: берём только хвост после входа — пропускаем
+            o["seen"] = t + 300; continue
+        o["hi"] = max(o["hi"], hi); o["lo"] = min(o["lo"], lo); o["seen"] = t + 300
+        up, dn = hi >= o["px"] * (1 + TP), lo <= o["px"] * (1 - SL)
+        if dn: why = "стоп"; break
+        if up: why = "тейк"; break
+    return why
+
 def manage(now, cur):
     keep = []
     for o in L["open"]:
         px = (cur.get(o["c"]) or (None,))[0]
-        if px:
-            o["hi"] = max(o["hi"], px); o["lo"] = min(o["lo"], px)
-        why = "тейк" if o["hi"] >= o["px"] * (1 + TP) else "стоп" if o["lo"] <= o["px"] * (1 - SL) else "время" if now - o["t"] >= HOLD_H * 3600 else None
+        try:
+            why = path(o, now)
+        except Exception:
+            why = None
+        if not why and now - o["t"] >= HOLD_H * 3600:
+            why = "время"
         if not why:
             keep.append(o); continue
         o["why"] = why

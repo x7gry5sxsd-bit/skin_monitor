@@ -15,7 +15,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xbook v1 · 04.12"
+VERSION = "xbook v1.1 · 05.12"
 ON = env("XBK_ON", "1") == "1"
 EVERY = int(env("XBK_EVERY", "120"))
 VMIN, VMAX = float(env("XBK_VMIN", "2e5")), float(env("XBK_VMAX", "3e7"))
@@ -99,25 +99,47 @@ def feats(js, t):
                     "покупки2_к_продажам2": round(r[4] / max(r[2], 1e-9), 2), "спред_к_базе": round(r[6] / med(6), 2)}
     return out
 
+def t_min(js, t):
+    """Момент минимума цены за последний час до t — у пампа так выбрано начало роста; для контроля берём так же (05.12)."""
+    hr = [r for r in js if t - 3600 <= r[0] <= t]
+    return min(hr, key=lambda r: r[1])[0] if hr else None
+
 def report():
     rows = xpaper.q("SELECT kind, c, t, js FROM book_ev ORDER BY t", fetch=True) or []
-    by = {"памп": [], "контроль": []}
+    by = {"памп": [], "контроль": [], "контроль_у_минимума": []}
     for kind, c, t, js in rows:
-        f = feats(json.loads(js), t)
+        js = json.loads(js)
+        f = feats(js, t)
         if f: by.setdefault(kind, []).append(f)
-    out = {"пампов": len(by["памп"]), "контроль": len(by["контроль"])}
+        if kind == "контроль":
+            tm = t_min(js, t)
+            g = feats(js, tm) if tm else None
+            if g: by["контроль_у_минимума"].append(g)
+    out = {"пампов": len(by["памп"]), "контроль": len(by["контроль"]), "контроль_у_минимума": len(by["контроль_у_минимума"])}
     for lab in ("за30", "за5"):
         for key in ("продажи2_к_базе", "продажи5_к_базе", "покупки2_к_продажам2", "спред_к_базе"):
-            p = [f[lab][key] for f in by["памп"]]; q = [f[lab][key] for f in by["контроль"]]
+            p = [f[lab][key] for f in by["памп"]]; q = [f[lab][key] for f in by["контроль"]]; m = [f[lab][key] for f in by["контроль_у_минимума"]]
             if p and q:
-                out[f"{lab} · {key}"] = {"медиана_пампы": round(st.median(p), 2), "медиана_контроль": round(st.median(q), 2)}
+                out[f"{lab} · {key}"] = {"медиана_пампы": round(st.median(p), 2), "медиана_контроль": round(st.median(q), 2),
+                                         "медиана_контроль_у_минимума": round(st.median(m), 2) if m else None}
     # простое правило: продажи в пределах 2% упали ≥ 30% к базе за 30 мин до старта — какая доля пампов и контроля
     for lab in ("за30", "за5"):
         p = by["памп"]; q = by["контроль"]
         if p and q:
             hp = sum(f[lab]["продажи2_к_базе"] <= 0.7 for f in p) / len(p); hq = sum(f[lab]["продажи2_к_базе"] <= 0.7 for f in q) / len(q)
-            out[f"{lab} · продажи2 упали ≥30%"] = {"доля_пампов_%": round(hp * 100), "доля_контроля_%": round(hq * 100)}
+            m = by["контроль_у_минимума"]; hm = sum(f[lab]["продажи2_к_базе"] <= 0.7 for f in m) / len(m) if m else None
+            out[f"{lab} · продажи2 упали ≥30%"] = {"доля_пампов_%": round(hp * 100), "доля_контроля_%": round(hq * 100),
+                                                    "доля_контроля_у_минимума_%": round(hm * 100) if hm is not None else None}
     return out
+
+def ratio_now(c):
+    """Продажи в пределах 2% сейчас к медиане за 3…1 ч назад (None, если истории мало). Только чтение памяти."""
+    b = list(H.get(c) or [])
+    if not b: return None
+    now = b[-1][0]; base = [r[2] for r in b if now - 3 * 3600 <= r[0] <= now - 3600]
+    if len(base) < 15: return None
+    m = st.median(base) or 1e-9
+    return round(b[-1][2] / m, 2)
 
 def loop():
     time.sleep(240)
@@ -142,6 +164,14 @@ def ok():
 def book_page():
     if not ok(): return "forbidden", 403
     return jsonify({"версия": VERSION, "проходов": ST["n"], "монет_в_памяти": len(H), "ошибка": ST["err"], "сравнение": report()})
+
+@mm.app.route("/book/raw")
+def book_raw():
+    """Сырые окна стакана для разбора вне сервера (последние n, по умолчанию 300)."""
+    if not ok(): return "forbidden", 403
+    n = max(10, min(1000, int(request.args.get("n", "300"))))
+    rows = xpaper.q("SELECT kind, c, t, js FROM book_ev ORDER BY t DESC LIMIT %s", (n,), fetch=True) or []
+    return jsonify([[k, c, int(t), json.loads(js)] for k, c, t, js in rows])
 
 @mm.app.route("/book/brief")
 def book_brief():
