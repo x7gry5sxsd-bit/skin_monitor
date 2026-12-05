@@ -468,6 +468,12 @@ def try_open(e, q, now, kind="listing"):
     p = {"coin": coin, "src": e["src"], "t": int(now), "t_start": e["t_start"], "px": px, "n": n, "cs": cs, "lev": lev, "tick": tick,
          "sl": rnd(px * (1 + slp), tick), "hi": px, "mode": "live" if live else "paper", "fund0": q["fund"],
          "chg24": q["chg"], "seen": 0, "kind": kind, "slp": slp, "hold_h": K["hold"]}
+    try:                                               # (05.12) только запись: соотношение лонг/шорт по счетам толпы на Gate на входе
+        cs_ = api.S.get(f"{GTF}/contract_stats", params={"contract": f"{coin}_USDT", "interval": "1h", "limit": 2}, timeout=10).json()
+        if isinstance(cs_, list) and cs_:
+            p["crowd_ls"] = round(float(cs_[-1].get("lsr_account") or 0), 3)
+    except Exception:
+        pass
     if K["tp"] > 0:
         p["tpp"], p["tp"] = K["tp"], rnd(px * (1 - K["tp"]), tick)
     if e.get("why"):
@@ -949,7 +955,8 @@ def finish(p, outcome, ex, pnl, now, note=""):
     if pnl is None:
         pnl = nt * (p["px"] - ex) / p["px"] - nt * 0.001
     rec = {"coin": p["coin"], "mode": p["mode"], "t": p["t"], "t_close": int(now), "px": p["px"], "exit": ex,
-           "pnl": round(pnl, 2), "outcome": outcome, "worst_pct": round((p["hi"] / p["px"] - 1) * 100, 1), "note": note}
+           "pnl": round(pnl, 2), "outcome": outcome, "worst_pct": round((p["hi"] / p["px"] - 1) * 100, 1), "note": note,
+           "crowd_ls": p.get("crowd_ls")}
     K = KINDS[kind_of(p)]
     rec["kind"] = kind_of(p)
     L["done"] = (L["done"] + [rec])[-200:]
@@ -1449,6 +1456,10 @@ def brief():
     for e in (L.get("ev") or [])[-8:]:
         out.append(f"{e['coin']} ({NAME.get(e.get('src', 'upbit'))}) {lt(e['t_start'])}: {e.get('action', '—')}" +
                    (f" | шорт по бумаге: {', '.join(f'{k} {v:+.1f}%' for k, v in e['after'].items())}" if e.get("after") else ""))
+    cd = [d for d in (L.get("done") or []) if d.get("crowd_ls")]
+    if cd:                                             # (05.12) проверка фильтра: шорт, когда толпа уже в шортах, на истории хуже
+        a_ = [d["pnl"] for d in cd if d["crowd_ls"] >= 1.0]; b_ = [d["pnl"] for d in cd if d["crowd_ls"] < 1.0]
+        out.append(f"Толпа на входе (лонг/шорт по счетам Gate): ≥1 — сделок {len(a_)}, {sum(a_):+.2f}$; <1 — сделок {len(b_)}, {sum(b_):+.2f}$")
     for d in (L.get("done") or [])[-5:]:
         out.append(f"Закрыт {d['coin']} ({KINDS.get(d.get('kind'), KINDS['listing'])['ru']}): {d['outcome']}, {d['pnl']:+.2f}$")
     if PUMP_ON:
