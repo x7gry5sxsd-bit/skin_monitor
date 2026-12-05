@@ -24,6 +24,7 @@
 #   Поэтому цикл 15 с; Телеграм и страница новостей Binance (раз в 20 с) — оба источника, кто первый, тот и открывает.
 #   Страницы (?t=STATS_TOKEN): /bdl — всё (JSON), /bdl/brief — коротко. XBD_ON=0 — выкл.
 import os, re, time, json, threading, logging
+import datetime
 import requests
 from flask import jsonify, request
 import mm_scanner as mm
@@ -130,8 +131,13 @@ def posts():
     for blk in re.split(r'<div class="tgme_widget_message_wrap', r.text)[1:]:
         pid = re.search(r'data-post="[^"/]+/(\d+)"', blk)
         txt = re.search(r'<div class="tgme_widget_message_text[^>]*>(.*?)</div>', blk, re.S)
+        tm = re.search(r'<time datetime="([^"]+)"', blk)
+        ts = None
+        if tm:
+            try: ts = int(datetime.datetime.fromisoformat(tm.group(1)).timestamp())
+            except Exception: ts = None
         if pid and txt:
-            out.append((pid.group(1), re.sub(r"<[^>]+>", " ", re.sub(r"<br\s*/?>", "\n", txt.group(1))).replace("&amp;", "&")))
+            out.append((pid.group(1), re.sub(r"<[^>]+>", " ", re.sub(r"<br\s*/?>", "\n", txt.group(1))).replace("&amp;", "&"), ts))
     return out
 
 def contract(c):
@@ -286,11 +292,15 @@ def step(now):
     if ps is None:
         pass
     elif not L.get("init"):
-        L["seen"] = [pid for pid, _ in ps]; L["init"] = 1
+        L["seen"] = [x[0] for x in ps]; L["init"] = 1
     else:
-        for pid, text in ps:
+        for x in ps:
+            pid, text = x[0], x[1]
             if pid in L["seen"]: continue
             L["seen"] = (L["seen"] + [pid])[-300:]
+            ts = x[2] if len(x) > 2 else None
+            if ts and (PAT.search(text) or MT_PAT.search(text.replace("\n", " ")) or FDL_PAT.search(text)):
+                L.setdefault("tg_lag", []).append(round(now - ts)); L["tg_lag"] = L["tg_lag"][-50:]   # задержка от поста в канале до нас
             on_post(pid, text, now)
     if now - L.get("cms_t", 0) >= CMS_EVERY:
         L["cms_t"] = now
@@ -333,7 +343,11 @@ def brief():
     t += f". Открыто {sum(1 for p in L.get('open', []) if 'итог' not in p)}. Пропусков: {sum(1 for p in L.get('done', []) if 'пропуск' in p)}."
     t += (f"\nТЕГ МОНИТОРИНГА ({'ЖИВОЙ' if MT_LIVE else 'бумага'}, {MT_HOLD / 3600:g} ч): сделок {len(mt_)}"
           + (f", в среднем {sum(p['итог'] for p in mt_) / len(mt_) * 100:+.2f}%, в плюсе {round(100 * sum(p['итог'] > 0 for p in mt_) / len(mt_))}%" if mt_ else "")
-          + (f"; страница Binance: ошибка {L['cms_err']}" if L.get("cms_err") else "; страница Binance читается" if L.get("cms_init") else ""))
+          + (f"; страница Binance: ошибка {L['cms_err']}" if L.get("cms_err") else "; страница Binance читается" if L.get("cms_init") else "")
+          + (f"; Телеграм: ошибка {L['tg_err']}" if L.get("tg_err") else ""))
+    if L.get("tg_lag") or L.get("cms_lag"):
+        t += (f"\nЗадержка до нас (медиана, с): Телеграм {sorted(L.get('tg_lag') or [0])[len(L.get('tg_lag') or [0]) // 2]} "
+              f"(n={len(L.get('tg_lag') or [])}), страница Binance {sorted(L.get('cms_lag') or [0])[len(L.get('cms_lag') or [0]) // 2]} (n={len(L.get('cms_lag') or [])})")
     if fd_:
         t += f"\nДЕЛИСТИНГ ФЬЮЧЕРСА Binance (тихая бумага, 4 ч): сделок {len(fd_)}, в среднем {sum(p['итог'] for p in fd_) / len(fd_) * 100:+.2f}%"
     if ok_:
