@@ -117,6 +117,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xbook не загрузился")
 try:
+    import xbdl  # шорт на делистинге Binance: перп Gate, 4 ч (история 52 сделки, +7,4%, t=4,9); по умолчанию бумага + алерт
+except Exception:
+    logging.getLogger("tm").exception("xbdl не загрузился")
+try:
     import xdata  # служебные страницы /data/*: чтение The Odds API, FRED, Helius с ключами из Render, ничего не торгует
 except Exception:
     logging.getLogger("tm").exception("xdata не загрузился")

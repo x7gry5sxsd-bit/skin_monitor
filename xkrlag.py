@@ -43,7 +43,7 @@ S = requests.Session(); S.headers.update({"User-Agent": "Mozilla/5.0"})
 BUF = collections.defaultdict(collections.deque)     # (биржа, монета) → (t, цена KRW, оборот 24ч KRW)
 GB = collections.defaultdict(collections.deque)      # монета → (t, цена Gate)
 GP = collections.defaultdict(collections.deque)      # (04.12) монета → (t, цена, оборот 24ч) раз в 5 мин, 2,5 ч — для «предпампа»
-PRE = env("XKL_PRE", "1") == "1"
+PRE = env("XKL_PRE", "0") == "1"                     # (04.12) выкл.: вне выборки (18.11–04.12) фильтр «OI ≥+10% и толпа в шорте» дал −1,49% на 28 сигналах
 PRE_TP = float(env("XKL_PRE_TP", "0.08")); PRE_SL = float(env("XKL_PRE_SL", "0.07"))
 L = {}
 LOCK = threading.RLock()

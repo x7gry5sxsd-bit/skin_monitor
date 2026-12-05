@@ -1,0 +1,209 @@
+# xbdl.py — ШОРТ НА ДЕЛИСТИНГЕ BINANCE (исследование 04.12, гипотеза H11). По умолчанию БУМАГА + алерт.
+#   Причина (инверсия): после анонса «Binance Will Delist X» держатели вынуждены продавать до даты делистинга,
+#   а перп на Gate живёт ещё недели (EPIC: анонс Binance 14.10, перп Gate закрыт 03.12).
+#   История 2022–2026 (149 монет, архив Binance): первые −14% проходят за 15 мин (боты), но ДАЛЬШЕ цена падает ещё:
+#   только монеты с живым перпом Gate (52): вход в начале следующего часа, держать 4 ч → +7,40% на сделку, t=4,92,
+#   в плюсе 79%, перестановочный p<0,0001; независимая выборка (54, спот) +7,47%, t=5,33; каждый год в плюсе;
+#   устойчиво ко входу через 5–60 мин и удержанию 2–24 ч. Издержки 0,25% + фандинг 0,3%/сутки учтены.
+#   Источник анонсов — публичный Telegram-канал Binance (t.me/s/binance_announcements), без аккаунта, раз в 45 с.
+#   Берём только спот-делистинг («Binance Will Delist A, B on ДАТА»), не фьючерсы/маржу/Alpha (не проверялось).
+#   Вход: перп Gate есть и не в делистинге. Держу XBD_HOLD (4 ч), стоп +XBD_SL. Отметки 1/2/4/8/24 ч — для выбора удержания.
+#   Живой режим XBD_LIVE=1 (по умолчанию выкл.): позиция XBD_USD ($20) на монету, плечо XBD_LEV (2), стоп −50% маржи.
+#   Страницы (?t=STATS_TOKEN): /bdl — всё (JSON), /bdl/brief — коротко. XBD_ON=0 — выкл.
+import os, re, time, json, threading, logging
+import requests
+from flask import jsonify, request
+import mm_scanner as mm
+import xpaper
+
+def env(k, d=""):
+    return os.getenv(k, d).strip()
+
+VERSION = "xbdl v1 · 04.12"
+ON = env("XBD_ON", "1") == "1"
+LIVE = env("XBD_LIVE", "0") == "1"
+USD = float(env("XBD_USD", "20")); LEV = int(env("XBD_LEV", "2"))
+HOLD_H = float(env("XBD_HOLD", "4"))
+SL = float(env("XBD_SL", str(round(0.5 / max(1, LEV), 3))))     # −50% маржи
+CH = env("XBD_TG_CH", "binance_announcements")
+MARKS = {"1ч": 3600, "2ч": 7200, "4ч": 14400, "8ч": 28800, "24ч": 86400}
+COST = 0.0025
+TXT = "t-bdl"
+API = "https://api.gateio.ws/api/v4/futures/usdt"
+PAT = re.compile(r"Binance Will Delist (.+?) on (\d{4}-\d{2}-\d{2})", re.I)
+log = logging.getLogger("xbdl")
+S = requests.Session(); S.headers["User-Agent"] = "Mozilla/5.0"
+L = {}
+LOCK = threading.RLock()
+
+def lt(t):
+    return time.strftime("%d.%m %H:%M", time.gmtime(t + 3600))
+
+def say(text, live=False):
+    mm.tg(("💰⛔ ДЕЛИСТИНГ-BINANCE-ШОРТ · ЖИВОЙ: " if live else "🧪⛔ ДЕЛИСТИНГ-BINANCE-ШОРТ · бумага: ") + text)
+
+def coins_of(text):
+    m = PAT.search(text.replace("\n", " "))
+    if not m or re.search(r"Futures|Margin|Alpha|Perpetual", text[:200], re.I): return [], None
+    out = []
+    for c in re.split(r",\s*|\s+and\s+|\s*&\s*", m.group(1)):
+        c = re.sub(r"[^A-Z0-9]", "", c.strip().upper())
+        if 2 <= len(c) <= 12: out.append(c)
+    return out, m.group(2)
+
+def posts():
+    r = S.get(f"https://t.me/s/{CH}", timeout=20, headers={"Accept": "text/html"})
+    if r.status_code != 200: raise RuntimeError(f"t.me HTTP {r.status_code}")
+    out = []
+    for blk in re.split(r'<div class="tgme_widget_message_wrap', r.text)[1:]:
+        pid = re.search(r'data-post="[^"/]+/(\d+)"', blk)
+        txt = re.search(r'<div class="tgme_widget_message_text[^>]*>(.*?)</div>', blk, re.S)
+        if pid and txt:
+            out.append((pid.group(1), re.sub(r"<[^>]+>", " ", re.sub(r"<br\s*/?>", "\n", txt.group(1))).replace("&amp;", "&")))
+    return out
+
+def contract(c):
+    d = S.get(f"{API}/contracts/{c}_USDT", timeout=15).json()
+    return d if isinstance(d, dict) and d.get("name") else None
+
+def bid_ask(c):
+    r = S.get(f"{API}/order_book", params={"contract": f"{c}_USDT", "limit": 1}, timeout=15).json()
+    return float(r["bids"][0]["p"]), float(r["asks"][0]["p"])
+
+def last(c):
+    r = S.get(f"{API}/tickers", params={"contract": f"{c}_USDT"}, timeout=15).json()
+    return float(r[0]["last"]) if isinstance(r, list) and r else None
+
+def load():
+    r = xpaper.q("SELECT js FROM paper_xarb WHERE id = 'bdl_v1'", fetch=True)
+    L.update(json.loads(r[0][0]) if r else {})
+    L.setdefault("seen", []); L.setdefault("open", []); L.setdefault("done", []); L.setdefault("start", int(time.time()))
+    L["loaded"] = 1
+
+def save():
+    if L.get("loaded"):
+        try:
+            xpaper.q("INSERT INTO paper_xarb(id, js) VALUES ('bdl_v1', %s) ON CONFLICT (id) DO UPDATE SET js = EXCLUDED.js", (json.dumps(L),))
+        except Exception:
+            log.exception("xbdl save")
+
+def live_open(p):
+    import xexec_api as api
+    a = api.gt("GET", "/futures/usdt/accounts") or {}
+    if a.get("in_dual_mode") or a.get("position_mode", "single") != "single":
+        p["live_err"] = "двусторонний режим позиций"; return
+    if any(x.get("contract") == f"{p['c']}_USDT" and float(x.get("size") or 0) for x in (api.gt("GET", "/futures/usdt/positions") or [])):
+        p["live_err"] = "по монете уже есть позиция"; return
+    n = int(USD / (p["px"] * p["cs"]))
+    if n < 1: p["live_err"] = "1 контракт дороже позиции"; return
+    api.gt("POST", f"/futures/usdt/positions/{p['c']}_USDT/leverage", {"leverage": str(LEV)})
+    api.gt("POST", "/futures/usdt/orders", body={"contract": f"{p['c']}_USDT", "size": -n, "price": "0", "tif": "ioc", "text": TXT})
+    p["live_n"] = n
+
+def live_close(p):
+    import xexec_api as api
+    api.gt("POST", "/futures/usdt/orders", body={"contract": f"{p['c']}_USDT", "size": 0, "price": "0", "close": True, "tif": "ioc", "text": TXT})
+
+def on_post(pid, text, now):
+    cs, dday = coins_of(text)
+    for c in cs:
+        if any(o["c"] == c for o in L["open"]): continue
+        try:
+            d = contract(c)
+        except Exception:
+            d = None
+        if not d:
+            L["done"].append({"c": c, "t": int(now), "пропуск": "нет перпа на Gate"}); continue
+        if d.get("in_delisting"):
+            L["done"].append({"c": c, "t": int(now), "пропуск": "Gate уже делистит перп"}); continue
+        try:
+            bid, ask = bid_ask(c)
+        except Exception:
+            continue
+        p = {"c": c, "t": int(now), "px": bid, "spr": (ask - bid) / ask, "cs": float(d.get("quanto_multiplier") or 1), "dday": dday,
+             "sl": bid * (1 + SL), "hi": bid, "lo": bid, "m": {}, "live": LIVE, "pid": pid}
+        if LIVE:
+            try: live_open(p)
+            except Exception as x: p["live_err"] = str(x)[:120]
+        L["open"].append(p)
+        say(f"Binance делистит {c} ({dday}). ШОРТ перпа Gate по {bid:g}, держать {HOLD_H:g} ч — закрою {lt(now + HOLD_H * 3600)} по Франкфурту; "
+            f"стоп {p['sl']:g} (+{SL * 100:.0f}%). История: 52 таких шорта, +7,4% в среднем за 4 ч, в плюсе 79%."
+            + (f" Живой: {p.get('live_n', 0)} конт. на ~${USD:g}" + (f" — ошибка: {p['live_err']}" if p.get("live_err") else "") if LIVE else ""), live=LIVE and not p.get("live_err"))
+
+def manage(now):
+    keep = []
+    for p in L["open"]:
+        px = None
+        try: px = last(p["c"])
+        except Exception: pass
+        if px:
+            p["hi"] = max(p["hi"], px); p["lo"] = min(p["lo"], px)
+            for k, s in MARKS.items():
+                if k not in p["m"] and now - p["t"] >= s: p["m"][k] = round(1 - px / p["px"], 4)
+        why = "стоп" if px and px >= p["sl"] else "время" if now - p["t"] >= HOLD_H * 3600 and "итог" not in p else None
+        if why and "итог" not in p:
+            p["итог"] = round((-SL if why == "стоп" else 1 - px / p["px"]) - COST - p["spr"] / 2, 4); p["why"] = why
+            if p.get("live_n"):
+                try: live_close(p)
+                except Exception as x: p["live_close_err"] = str(x)[:120]
+            say(f"{p['c']} закрыт ({why}): {p['итог'] * 100:+.1f}% после издержек; максимум против {(p['hi'] / p['px'] - 1) * 100:+.1f}%", live=bool(p.get("live_n")))
+        if "24ч" in p["m"] or now - p["t"] > 30 * 3600:
+            L["done"] = (L["done"] + [p])[-300:]; continue
+        keep.append(p)
+    L["open"] = keep
+
+def step(now):
+    ps = posts()
+    if not L.get("init"):
+        L["seen"] = [pid for pid, _ in ps]; L["init"] = 1; return
+    for pid, text in ps:
+        if pid in L["seen"]: continue
+        L["seen"] = (L["seen"] + [pid])[-300:]
+        on_post(pid, text, now)
+
+def brief():
+    d = [p for p in L.get("done", []) if "итог" in p]
+    t = f"{VERSION} · {'ЖИВОЙ' if LIVE else 'бумага'} · держу {HOLD_H:g} ч, стоп +{SL * 100:.0f}%. Сделок {len(d)}"
+    if d:
+        v = [p["итог"] for p in d]; t += f", в среднем {sum(v) / len(v) * 100:+.2f}%, в плюсе {round(100 * sum(x > 0 for x in v) / len(v))}%"
+    t += f". Открыто {len(L.get('open', []))}. Пропусков: {sum(1 for p in L.get('done', []) if 'пропуск' in p)}."
+    for p in L.get("open", []):
+        t += f"\nоткрыт {p['c']} с {lt(p['t'])} по {p['px']:g}, сейчас макс. против {(p['hi'] / p['px'] - 1) * 100:+.1f}%"
+    return t
+
+def loop():
+    time.sleep(180)
+    while not L.get("loaded"):
+        try: load()
+        except Exception:
+            log.exception("xbdl load"); time.sleep(60)
+    n = 0
+    while True:
+        try:
+            with LOCK:
+                now = time.time()
+                step(now); manage(now); save()
+            L["err"] = None
+        except Exception as e:
+            L["err"] = str(e)[:150]; log.exception("xbdl")
+        n += 1
+        time.sleep(45)
+
+def ok():
+    return mm.STATS_TOKEN and request.args.get("t") == mm.STATS_TOKEN
+
+@mm.app.route("/bdl")
+def bdl_page():
+    if not ok(): return "forbidden", 403
+    with LOCK:
+        return jsonify({"версия": VERSION, "живой": LIVE, "ошибка": L.get("err"), "открыто": L.get("open"), "закрыто": (L.get("done") or [])[-50:]})
+
+@mm.app.route("/bdl/brief")
+def bdl_brief():
+    if not ok(): return "forbidden", 403
+    with LOCK:
+        txt = brief() if L.get("loaded") else "ещё загружается"
+    return txt, 200, {"Content-Type": "text/plain; charset=utf-8"}
+
+if ON:
+    threading.Thread(target=loop, daemon=True).start()
