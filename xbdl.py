@@ -22,6 +22,8 @@
 #   до 07.2025 −0,9%. На Gate проверить нельзя (такие монеты потом уходят с Gate) — копим вперёд. XBD_FDL=0 — выкл.
 #   Скорость (1-мин история делистинга 2023–2026, n=111, 4 ч): вход через 2 мин +17,2%, 5 мин +11,5%, 15 мин +11,7%, 30 мин +7,9%, 60 мин +4,7%.
 #   Поэтому цикл 15 с; Телеграм и страница новостей Binance (раз в 20 с) — оба источника, кто первый, тот и открывает.
+#   Объявления о делистинге/теге выходят в начале часа или получаса, 02–11 UTC по будням (2025–2026: 40 из 40) — в эти минуты
+#   страница Binance опрашивается каждые 3 с, Телеграм — раз в 10 с (XBD_BURST=0 — выкл.).
 #   Живой режим (v1.3): стоп ставится на бирже (срабатывает и без сервера); закрытие проверяется по позиции на бирже и повторяется
 #   раз в минуту до успеха (с алертом ⚠️); если биржа закрыла по стопу сама — это видно в итогах.
 #   Страницы (?t=STATS_TOKEN): /bdl — всё (JSON), /bdl/brief — коротко. XBD_ON=0 — выкл.
@@ -57,6 +59,11 @@ MT_PAT = re.compile(r"Monitoring Tag to Include (.+?)(?: on \d{4}-\d{2}-\d{2}|, 
 CMS = "https://www.binance.com/bapi/composite/v1/public/cms/article/list/query"
 EVERY = float(env("XBD_EVERY", "15"))        # (v1.3) цикл 15 с: скорость решает — у делистинга вход через 2 мин +17%, через 60 мин +4,7%
 CMS_EVERY = float(env("XBD_CMS_EVERY", "20"))
+BURST = float(env("XBD_BURST", "3"))         # (v1.3) объявления Binance выходят в начале часа/получаса 02–11 UTC по будням — тогда опрос каждые 3 с
+
+def burst(now):
+    t = time.gmtime(now)
+    return BURST > 0 and t.tm_wday < 5 and 2 <= t.tm_hour <= 11 and t.tm_min in (59, 0, 1, 2, 29, 30, 31, 32)
 OKX_PAT = re.compile(r"OKX (?:to|will) delist (.+?) (?:spot|perpetual|margin|trading)", re.I)
 log = logging.getLogger("xbdl")
 S = requests.Session(); S.headers["User-Agent"] = "Mozilla/5.0"
@@ -344,11 +351,14 @@ def manage(now):
     L["open"] = keep
 
 def step(now):
-    try:
-        ps = posts()                                      # сначала Binance (доказанный шорт) — OKX не может его задержать
-        L["tg_err"] = None
-    except Exception as e:                                # (v1.3) Телеграм недоступен — страница Binance ниже всё равно опрашивается
-        ps = None; L["tg_err"] = str(e)[:120]
+    ps = None
+    if now - L.get("tg_t", 0) >= (10 if burst(now) else EVERY) - 1:   # Телеграм не чаще раза в 10 с
+        L["tg_t"] = now
+        try:
+            ps = posts()                                  # сначала Binance (доказанный шорт) — OKX не может его задержать
+            L["tg_err"] = None
+        except Exception as e:                            # (v1.3) Телеграм недоступен — страница Binance ниже всё равно опрашивается
+            ps = None; L["tg_err"] = str(e)[:120]
     if ps is None:
         pass
     elif not L.get("init"):
@@ -362,7 +372,7 @@ def step(now):
             if ts and (PAT.search(text) or MT_PAT.search(text.replace("\n", " ")) or FDL_PAT.search(text)):
                 L.setdefault("tg_lag", []).append(round(now - ts)); L["tg_lag"] = L["tg_lag"][-50:]   # задержка от поста в канале до нас
             on_post(pid, text, now)
-    if now - L.get("cms_t", 0) >= CMS_EVERY:
+    if now - L.get("cms_t", 0) >= (BURST if burst(now) else CMS_EVERY) - 0.5:
         L["cms_t"] = now
         try:
             arts = cms_titles()
@@ -438,7 +448,7 @@ def loop():
         except Exception as e:
             L["err"] = str(e)[:150]; log.exception("xbdl")
         n += 1
-        time.sleep(EVERY)
+        time.sleep(min(BURST, EVERY) if burst(time.time()) else EVERY)
 
 def ok():
     return mm.STATS_TOKEN and request.args.get("t") == mm.STATS_TOKEN
