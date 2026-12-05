@@ -121,6 +121,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xbdl не загрузился")
 try:
+    import xearly  # бумага «ранний разгон»: группа риска пампов + горячий рынок + первый час разгона; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xearly не загрузился")
+try:
     import xdata  # служебные страницы /data/*: чтение The Odds API, FRED, Helius с ключами из Render, ничего не торгует
 except Exception:
     logging.getLogger("tm").exception("xdata не загрузился")
