@@ -133,6 +133,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xnews не загрузился")
 try:
+    import xmodel  # моделист-прогнозист: прогнозы по событиям, журнал, сверка с ценой; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xmodel не загрузился")
+try:
     import xdata  # служебные страницы /data/*: чтение The Odds API, FRED, Helius с ключами из Render, ничего не торгует
 except Exception:
     logging.getLogger("tm").exception("xdata не загрузился")
