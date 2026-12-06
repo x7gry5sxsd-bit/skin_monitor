@@ -40,7 +40,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xbdl v1.4 · 05.12"
+VERSION = "xbdl v1.5 · 06.12"
 ON = env("XBD_ON", "1") == "1"
 LIVE = env("XBD_LIVE", "0") == "1"
 USD = float(env("XBD_USD", "20")); LEV = int(env("XBD_LEV", "2"))
@@ -157,7 +157,20 @@ def posts():
             out.append((pid.group(1), re.sub(r"<[^>]+>", " ", re.sub(r"<br\s*/?>", "\n", txt.group(1))).replace("&amp;", "&"), ts))
     return out
 
+CT = {"t": 0, "d": {}}
+
+def prefetch_contracts():
+    """(v1.5) Все контракты Gate одним запросом раз в 10 мин — в момент анонса не тратим запрос на каждую монету."""
+    if time.time() - CT["t"] < 600: return
+    try:
+        d = S.get(f"{API}/contracts", timeout=30).json()
+        if isinstance(d, list) and d:
+            CT["d"] = {x["name"][:-5]: x for x in d if x.get("name", "").endswith("_USDT")}; CT["t"] = time.time()
+    except Exception:
+        pass
+
 def contract(c):
+    if c in CT["d"] and time.time() - CT["t"] < 900: return CT["d"][c]
     d = S.get(f"{API}/contracts/{c}_USDT", timeout=15).json()
     return d if isinstance(d, dict) and d.get("name") else None
 
@@ -207,18 +220,24 @@ def live_size(p):
             return abs(float(x.get("size") or 0))
     return 0.0
 
+ACC = {"t": 0, "ok": False}
+LEVSET = set()
+
 def live_open(p, d=None):
     import xexec_api as api
-    a = api.gt("GET", "/futures/usdt/accounts") or {}
-    if a.get("in_dual_mode") or a.get("position_mode", "single") != "single":
+    if time.time() - ACC["t"] > 600:                  # (v1.5) режим счёта проверяем раз в 10 мин, а не в момент анонса
+        a = api.gt("GET", "/futures/usdt/accounts") or {}
+        ACC["ok"] = not (a.get("in_dual_mode") or a.get("position_mode", "single") != "single"); ACC["t"] = time.time()
+    if not ACC["ok"]:
         p["live_err"] = "двусторонний режим позиций"; return
     if any(x.get("contract") == f"{p['c']}_USDT" and float(x.get("size") or 0) for x in (api.gt("GET", "/futures/usdt/positions") or [])):
         p["live_err"] = "по монете уже есть позиция"; return
     n = int(USD / (p["px"] * p["cs"]))
     if n < 1: p["live_err"] = "1 контракт дороже позиции"; return
-    api.gt("POST", f"/futures/usdt/positions/{p['c']}_USDT/leverage", {"leverage": str(LEV)})
+    if p["c"] not in LEVSET:
+        api.gt("POST", f"/futures/usdt/positions/{p['c']}_USDT/leverage", {"leverage": str(LEV)}); LEVSET.add(p["c"])
     api.gt("POST", "/futures/usdt/orders", body={"contract": f"{p['c']}_USDT", "size": -n, "price": "0", "tif": "ioc", "text": TXT})
-    p["live_n"] = n
+    p["live_n"] = n; p["t_order"] = round(time.time(), 2)
     try:
         live_stop(p, (d or {}).get("order_price_round") or 0)
     except Exception as x:
@@ -342,27 +361,41 @@ def on_post(pid, text, now, src="telegram", ts=None):
     if MT and MT_PAT.search(text.replace("\n", " ")):
         on_mt(src, text, now)                     # делистинг в том же посте (если есть) разбирается ниже как обычно
     cs, dday = coins_of(text)
+    todo = []
     for c in cs:
         if any(o["c"] == c and not o.get("src") for o in L["open"]): continue   # бумага OKX/тега не мешает доказанному шорту делистинга
         if any(o["c"] == c and not o.get("src") and "пропуск" in o and now - o["t"] < 6 * 3600 for o in L["done"][-50:]): continue
+        todo.append(c)
+    def one(c):                                        # (v1.5) монеты одного анонса — параллельно: последняя не ждёт первых
         try:
             d = contract(c)
         except Exception:
             d = None
         if not d:
-            L["done"].append({"c": c, "t": int(now), "пропуск": "нет перпа на Gate"}); continue
+            return {"c": c, "t": int(now), "пропуск": "нет перпа на Gate"}
         if d.get("in_delisting"):
-            L["done"].append({"c": c, "t": int(now), "пропуск": "Gate уже делистит перп"}); continue
+            return {"c": c, "t": int(now), "пропуск": "Gate уже делистит перп"}
         try:
             bid, ask = bid_ask(c)
         except Exception:
-            continue
+            return None
         p = {"c": c, "t": int(now), "px": bid, "spr": (ask - bid) / ask, "cs": float(d.get("quanto_multiplier") or 1), "dday": dday,
-             "sl": bid * (1 + SL), "hi": bid, "lo": bid, "m": {}, "live": LIVE, "pid": pid, "via": src}
+             "sl": bid * (1 + SL), "hi": bid, "lo": bid, "m": {}, "live": LIVE, "pid": pid, "via": src,
+             "lat": {"пост→мы_с": round(now - ts, 1) if ts else None}}
         if LIVE:
             try: live_open(p, d)
             except Exception as x: p["live_err"] = str(x)[:120]
-        L["open"].append(p)
+            if p.get("t_order"): p["lat"]["мы→ордер_с"] = round(p["t_order"] - now, 2)
+        return p
+    res = []
+    if todo:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(min(6, len(todo))) as ex:
+            res = list(ex.map(one, todo))
+    for p in res:
+        if p is None: continue
+        if "пропуск" in p: L["done"].append(p); continue
+        L["open"].append(p); c, bid = p["c"], p["px"]
         say(f"Binance делистит {c} ({dday}). ШОРТ перпа Gate по {bid:g}, держать {HOLD_H:g} ч — закрою {lt(now + HOLD_H * 3600)} по Франкфурту; "
             f"стоп {p['sl']:g} (+{SL * 100:.0f}%). История 2023–2026 (111): вход через 2 мин +17%, через 15 мин +12%, через 60 мин +4,7% за 4 ч."
             + (f" Живой: {p.get('live_n', 0)} конт. на ~${USD:g}" + (f" — ошибка: {p['live_err']}" if p.get("live_err") else "") if LIVE else ""), live=LIVE and not p.get("live_err"))
@@ -518,6 +551,7 @@ def loop():
                 k0 = len(L["open"]) + len(L["done"])
                 step(now); manage(now)
                 if LST: lst_marks(now)
+                prefetch_contracts()
                 if now - last_save >= 60 or len(L["open"]) + len(L["done"]) != k0:
                     save(); last_save = now
             L["err"] = None

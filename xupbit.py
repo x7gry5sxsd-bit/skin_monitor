@@ -97,6 +97,9 @@
 #   ($150) без условия по цене; шорта нет — открываю новый (XUP_SECOND=0 — как раньше, пропуск). • COINONE И KORBIT —
 #   по желанию в XUP_SOURCES (coinone, korbit), ТОЛЬКО БУМАГА: их историю проверить не удалось (API закрыт для
 #   среды проверки), начало торгов = момент появления рынка в списке + задержка.
+#   v3.2 (06.12): КТО ЗАКРЫЛ. Все живые шорты с 18.11 закрылись «на бирже» без стопа бота (памп — на +8…11%).
+#   Теперь к записи добавляется метка Gate из истории закрытий (app/web/api…) и размер позиции на бирже, если он
+#   не совпал с нашим (позиции модулей на одной монете в одиночном режиме складываются).
 import os, time, json, threading, logging, statistics
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -108,7 +111,7 @@ import xexec_api as api
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xupbit v3.1 · 29.11"
+VERSION = "xupbit v3.2 · 06.12"
 MODE = env("XUP_MODE", "live").lower()                 # live | paper | off
 LIVE = MODE == "live"
 USD = float(env("XUP_USD", "300"))                     # размер позиции, $ (маржа = USD / плечо); v2.7: было 200
@@ -405,7 +408,8 @@ def closed_info(coin, t0):
     for x in api.gt("GET", "/futures/usdt/position_close", {"contract": f"{coin}_USDT", "limit": 10}) or []:
         if x.get("side") == "short" and float(x.get("time") or 0) >= t0 - 5:
             return (float(x.get("long_price") or 0) or None,
-                    float(x["pnl"]) if x.get("pnl") is not None else None, str(x.get("text") or ""))
+                    float(x["pnl"]) if x.get("pnl") is not None else None, str(x.get("text") or ""),
+                    x.get("max_size"))                 # (v2.9) кто закрыл и какой была позиция на бирже
     return None
 
 # ---------- события и вход ----------
@@ -1161,7 +1165,12 @@ def manage(p, q, x, now):
         nt = p["n"] * p["cs"] * p["px"]
         out = ("ликвидация" if (info and "liq" in info[2].lower()) or (pnl is not None and pnl <= -0.8 * nt / p["lev"])
                else "стоп" if ex >= p["sl"] * 0.99 else "закрыта на бирже (вручную?)")
-        finish(p, out, ex, pnl, now)
+        note = ""
+        if info:                                       # (v2.9) метка Gate (app/web/api/…) и размер — видно, кто закрыл
+            ms = abs(int(float(info[3] or 0))) if len(info) > 3 else 0
+            note = f" — Gate: «{info[2] or '?'}»" + (f", позиция на бирже {ms} контр. при нашей {p['n']}"
+                                                     if ms and ms != int(p["n"]) else "")
+        finish(p, out, ex, pnl, now, note)
         return
     p.pop("gone_t", None)
     if float(x.get("liq_price") or 0) > 0:
