@@ -61,10 +61,13 @@ def mx_withdraw_status(coin, wid):
 
 # ---------- HTX ----------
 HX = "api.huobi.pro"
-HX_KEY, HX_SEC = env("HTX_KEY"), env("HTX_SECRET")
+HX_OFF = env("XHX_OFF", "1") == "1"                   # (06.12) личный кабинет HTX не используем: ключ не дёргаем, алертов нет
+HX_KEY, HX_SEC = ("", "") if HX_OFF else (env("HTX_KEY"), env("HTX_SECRET"))
 HX_ACC, HX_PREC = {}, {}
 
 def hx(method, path, params=None, body=None):
+    if not HX_KEY:
+        raise ApiError("HTX выключен (XHX_OFF=1) или нет ключа")
     p = {"AccessKeyId": HX_KEY, "SignatureMethod": "HmacSHA256", "SignatureVersion": "2",
          "Timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")}
     if params:

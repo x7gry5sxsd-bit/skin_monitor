@@ -37,14 +37,15 @@ def spot():
                            if float(b["free"]) + float(b["locked"]) > 0}
         except Exception as e:
             out["mexc"] = f"ошибка: {str(e)[:120]}"
-    try:
+    if api.HX_KEY:
+      try:
         m = {}
         for b in (api.hx("GET", f"/v1/account/accounts/{api.hx_account()}/balance").get("data") or {}).get("list", []):
             v = float(b.get("balance") or 0)
             if v > 0:
                 m[b["currency"].upper()] = m.get(b["currency"].upper(), 0) + v
         out["htx"] = m
-    except Exception as e:
+      except Exception as e:
         out["htx"] = f"ошибка: {str(e)[:120]}"
     if api.GT_KEY:
         try:
