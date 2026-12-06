@@ -20,11 +20,11 @@ import mm_scanner as mm
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xfree v1.1 · 06.12"
+VERSION = "xfree v1.2 · 06.12"
 ON = env("XFR_ON", "1") == "1"
 TOP = int(env("XFR_TOP", "5")); PMIN = float(env("XFR_MIN", "0.5"))
 TG_N = int(env("XFR_TG", "4")); TG_MIN = float(env("XFR_TG_MIN", "0.6"))
-AI_ON = env("XFR_AI", "1") == "1"; AI_DAY = int(env("XFR_AI_DAY", "6"))
+AI_ON = env("XFR_AI", "0") == "1"   # (v1.2) по умолчанию без ИИ — причины из анонсов бирж и DefiLlama; AI_DAY = int(env("XFR_AI_DAY", "6"))
 AI_KEY = env("ANTHROPIC_API_KEY") or env("XEV_AI_KEY")
 AI_MODEL = env("XFR_AI_MODEL", "claude-sonnet-5-5")
 VMIN = 3e5; HIST = 721; KEEP = 730
@@ -170,6 +170,77 @@ def scan():
     L["stat"] = {"монет": len(rows), "в_кеше": len(CACHE), "рынок_24ч_%": round(mkt24 * 100, 2)}
     return rows
 
+# ───────────── причины без ИИ (v1.2): анонсы бирж (xnews) и бесплатные данные DefiLlama ─────────────
+LLAMA = {"t": 0, "sym": {}, "name": {}}
+LLAMA_TVL = env("XFR_LLAMA_TVL", "1") == "1"     # список протоколов ~10 МБ, разбор ≈70 МБ памяти на секунды раз в 12 ч; 0 — выкл
+BEAR = ("делистинг", "тег_мониторинга", "взлом", "разлок")
+BULL = ("листинг",)
+
+def llama_refresh():
+    """Раз в 12 ч: протоколы DefiLlama → по тикеру крупнейший протокол (TVL и изменение за 1/7 дней), имя → тикер (для взломов)."""
+    if not LLAMA_TVL or time.time() - LLAMA["t"] < 12 * 3600: return
+    LLAMA["t"] = time.time()
+    try:
+        d = S.get("https://api.llama.fi/protocols", timeout=60).json()
+        sym, name = {}, {}
+        for p in d:
+            s = str(p.get("symbol") or "").upper()
+            if not s or s == "-" or s not in CACHE: continue
+            tvl = p.get("tvl") or 0
+            if tvl > (sym.get(s) or {}).get("tvl", 0):
+                sym[s] = {"name": p.get("name"), "tvl": tvl, "d1": p.get("change_1d"), "d7": p.get("change_7d")}
+            name[re.sub(r"[^a-z0-9]", "", str(p.get("name", "")).lower())] = s
+        LLAMA["sym"], LLAMA["name"] = sym, name
+        del d
+    except Exception as e:
+        L["llama_err"] = str(e)[:120]
+
+def causes(coin):
+    """Список (сторона, текст) из анонсов бирж и новостей за 72 ч и данных DefiLlama. Сторона: −1 медвежья, +1 бычья."""
+    out = []
+    try:
+        import xnews
+        now = time.time()
+        for x in list(xnews.L.get("news", []))[-400:]:
+            if now - x["seen"] > 72 * 3600: continue
+            hit = coin in (x.get("coins") or [])
+            if not hit and x.get("src") == "defillama" and x.get("proj"):
+                hit = LLAMA["name"].get(re.sub(r"[^a-z0-9]", "", x["proj"].lower())) == coin
+            if not hit: continue
+            side = -1 if x.get("cat") in BEAR else 1 if (x.get("cat") in BULL or (x.get("dir") or 0) > 0) else (x.get("dir") or 0)
+            if side: out.append((side, f"{x['cat']} ({x['src']}, {lt(x['seen'])}): {x['title'][:90]}"))
+    except Exception:
+        pass
+    p = LLAMA["sym"].get(coin)
+    if p and p.get("d7") is not None and p["tvl"] >= 1e6:
+        if p["d7"] <= -20: out.append((-1, f"TVL {p['name']} {p['d7']:+.0f}% за 7 дн. (DefiLlama, ${p['tvl'] / 1e6:.0f}M)"))
+        elif p["d7"] >= 20: out.append((1, f"TVL {p['name']} {p['d7']:+.0f}% за 7 дн. (DefiLlama, ${p['tvl'] / 1e6:.0f}M)"))
+    return out
+
+RULE_SHIFT = 0.10        # правило зафиксировано 06.12: есть причина — вероятность хода в её сторону +0,10 к модели
+
+def rule_journal(rows):
+    """Причины → прогноз отдельной категорией «свободное-правила» (источник «правила»): модель ± сдвиг в сторону причины."""
+    try:
+        import xmodel as M
+    except Exception:
+        return
+    now = time.time(); jc = L.setdefault("jcool", {})
+    for r in rows:
+        if max(r["up"], r["dn"]) < 0.3: continue
+        cs = causes(r["coin"])
+        if not cs: continue
+        side = 1 if sum(s for s, _ in cs) > 0 else -1 if sum(s for s, _ in cs) < 0 else 0
+        if not side: continue
+        kind = "hit_up" if side > 0 else "hit_dn"; key = f"п|{r['coin']}|{kind}"
+        if now - jc.get(key, 0) < 24 * 3600: continue
+        jc[key] = int(now); r["causes"] = [t for _, t in cs][:3]
+        p = min(0.95, (r["up"] if side > 0 else r["dn"]) + RULE_SHIFT)
+        with M.LOCK:
+            M.add_fc(r["coin"], kind, 0.10, 24, p, "свободное-правила", "правила", "; ".join(r["causes"])[:300],
+                     "причина не подтверждается ценой за 24 ч", hist="модель xfree + сдвиг 0,10 в сторону причины (правило 06.12)",
+                     clim=MODEL["up10" if side > 0 else "dn10"]["clim"], t_start=r["t_entry"], alert=False)
+
 # ───────────── журнал, алерты, ИИ ─────────────
 def journal(rows):
     try:
@@ -227,7 +298,8 @@ def alerts(rows):
         p = max(r["up"], r["dn"])
         if p < TG_MIN or now - L["cool"].get(r["coin"], 0) < 24 * 3600: continue
         L["cool"][r["coin"]] = int(now); L["sent"]["n"] += 1
-        ai = ai_catalyst(r)
+        ai = ai_catalyst(r) if (AI_ON and AI_KEY) else None
+        cs = causes(r["coin"])
         txt = (f"🔮 ПРОГНОЗ · свободное плавание · {r['coin']}: большой ход за 24 ч\n"
                f"Коснётся +10% — {r['up'] * 100:.0f}%, коснётся −10% — {r['dn'] * 100:.0f}% (у случайной монеты {MODEL['up10']['clim'] * 100:.0f}% и {MODEL['dn10']['clim'] * 100:.0f}%)."
                f" ✅ размах проверен на истории; направление модель различает слабо.\nПо графику: {r['why']}.")
@@ -243,6 +315,9 @@ def alerts(rows):
                 pass
             txt += (f"\nИИ с поиском (🧪 проверяется вперёд): +10% — {float(ai['p_up']) * 100:.0f}%, −10% — {float(ai['p_dn']) * 100:.0f}%. "
                     f"Причина: {ai.get('catalyst', '—')}\nОпровергнет: {ai.get('falsify', '—')}")
+        if not ai:
+            txt += ("\nПричины (анонсы бирж и DefiLlama, 🧪 правило проверяется вперёд): " + " | ".join(t for _, t in cs[:3])
+                    if cs else "\nПричин в анонсах бирж, новостях и DefiLlama за 72 ч не найдено — ход только по графику.")
         txt += f"\nСверка: {lt(r['t_entry'] + 24 * 3600)} Франкфурт. Система: ничего не торгует."
         try: mm.tg(txt)
         except Exception: log.exception("xfree tg")
@@ -255,7 +330,12 @@ def loop():
             if now - L["t"] >= 3600 - 60 and time.gmtime(now).tm_min >= 2:
                 with LOCK:
                     rows = scan()
-                journal(rows); alerts(L["last"])
+                journal(rows)
+                try:
+                    llama_refresh(); rule_journal(L["last"])
+                except Exception as e:
+                    L["rule_err"] = str(e)[:120]
+                alerts(L["last"])
             L["err"] = None
         except Exception as e:
             L["err"] = str(e)[:150]; log.exception("xfree")
@@ -269,7 +349,8 @@ def free_page():
                     "модель": {"рост_навык": MODEL["up10"]["skill"], "падение_навык": MODEL["dn10"]["skill"],
                                "калибровка_рост": MODEL["up10"]["cal"], "калибровка_падение": MODEL["dn10"]["cal"]},
                     "топ": L["last"][:n], "ошибка": L["err"], "ии_ошибка": L.get("ai_err"),
-                    "ии": "вкл" if (AI_ON and AI_KEY) else "выкл: нет ключа ANTHROPIC_API_KEY" if AI_ON else "выкл флагом"})
+                    "причины": "ИИ с поиском" if (AI_ON and AI_KEY) else "правила: анонсы бирж + DefiLlama (XFR_AI=0)",
+                    "defillama_протоколов": len(LLAMA["sym"]), "ошибка_правил": L.get("rule_err") or L.get("llama_err")})
 
 if ON:
     threading.Thread(target=loop, daemon=True).start()

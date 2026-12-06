@@ -31,7 +31,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xnews v1.1 · 06.12"
+VERSION = "xnews v1.2 · 06.12"
 ON = env("XNW_ON", "1") == "1"
 TG_ON = env("XNW_TG", "1") == "1"
 OFF = {s.strip() for s in env("XNW_OFF", "reddit,rss:treasury,rss:bls,rss:coinbase").split(",") if s.strip()}   # (v1.1) с Render эти отвечают 403/404
@@ -39,7 +39,7 @@ TG_CH = [s.strip() for s in env("XNW_TG_CH", "WatcherGuru,whale_alert_io").split
 ALERT_MIN = float(env("XNW_ALERT_MIN", "3"))
 TG_MAX = int(env("XNW_TG_MAX", "8"))
 DAILY_H = int(env("XNW_DAILY_H", "9"))
-AI_ON = env("XNW_AI", "1") == "1"
+AI_ON = env("XNW_AI", "0") == "1"                 # (v1.2) ИИ выключен по умолчанию: оценка — правилами
 AI_KEY = env("ANTHROPIC_API_KEY") or env("XEV_AI_KEY")
 AI_MODEL = env("XNW_AI_MODEL", "claude-haiku-5-5")
 AI_DAY = int(env("XNW_AI_DAY", "60"))
@@ -224,14 +224,16 @@ def src_pm():
 # ───────────────────────── оценка ─────────────────────────
 CATS = [
     ("взлом", r"\bhack|exploit|drain|stolen|breach|attacker|взлом"),
-    ("делистинг", r"delist|monitoring tag|will remove|cease trading|делист"),
+    ("тег_мониторинга", r"monitoring tag"),
+    ("делистинг", r"delist|will remove|cease trading|делист"),
+    ("разлок", r"\bunlock|vesting|token release|cliff"),
     ("листинг", r"will list|to list|listing|launch(es)? (spot )?trading|perpetual contract|adds? support"),
-    ("etf", r"\betf\b|inflow|outflow"),
+    ("etf", r"\betf\b|etp\b|inflow|outflow|13f|treasury compan|strategic reserve"),
     ("регулирование", r"\bsec\b|cftc|lawsuit|\bsues?\b|charge[sd]|\bban\b|regulat|court|senate|congress|bill\b|sanction|approv"),
     ("макро", r"\bfed\b|fomc|\bcpi\b|inflation|payroll|jobs report|rate (cut|hike)|powell|warsh|treasury|tariff|recession|yields?"),
     ("сбой", r"outage|suspend|halt|paused|maintenance|degraded|incident"),
     ("ончейн", r"whale|transferred|minted|burned|\busdt\b|\busdc\b|tether|circle"),
-    ("проект", r"partnership|upgrade|mainnet|airdrop|unlock|roadmap|launch"),
+    ("проект", r"partnership|upgrade|mainnet|airdrop|roadmap|launch|buyback|burn"),
 ]
 UP = r"approv|inflow|will list|to list|listing|partnership|surge|soar|rally|rebound|record high|all-time high|adopt|buys?\b|purchas|reserve|rate cut|cuts rates|not an? (immediate )?threat|no threat|recover|bullish|upgrade"
 DN = r"hack|exploit|drain|stolen|delist|lawsuit|\bsues?\b|charged|\bban\b|outflow|crash|plunge|tumbl|slump|liquidat|suspend|halt|reject|sell-?off|warn|threat|fraud|bankrupt|rate hike|hikes rates|bearish|investigat|arrest|outage"
@@ -279,10 +281,10 @@ def rate(x):
     cat = cat or "прочее"
     up, dn = len(re.findall(UP, text, re.I)), len(re.findall(DN, text, re.I))
     d = 0 if up == dn else (1 if up > dn else -1)
-    if cat == "делистинг" or cat == "взлом": d = -1
+    if cat in ("делистинг", "взлом", "тег_мониторинга", "разлок"): d = -1
     if cat == "листинг" and x["src"] in ("binance", "okx"): d = 1            # первый ход вверх; потом на истории — угасание
     coins = coins_of(text)
-    w = {"взлом": 2, "делистинг": 2, "листинг": 2, "регулирование": 1.5, "etf": 1.5, "макро": 1.5, "сбой": 1.5, "ончейн": 1, "проект": 0.5}.get(cat, 0)
+    w = {"взлом": 2, "делистинг": 2, "тег_мониторинга": 2, "разлок": 1.5, "листинг": 2, "регулирование": 1.5, "etf": 1.5, "макро": 1.5, "сбой": 1.5, "ончейн": 1, "проект": 0.5}.get(cat, 0)
     amt = x.get("amount") or 0
     m = re.search(r"\$\s?([\d.,]+)\s?(b|bn|billion|m|mn|million)\b", text, re.I)
     if m:
@@ -596,7 +598,7 @@ def news_sources():
     if not ok(): return "forbidden", 403
     return jsonify({"версия": VERSION, "источники": L.get("src", {}), "выключены": sorted(OFF), "каналы_tg": TG_CH,
                     "ии": {"вкл": bool(AI_ON and AI_KEY), "модель": AI_MODEL, "за_сутки": L.get("ai_day"), "ошибка": L.get("ai_err"),
-                           "ключ": "есть" if AI_KEY else "нет ANTHROPIC_API_KEY"},
+                           "режим": "ИИ" if (AI_ON and AI_KEY) else "правила (XNW_AI=0)"},
                     "cryptopanic": bool(CP_KEY), "fred": bool(FRED_KEY)})
 
 @mm.app.route("/news/calendar")
