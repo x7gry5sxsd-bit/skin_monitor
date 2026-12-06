@@ -32,7 +32,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xmodel v1 · 06.12"
+VERSION = "xmodel v1.1 · 06.12"
 ON = env("XMD_ON", "1") == "1"
 TG_ON = env("XMD_TG", "1") == "1"
 TG_MAX = int(env("XMD_TG_MAX", "10"))
@@ -46,7 +46,8 @@ FR = ZoneInfo("Europe/Berlin")
 GATE = "https://api.gateio.ws/api/v4/futures/usdt"
 log = logging.getLogger("xmodel")
 S = requests.Session(); S.headers["User-Agent"] = "Mozilla/5.0"
-L = {"fc": [], "done": [], "seen": [], "sent": {}, "ai_day": {}, "off": []}
+L = {"fc": [], "done_by": {}, "seen": [], "sent": {}, "ai_day": {}, "off": []}
+CAP = {"свободное": 800, "свободное-контроль": 400}         # (v1.1) у каждой категории свой хвост в памяти — свободное плавание не вытесняет события и ИИ
 LOCK = threading.RLock()
 
 def lt(t, f="%d.%m %H:%M"):
@@ -130,7 +131,7 @@ def pre24(coin):
 # ───────────── журнал ─────────────
 def add_fc(coin, kind, thr, h, p, cat, src, mech, falsify, hist="", clim=None, t_start=None, extra=None, alert=True):
     now = int(time.time())
-    key = f"{coin}|{cat}|{src}|{(t_start or now) // 3600}"
+    key = f"{coin}|{cat}|{src}|{kind}|{(t_start or now) // 3600}"
     if key in L["seen"]: return None
     L["seen"] = (L["seen"] + [key])[-3000:]
     f = {"id": key, "coin": coin, "kind": kind, "thr": thr, "h": h, "p": round(min(0.99, max(0.01, p)), 3), "cat": cat, "src": src,
@@ -211,21 +212,58 @@ def step_journal(px):
     for f in L["fc"]:
         if f["kind"] in HIT:
             if now >= f["t_end"] + 300:
-                if resolve_hit(f) is not None: L["done"].append(f); review(f); continue
-                if now > f["t_end"] + 12 * 3600: f["y"] = None; L["done"].append(f); continue
+                if resolve_hit(f) is not None: finish(f); review(f); continue
+                if now > f["t_end"] + 12 * 3600: f["y"] = None; finish(f); continue
             keep.append(f); continue
         if "p0" not in f and now >= f["t_start"]:
             capture(f)
-            if "p0" not in f and now > f["t_start"] + 3600: f["y"] = None; f["why_none"] = "нет цены"; L["done"].append(f); continue
+            if "p0" not in f and now > f["t_start"] + 3600: f["y"] = None; f["why_none"] = "нет цены"; finish(f); continue
         if now >= f["t_end"] and "p0" in f:
             if resolve(f, px) is not None:
-                L["done"].append(f); review(f); continue
-            if now > f["t_end"] + 6 * 3600: f["y"] = None; L["done"].append(f); continue
+                finish(f); review(f); continue
+            if now > f["t_end"] + 6 * 3600: f["y"] = None; finish(f); continue
         keep.append(f)
-    L["fc"] = keep; L["done"] = L["done"][-4000:]
+    L["fc"] = keep
+
+try:
+    xpaper.q("CREATE TABLE IF NOT EXISTS model_fc(id TEXT PRIMARY KEY, cat TEXT, src TEXT, coin TEXT, t_start BIGINT, t_end BIGINT, "
+             "p REAL, clim REAL, y INT, js TEXT)")                         # (v1.1) сверенные прогнозы — строками
+except Exception:
+    log.exception("xmodel table")
+
+def finish(f):
+    cat = f["cat"]; lst = L["done_by"].setdefault(cat, [])
+    lst.append(f); del lst[:-CAP.get(cat, 300)]
+    if f.get("y") is None: return
+    try:
+        xpaper.q("INSERT INTO model_fc VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (id) DO NOTHING",
+                 (f["id"], cat, f["src"], f["coin"], int(f["t_start"]), int(f["t_end"]), f["p"], f["clim"], f["y"], json.dumps(f, ensure_ascii=False)))
+    except Exception:
+        log.exception("xmodel row")
+
+def done_all():
+    return [f for v in L["done_by"].values() for f in v]
+
+def db_rows(days=120):
+    """Все сверенные прогнозы из таблицы (для недельного отчёта и автоотключения); при ошибке — то, что в памяти."""
+    try:
+        r = xpaper.q("SELECT cat, src, coin, t_start, t_end, p, clim, y FROM model_fc WHERE t_end > %s", (int(time.time()) - days * 86400,), fetch=True)
+        return [{"cat": a, "src": b, "coin": c, "t_start": d, "t_end": e, "p": p, "clim": cl, "y": y,
+                 "brier": (p - y) ** 2, "brier_base": (cl - y) ** 2} for a, b, c, d, e, p, cl, y in r]
+    except Exception:
+        return [f for f in done_all() if f.get("y") is not None]
+
+def indep(rows):
+    """Независимые случаи: не больше одного прогноза на категорию × источник × монету × сутки (первый)."""
+    seen, out = set(), []
+    for f in sorted(rows, key=lambda f: f["t_start"]):
+        k = (f["cat"], f["src"], f["coin"], int(f["t_start"]) // 86400, f.get("kind"))
+        if k in seen: continue
+        seen.add(k); out.append(f)
+    return out
 
 def stats(rows=None):
-    rows = [f for f in (rows if rows is not None else L["done"]) if f.get("y") is not None]
+    rows = indep([f for f in (rows if rows is not None else done_all()) if f.get("y") is not None])
     out = {}
     for f in rows:
         for key in (f"{f['cat']}·{f['src']}", f"все·{f['src']}", "все"):
@@ -240,7 +278,7 @@ def stats(rows=None):
     return out
 
 def calibration(rows=None):
-    rows = [f for f in (rows if rows is not None else L["done"]) if f.get("y") is not None]
+    rows = indep([f for f in (rows if rows is not None else done_all()) if f.get("y") is not None])
     bins = {}
     for f in rows:
         b = min(9, int(f["p"] * 10)); x = bins.setdefault(b, [0, 0])
@@ -249,7 +287,7 @@ def calibration(rows=None):
 
 def learn():
     """Категория с ≥30 прогнозами и навыком ≤ 0 → «выкл» (пишется, но не алертится)."""
-    st = stats(); off = []
+    st = stats(db_rows()); off = []
     for k, s in st.items():
         if "·" in k and s["n"] >= 30 and (s["навык"] or 0) <= 0:
             off.append(k.split("·")[0])
@@ -260,7 +298,19 @@ def ai_call(prompt, max_tokens=700):
     r = requests.post("https://api.anthropic.com/v1/messages", timeout=90, json={
         "model": AI_MODEL, "max_tokens": max_tokens, "messages": [{"role": "user", "content": prompt}]},
         headers={"x-api-key": AI_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json"}).json()
+    if isinstance(r, dict) and r.get("error"):
+        ai_error(L, "xmodel", r["error"]); raise RuntimeError(str(r["error"])[:150])
     return "".join(b.get("text", "") for b in r.get("content", []) if b.get("type") == "text")
+
+def ai_error(state, mod, err):
+    """(v1.1) Ошибка API ИИ: пишем в ai_err и шлём алерт не чаще раза в сутки."""
+    msg = (err.get("type", "") + ": " + err.get("message", "")) if isinstance(err, dict) else str(err)
+    state["ai_err"] = {"t": int(time.time()), "ошибка": msg[:200]}
+    day = time.strftime("%Y-%m-%d")
+    if state.get("ai_err_alert") != day:
+        state["ai_err_alert"] = day
+        try: mm.tg(f"⚠️ ИИ · {mod}: ошибка API — {msg[:200]}. Прогнозы ИИ не пишутся, пока ошибка не уйдёт.")
+        except Exception: pass
 
 def ai_budget():
     day = time.strftime("%Y-%m-%d")
@@ -295,7 +345,7 @@ def ai_hypothesis(x):
                str(j.get("falsify", "")), hist=str(j.get("similar", "")), extra={"news": x["title"][:160], "pre24": p24},
                alert=float(j.get("p", 0.5)) >= 0.35)
     except Exception as e:
-        L["ai_err"] = str(e)[:150]
+        if not isinstance(L.get("ai_err"), dict) or time.time() - L["ai_err"].get("t", 0) > 60: L["ai_err"] = {"t": int(time.time()), "ошибка": str(e)[:150]}
 
 def review(f):
     """Разбор крупного промаха ИИ (≤3 в сутки): почему ошибся — для еженедельного отчёта."""
@@ -397,28 +447,32 @@ def weekly(now):
     if d.weekday() != 0 or d.hour != WEEK_H or L["sent"].get("week") == key: return
     L["sent"]["week"] = key
     learn()
-    wk = [f for f in L["done"] if now - f.get("t_end", 0) < 7 * 86400]
-    st = stats(wk); allst = stats()
+    rows = db_rows()
+    wk = [f for f in rows if now - f.get("t_end", 0) < 7 * 86400]
+    allst = stats(rows)
     lines = [f"{k}: n={s['n']}, сбылось {s['частота'] * 100:.0f}% при прогнозе {s['ср_вероятность'] * 100:.0f}%, навык {s['навык']:+.2f} — {s['вывод']}"
              for k, s in sorted(allst.items(), key=lambda kv: -kv[1]["n"])[:10] if s["навык"] is not None]
-    rv = [f"{f['coin']}: {f['разбор']}" for f in wk if f.get("разбор")][:3]
+    rv = [f"{f['coin']}: {f['разбор']}" for f in done_all() if f.get("разбор") and now - f.get("t_end", 0) < 7 * 86400][:3]
     say(f"📊 ПРОГНОЗЫ · неделя {key}: сверено {sum(1 for f in wk if f.get('y') is not None)}\n" + "\n".join(lines) +
-        "\nКалибровка (всё время): " + ", ".join(f"{k}: {v['сбылось_%']}% (n={v['n']})" for k, v in calibration().items()) +
+        "\nКалибровка (всё время): " + ", ".join(f"{k}: {v['сбылось_%']}% (n={v['n']})" for k, v in calibration(rows).items()) +
         (f"\nВыключены алерты: {', '.join(L['off'])}" if L["off"] else "") + ("\nРазбор промахов ИИ:\n" + "\n".join(rv) if rv else ""))
 
 def brief():
     st = stats(); a = st.get("все")
     open_ = sorted(L["fc"], key=lambda f: f["t_end"])[:8]
-    return (f"{VERSION}. Открыто прогнозов {len(L['fc'])}, сверено {len([f for f in L['done'] if f.get('y') is not None])}.\n"
+    return (f"{VERSION}. Открыто прогнозов {len(L['fc'])}, сверено {len([f for f in done_all() if f.get('y') is not None])}.\n"
             + (f"Всего: сбылось {a['частота'] * 100:.0f}% при среднем прогнозе {a['ср_вероятность'] * 100:.0f}%, Брайер {a['брайер']} против базы {a['брайер_база']} (навык {a['навык']:+.2f}).\n" if a else "Сверенных пока нет.\n")
             + "Открытые: " + (" | ".join(f"{text_fc(f)} [{f['src']}, до {lt(f['t_end'])}]" for f in open_) or "нет") + "\n"
             + "По категориям: " + ("; ".join(f"{k} n={s['n']} навык {s['навык']:+.2f}" for k, s in st.items() if "·" in k and s["навык"] is not None) or "копится")
-            + (f"\nВыкл: {', '.join(L['off'])}" if L["off"] else ""))
+            + (f"\nВыкл: {', '.join(L['off'])}" if L["off"] else "")
+            + ("" if AI_KEY else "\nИИ: ключ ANTHROPIC_API_KEY не задан — работают только базовые частоты и модель."))
 
 # ───────────── цикл ─────────────
 def load():
     r = xpaper.q("SELECT js FROM paper_xarb WHERE id = 'model_v1'", fetch=True)
     if r: L.update(json.loads(r[0][0]))
+    old = L.pop("done", None) or []                                   # (v1.1) перенос старого общего списка по категориям
+    for f in old: L["done_by"].setdefault(f["cat"], []).append(f)
     L["loaded"] = 1
 
 def save():
@@ -459,7 +513,8 @@ def ok():
 def model_page():
     if not ok(): return "forbidden", 403
     return jsonify({"версия": VERSION, "итог": stats(), "калибровка": calibration(), "выкл": L.get("off"),
-                    "открытые": L["fc"], "сверенные": L["done"][-int(request.args.get("n", 50)):], "ошибка": L.get("err"), "ии_ошибка": L.get("ai_err")})
+                    "открытые": L["fc"], "сверенные": {k: v[-int(request.args.get("n", 20)):] for k, v in L["done_by"].items()}, "ошибка": L.get("err"), "ии_ошибка": L.get("ai_err"),
+                    "ии": "вкл" if (AI_ON and AI_KEY) else "выкл: нет ключа ANTHROPIC_API_KEY" if AI_ON else "выкл флагом"})
 
 @mm.app.route("/model/brief")
 def model_brief():

@@ -852,8 +852,6 @@ def ai_estimate(x, now, force=False):
     # размышления модели входят в max_tokens — запас 8000; у claude-sonnet-5-5 размышление «между поисками»
     body = {"model": AI_MODEL, "max_tokens": 8000, "messages": [{"role": "user", "content": prompt}],
             "tools": [{"type": "web_search_20250305", "name": "web_search", "max_uses": 4}]}
-    if AI_MODEL.startswith("claude-sonnet-5-5"):
-        body["thinking"] = {"type": "between_tools"}
     try:
         r = requests.post("https://api.anthropic.com/v1/messages", json=body, timeout=240,
                           headers={"x-api-key": AI_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json"})

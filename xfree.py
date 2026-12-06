@@ -20,7 +20,7 @@ import mm_scanner as mm
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xfree v1 · 06.12"
+VERSION = "xfree v1.1 · 06.12"
 ON = env("XFR_ON", "1") == "1"
 TOP = int(env("XFR_TOP", "5")); PMIN = float(env("XFR_MIN", "0.5"))
 TG_N = int(env("XFR_TG", "4")); TG_MIN = float(env("XFR_TG_MIN", "0.6"))
@@ -165,6 +165,7 @@ def scan():
         x = feats(c, mkt24, btc24)
         if x is None: continue
         rows.append({"coin": c, "up": round(prob(x, "up10"), 3), "dn": round(prob(x, "dn10"), 3), "why": drivers(x), "t_entry": d["t"][-1] + 3600})
+    L["jcool"] = {k: v for k, v in L.get("jcool", {}).items() if time.time() - v < 26 * 3600}
     L["last"] = sorted(rows, key=lambda r: -max(r["up"], r["dn"])); L["t"] = int(time.time())
     L["stat"] = {"монет": len(rows), "в_кеше": len(CACHE), "рынок_24ч_%": round(mkt24 * 100, 2)}
     return rows
@@ -178,12 +179,17 @@ def journal(rows):
     clim = {"up": MODEL["up10"]["clim"], "dn": MODEL["dn10"]["clim"]}
     with M.LOCK:
         for side, kind in (("up", "hit_up"), ("dn", "hit_dn")):
-            top = [r for r in sorted(rows, key=lambda r: -r[side]) if r[side] >= PMIN][:TOP]
+            now = time.time(); jc = L.setdefault("jcool", {})
+            fresh = lambda r, cat: now - jc.get(f"{cat}|{r['coin']}|{kind}", 0) >= 24 * 3600
+            top = [r for r in sorted(rows, key=lambda r: -r[side]) if r[side] >= PMIN and fresh(r, "с")][:TOP]
             for r in top:
+                jc[f"с|{r['coin']}|{kind}"] = int(now)
                 M.add_fc(r["coin"], kind, 0.10, 24, r[side], "свободное", "модель", f"большой ход по графику: {r['why']}",
                          "за 24 ч цена не выходит из ±10%", hist=f"калибровка на 2026: прогноз {r[side] * 100:.0f}% ≈ факт",
                          clim=clim[side], t_start=r["t_entry"], alert=False, extra={"p_up": r["up"], "p_dn": r["dn"]})
-            for r in random.sample(rows, min(3, len(rows))):          # контрольная выборка — для честной калибровки по всем монетам
+            pool = [r for r in rows if fresh(r, "к")]
+            for r in random.sample(pool, min(3, len(pool))):          # контрольная выборка — для честной калибровки по всем монетам
+                jc[f"к|{r['coin']}|{kind}"] = int(now)
                 M.add_fc(r["coin"], kind, 0.10, 24, r[side], "свободное-контроль", "модель", "контроль калибровки", "—",
                          clim=clim[side], t_start=r["t_entry"], alert=False)
 
@@ -201,10 +207,11 @@ def ai_catalyst(r):
               "\"catalyst\": \"<Russian, ≤200 chars, with dates>\", \"falsify\": \"<Russian, ≤120 chars>\"}")
     body = {"model": AI_MODEL, "max_tokens": 6000, "messages": [{"role": "user", "content": prompt}],
             "tools": [{"type": "web_search_20250305", "name": "web_search", "max_uses": 3}]}
-    if AI_MODEL.startswith("claude-sonnet-5-5"): body["thinking"] = {"type": "between_tools"}
     try:
         d = requests.post("https://api.anthropic.com/v1/messages", json=body, timeout=240,
                           headers={"x-api-key": AI_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json"}).json()
+        if isinstance(d, dict) and d.get("error"):
+            import xmodel; xmodel.ai_error(L, "xfree", d["error"]); return None
         txt = "\n".join(b.get("text", "") for b in d.get("content") or [] if b.get("type") == "text")
         js = re.findall(r"\{[^{}]*\"p_up\"[^{}]*\}", txt)
         return json.loads(js[-1]) if js else None
@@ -261,7 +268,8 @@ def free_page():
     return jsonify({"версия": VERSION, "посчитано": lt(L["t"]) if L["t"] else None, "итог": L["stat"],
                     "модель": {"рост_навык": MODEL["up10"]["skill"], "падение_навык": MODEL["dn10"]["skill"],
                                "калибровка_рост": MODEL["up10"]["cal"], "калибровка_падение": MODEL["dn10"]["cal"]},
-                    "топ": L["last"][:n], "ошибка": L["err"], "ии_ошибка": L.get("ai_err")})
+                    "топ": L["last"][:n], "ошибка": L["err"], "ии_ошибка": L.get("ai_err"),
+                    "ии": "вкл" if (AI_ON and AI_KEY) else "выкл: нет ключа ANTHROPIC_API_KEY" if AI_ON else "выкл флагом"})
 
 if ON:
     threading.Thread(target=loop, daemon=True).start()

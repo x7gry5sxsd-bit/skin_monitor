@@ -479,6 +479,12 @@ def try_open(e, q, now, kind="listing"):
          "sl": rnd(px * (1 + slp), tick), "hi": px, "mode": "live" if live else "paper", "fund0": q["fund"],
          "chg24": q["chg"], "seen": 0, "kind": kind, "slp": slp, "hold_h": K["hold"]}
     p["regime"] = e.get("regime")
+    try:                                               # (06.12) только запись: вероятность касания +10% за 24 ч по модели xfree на входе
+        import xfree
+        r_ = next((r for r in xfree.L.get("last") or [] if r["coin"] == coin), None)
+        if r_ and time.time() - xfree.L.get("t", 0) < 2 * 3600: p["xfr_up"] = r_["up"]
+    except Exception:
+        pass
     try:                                               # (05.12) только запись: соотношение лонг/шорт по счетам толпы на Gate на входе
         cs_ = api.S.get(f"{GTF}/contract_stats", params={"contract": f"{coin}_USDT", "interval": "1h", "limit": 2}, timeout=10).json()
         if isinstance(cs_, list) and cs_:
@@ -967,7 +973,7 @@ def finish(p, outcome, ex, pnl, now, note=""):
         pnl = nt * (p["px"] - ex) / p["px"] - nt * 0.001
     rec = {"coin": p["coin"], "mode": p["mode"], "t": p["t"], "t_close": int(now), "px": p["px"], "exit": ex,
            "pnl": round(pnl, 2), "outcome": outcome, "worst_pct": round((p["hi"] / p["px"] - 1) * 100, 1), "note": note,
-           "crowd_ls": p.get("crowd_ls"), "regime": p.get("regime")}
+           "crowd_ls": p.get("crowd_ls"), "regime": p.get("regime"), "xfr_up": p.get("xfr_up")}
     K = KINDS[kind_of(p)]
     rec["kind"] = kind_of(p)
     L["done"] = (L["done"] + [rec])[-200:]
@@ -1476,6 +1482,10 @@ def brief():
     if cd:                                             # (05.12) проверка фильтра: шорт, когда толпа уже в шортах, на истории хуже
         a_ = [d["pnl"] for d in cd if d["crowd_ls"] >= 1.0]; b_ = [d["pnl"] for d in cd if d["crowd_ls"] < 1.0]
         out.append(f"Толпа на входе (лонг/шорт по счетам Gate): ≥1 — сделок {len(a_)}, {sum(a_):+.2f}$; <1 — сделок {len(b_)}, {sum(b_):+.2f}$")
+    xd = [d for d in (L.get("done") or []) if d.get("xfr_up") is not None and d.get("kind") == "pump"]
+    if xd:                                             # (06.12) кандидат-фильтр: история — шорт лучше при P(+10%) ≥ 0,3 (⚠️ мало данных)
+        a_ = [d["pnl"] for d in xd if d["xfr_up"] >= 0.3]; b_ = [d["pnl"] for d in xd if d["xfr_up"] < 0.3]
+        out.append(f"Модель xfree на входе памп-шорта: P(+10%) ≥ 0,3 — сделок {len(a_)}, {sum(a_):+.2f}$; < 0,3 — {len(b_)}, {sum(b_):+.2f}$ (только запись)")
     for d in (L.get("done") or [])[-5:]:
         out.append(f"Закрыт {d['coin']} ({KINDS.get(d.get('kind'), KINDS['listing'])['ru']}): {d['outcome']}, {d['pnl']:+.2f}$")
     if PUMP_ON:
