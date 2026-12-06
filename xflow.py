@@ -12,7 +12,7 @@
 #     вывод с бирж за 4 ч ≥ XFL_IN4 → «обгонит >5% за 24 ч — 20%» (у случайной 11%);
 #     одиночный перевод на биржу ≥ XFL_BIG (5%) оборота Gate → алерт 🔗 и тот же прогноз, что для притока.
 #     Прогнозы пишутся в журнал xmodel: категория «переводы», источник «правила». Не больше одного на монету и сторону в сутки.
-#   Флаги: XFL_ON, XFL_TG, XFL_EVERY, XFL_PAGES (6), XFL_IN4, XFL_BIG, XFL_TG_MAX (6). Страницы: /flow, /flow/brief (?t=STATS_TOKEN).
+#   Флаги: XFL_ON, XFL_TG (0 — алерты 🔗 выкл.: на истории правила ❌), XFL_EVERY, XFL_PAGES (6), XFL_IN4, XFL_BIG, XFL_TG_MAX (6). Страницы: /flow, /flow/brief (?t=STATS_TOKEN).
 import os, re, time, json, threading, logging, datetime as dt
 from zoneinfo import ZoneInfo
 import requests
@@ -25,7 +25,7 @@ def env(k, d=""):
 
 VERSION = "xflow v1 · 06.12"
 ON = env("XFL_ON", "1") == "1"
-TG_ON = env("XFL_TG", "1") == "1"
+TG_ON = env("XFL_TG", "0") == "1"     # на истории правила ❌ (журнал, блок O) — алерты 🔗 выключены, сбор и журнал идут
 EVERY = int(env("XFL_EVERY", "900")); PAGES = int(env("XFL_PAGES", "6"))
 IN4 = float(env("XFL_IN4", "0.10")); BIG = float(env("XFL_BIG", "0.05")); TG_MAX = int(env("XFL_TG_MAX", "6"))
 BS = "https://eth.blockscout.com/api/v2"
