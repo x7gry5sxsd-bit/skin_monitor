@@ -22,7 +22,7 @@
 #   Алерты: 🔮 ПРОГНОЗ (не больше XMD_TG_MAX в сутки, только категории не «выкл»), 📅 СОБЫТИЕ (сценарии, за сутки),
 #   еженедельный отчёт (понедельник, XMD_WEEK_H по Франкфурту). XMD_TG=0 — без Telegram, XMD_ON=0 — выкл.
 #   Страницы (?t=STATS_TOKEN): /model, /model/brief, /model/lib.
-import os, re, time, json, hashlib, threading, logging, datetime as dt
+import os, sys, re, time, json, hashlib, threading, logging, datetime as dt
 from zoneinfo import ZoneInfo
 import requests
 from flask import jsonify, request
@@ -32,7 +32,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xmodel v1.3 · 06.12"
+VERSION = "xmodel v1.4 · 06.12"
 ON = env("XMD_ON", "1") == "1"
 TG_ON = env("XMD_TG", "1") == "1"
 TG_MAX = int(env("XMD_TG_MAX", "10"))
@@ -167,6 +167,22 @@ def text_fc(f):
     if f["kind"] == "gt" and f["thr"] == 0: what = "обгонит рынок"
     return f"{f['coin']} {what} за {f['h']} ч — {f['p'] * 100:.0f}%"
 
+def live_on(coin):
+    """(v1.4) Живые позиции модулей по монете — чтобы прогноз не писал «ничего не торгует», когда шорт уже открыт."""
+    out = []
+    for mod, name in (("xupbit", "корейский шорт"), ("xshortlive", "автошорт"), ("xbdl", "шорт на делистинге")):
+        try:
+            L2 = getattr(sys.modules.get(mod), "L", None) or {}
+            pos = L2.get("pos") or {}
+            if isinstance(pos, dict) and coin in pos and (pos[coin] or {}).get("mode") == "live":
+                out.append(name)
+            for p in (L2.get("open") or []):
+                if isinstance(p, dict) and p.get("c") == coin and p.get("live"):
+                    out.append(name)
+        except Exception:
+            pass
+    return sorted(set(out))
+
 def alert_fc(f):
     if f["cat"] in L.get("off", []): return
     day = lt(time.time(), "%Y-%m-%d")
@@ -181,7 +197,9 @@ def alert_fc(f):
         f"Опровергнет: {f['falsify']}\n"
         + (f"Уже в цене: ход за 24 ч {f['pre24'] * 100:+.1f}%" if f.get("pre24") is not None else "Уже в цене: —")
         + (f", фандинг {f['fund'] * 100:+.3f}%" if f.get("fund") is not None else "") + (f", режим {f['regime']}" if f.get("regime") else "")
-        + f"\nСверка: {lt(f['t_end'])} Франкфурт. Система: ничего не торгует.")
+        + f"\nСверка: {lt(f['t_end'])} Франкфурт. "
+        + (f"Прогноз сам не торгует; по монете идёт живой {', '.join(live_on(f['coin']))}." if live_on(f["coin"])
+           else "Система: по этому прогнозу ничего не торгует."))
 
 def resolve(f, px):
     if "p0" not in f or f["coin"] not in px: return None
