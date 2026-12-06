@@ -125,6 +125,22 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xearly не загрузился")
 try:
+    import xregime  # режим рынка раз в час (рост/боковик/падение) для других модулей; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xregime не загрузился")
+try:
+    import xnews  # аналитика новостей: лента, календарь, проверка ценой, бумага листинга OKX; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xnews не загрузился")
+try:
+    import xmodel  # моделист-прогнозист: прогнозы по событиям, журнал, сверка с ценой; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xmodel не загрузился")
+try:
+    import xfree  # моделист «свободное плавание»: вероятность большого хода ±10% за 24 ч по всем ликвидным перпам Gate
+except Exception:
+    logging.getLogger("tm").exception("xfree не загрузился")
+try:
     import xdata  # служебные страницы /data/*: чтение The Odds API, FRED, Helius с ключами из Render, ничего не торгует
 except Exception:
     logging.getLogger("tm").exception("xdata не загрузился")
