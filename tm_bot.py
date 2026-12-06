@@ -109,6 +109,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xkrlag не загрузился")
 try:
+    import xk1  # K1 «первые минуты Кореи»: сделки Upbit/Bithumb по WebSocket, бумажный лонг Gate 30/60 мин; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xk1 не загрузился")
+try:
     import xann  # бумага «вход на анонсе листинга»: лонг Gate по анонсам Upbit/Bithumb/Binance/OKX/Bitget, сетка тейков; ничего не торгует
 except Exception:
     logging.getLogger("tm").exception("xann не загрузился")
