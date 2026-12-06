@@ -17,6 +17,20 @@ KEY = os.getenv("TOKENOMIST_KEY", "").strip()
 ON = os.getenv("XTK_ON", "1").strip() == "1"
 MAX = int(os.getenv("XTK_MAX", "950"))
 API = "https://api.tokenomist.ai"
+HOSTS = ["https://api.tokenomist.ai", "https://api.unlocks.app"]
+# (v1.1) 403 на v5: пробуем версии и хосты — ошибки кредит не тратят. Для каждой версии — как спрашивать список и данные токена.
+VERS = {
+    "v5": {"list": ("/v5/token/list", {}), "events": ("/v5/unlock/events/{id}", {"pageSize": 5000}),
+           "alloc": ("/v5/allocations/{id}", {}), "emission": ("/v5/daily-emission/{id}", {"pageSize": 2000})},
+    "v4": {"list": ("/v4/token/list", {}), "events": ("/v4/unlock/events", {"tokenId": "{id}"}),
+           "alloc": ("/v2/allocations", {"tokenId": "{id}"}), "emission": ("/v2/daily-emission", {"tokenId": "{id}"})},
+    "v3": {"list": ("/v3/token/list", {}), "events": ("/v3/unlock/events", {"tokenId": "{id}"}),
+           "alloc": ("/v2/allocations", {"tokenId": "{id}"}), "emission": ("/v2/daily-emission", {"tokenId": "{id}"})},
+    "v2": {"list": ("/v2/token/list", {}), "events": ("/v2/unlock/events", {"tokenId": "{id}"}),
+           "alloc": ("/v2/allocations", {"tokenId": "{id}"}), "emission": ("/v2/daily-emission", {"tokenId": "{id}"})},
+    "v1": {"list": ("/v1/token/list", {}), "events": ("/v1/unlock/events", {"tokenId": "{id}"}),
+           "alloc": ("/v1/allocations", {"tokenId": "{id}"}), "emission": ("/v1/daily-emission", {"tokenId": "{id}"})},
+}
 log = logging.getLogger("xtok")
 S = requests.Session(); S.headers.update({"x-api-key": KEY, "User-Agent": "skin_monitor"})
 ST = {"used": 0, "limit": None, "own": 0, "done": 0, "todo": 0, "err": None, "state": "ожидание", "log": []}
@@ -34,11 +48,32 @@ def put(k, kind, js):
     xpaper.q("INSERT INTO tok_raw VALUES (%s,%s,%s,%s) ON CONFLICT (k) DO UPDATE SET js = EXCLUDED.js, t = EXCLUDED.t",
              (k, kind, int(time.time()), json.dumps(js, ensure_ascii=False)))
 
+def probe():
+    """Какая версия и хост принимают ключ (по списку токенов). Ответ с ошибкой кредит не тратит."""
+    ST["probe"] = []
+    for host in HOSTS:
+        for v in ("v5", "v4", "v3", "v2", "v1"):
+            path, params = VERS[v]["list"]
+            try:
+                r = S.get(host + path, params=params, timeout=60)
+                try: j = r.json()
+                except Exception: j = {"errorMessage": r.text[:120]}
+                ST["probe"].append(f"{host.split('//')[1]}{path}: {r.status_code} {str(j.get('errorMessage') or '')[:80] if isinstance(j, dict) else ''}")
+                if r.status_code == 200 and isinstance(j, dict) and j.get("status") is not False and j.get("data"):
+                    ST["own"] += 1
+                    cr = (j.get("metadata") or {}).get("credit") or {}
+                    if cr.get("used") is not None: ST["used"], ST["limit"] = cr["used"], cr.get("limit")
+                    return host, v, j
+            except Exception as e:
+                ST["probe"].append(f"{host}{path}: {str(e)[:80]}")
+            time.sleep(1.5)
+    return None, None, None
+
 def call(path, params=None):
     if ST["own"] >= MAX or (ST["used"] and ST["used"] >= MAX):
         raise RuntimeError("лимит выгрузки XTK_MAX исчерпан")
     for k in range(4):
-        r = S.get(API + path, params=params or {}, timeout=60)
+        r = S.get(ST.get("host", API) + path, params=params or {}, timeout=60)
         ST["own"] += 1 if r.status_code == 200 else 0
         try: j = r.json()
         except Exception: j = {"status": False, "errorMessage": r.text[:200]}
@@ -51,10 +86,10 @@ def call(path, params=None):
 
 def run():
     ST["state"] = "работаю"
-    if not have("list"):
-        j = call("/v5/token/list")
-        if not j.get("status"): raise RuntimeError(f"список токенов: {j}")
-        put("list", "list", j["data"])
+    host, ver, j = probe()
+    if not host: raise RuntimeError("ни одна версия API не приняла ключ — см. probe в /tok/status")
+    ST["host"], ST["ver"] = host, ver
+    if not have("list"): put("list", "list", j["data"])
     lst = json.loads(xpaper.q("SELECT js FROM tok_raw WHERE k = 'list'", fetch=True)[0][0])
     tk = requests.get("https://api.gateio.ws/api/v4/futures/usdt/tickers", timeout=30).json()
     vol = {t["contract"][:-5]: float(t.get("volume_24h_quote") or 0) for t in tk if t["contract"].endswith("_USDT")}
@@ -64,9 +99,13 @@ def run():
         if s in vol and (s not in best or (x.get("marketCap") or 0) > (best[s].get("marketCap") or 0)): best[s] = x
     order = sorted(best, key=lambda s: -vol[s])
     put("map", "map", {s: best[s]["id"] for s in order})
-    plan = [(f"ev:{s}", "events", f"/v5/unlock/events/{best[s]['id']}", {"pageSize": 5000}) for s in order]
-    plan += [(f"al:{s}", "alloc", f"/v5/allocations/{best[s]['id']}", None) for s in order]
-    plan += [(f"em:{s}", "emission", f"/v5/daily-emission/{best[s]['id']}", {"pageSize": 2000}) for s in order]
+    V = VERS[ver]
+    def mk(kind, s):
+        path, params = V[kind]; tid = best[s]["id"]
+        return path.replace("{id}", tid), {k: (v.replace("{id}", tid) if isinstance(v, str) else v) for k, v in params.items()}
+    plan = [(f"ev:{s}", "events", *mk("events", s)) for s in order]
+    plan += [(f"al:{s}", "alloc", *mk("alloc", s)) for s in order]
+    plan += [(f"em:{s}", "emission", *mk("emission", s)) for s in order]
     ST["todo"] = len(plan)
     for k, kind, path, params in plan:
         if have(k): ST["done"] += 1; continue
@@ -86,6 +125,7 @@ def loop():
     time.sleep(120)
     if not KEY:
         ST["state"] = "нет ключа TOKENOMIST_KEY"; return
+    ST["key_len"] = len(KEY)
     try:
         run()
     except Exception as e:
@@ -98,8 +138,8 @@ def ok():
 def tok_status():
     if not ok(): return "forbidden", 403
     n = xpaper.q("SELECT kind, count(*) FROM tok_raw GROUP BY kind", fetch=True)
-    return jsonify({"состояние": ST["state"], "запросов_tokenomist": ST["used"], "лимит": ST["limit"], "своих_запросов": ST["own"],
-                    "предел_выгрузки": MAX, "сделано": ST["done"], "всего": ST["todo"], "в_базе": dict(n), "ошибка": ST["err"], "ошибки": ST["log"]})
+    return jsonify({"версия_api": ST.get("ver"), "хост": ST.get("host"), "проба": ST.get("probe"), "состояние": ST["state"], "запросов_tokenomist": ST["used"], "лимит": ST["limit"], "своих_запросов": ST["own"],
+                    "предел_выгрузки": MAX, "сделано": ST["done"], "всего": ST["todo"], "в_базе": dict(n), "ошибка": ST["err"], "ошибки": ST["log"], "длина_ключа": ST.get("key_len")})
 
 @mm.app.route("/tok/dump")
 def tok_dump():
