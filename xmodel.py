@@ -502,6 +502,40 @@ def unlock_soon(coin, days=3):
     now = time.time()
     return any(c == coin and 0 < t - now < days * 86400 for c, t, _ in UNL["ev"])
 
+# (06.12) Бумага вперёд, без торговли: пара «лонг низкой инфляции / шорт высокой» по графику выпуска Tokenomist
+# (data/tokenomist/infl_weeks.json.gz: выпуск на неделю вперёд и разлочено на начало недели). Раз в неделю (понедельник 00:xx UTC)
+# — верхняя и нижняя пятые по инфляции среди перпов Gate с оборотом ≥ $0,3M; итог через неделю, после издержек 0,3% на ногу.
+# На истории (12 мес.) ❌ — проверяем на новых данных через 2–3 месяца, на старых не подгоняем.
+IW = {}
+
+def infl_pair(now):
+    import gzip
+    if not IW:
+        try:
+            IW.update(json.load(gzip.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "tokenomist", "infl_weeks.json.gz"), "rt")))
+        except Exception:
+            log.exception("xmodel infl"); IW["_"] = {}
+    g = time.gmtime(now)
+    ws = int(now) // 86400 * 86400 - ((g.tm_wday) * 86400)              # понедельник этой недели, 00:00 UTC
+    P_ = L.setdefault("ipair", {"open": None, "done": []})
+    o = P_.get("open")
+    if o and now >= o["t"] + 7 * 86400 - 600:
+        px = PX["px"]
+        lo = [px[c] / v - 1 for c, v in o["long"].items() if c in px and v]; hi = [px[c] / v - 1 for c, v in o["short"].items() if c in px and v]
+        if lo and hi:
+            P_["done"].append({"t": o["t"], "pnl": round(sum(lo) / len(lo) - sum(hi) / len(hi) - 0.006, 4), "n": [len(lo), len(hi)]})
+            P_["done"] = P_["done"][-120:]
+        P_["open"] = o = None
+    if o is None and 0 <= now - ws < 3 * 3600:
+        rows = []
+        for c, wk in IW.items():
+            x = wk.get(str(ws)) if isinstance(wk, dict) else None
+            if not x or c not in PX["px"] or PX["vol"].get(c, 0) < 3e5 or x[1] <= 0: continue
+            rows.append((x[0] / x[1], c))
+        if len(rows) >= 20:
+            rows.sort(); k = len(rows) // 5
+            P_["open"] = {"t": ws, "long": {c: PX["px"][c] for _, c in rows[:k]}, "short": {c: PX["px"][c] for _, c in rows[-k:]}}
+
 def from_calendar():
     try:
         import xnews
@@ -571,6 +605,8 @@ def step(now):
     PX["px"], PX["vol"] = px, vol
     with LOCK:
         from_news(); from_korea(); from_calendar()
+        try: infl_pair(time.time())
+        except Exception: log.exception("xmodel infl_pair")
         try: from_unlocks()
         except Exception: log.exception("xmodel from_unlocks")
         step_journal(px); weekly(now)
@@ -599,6 +635,8 @@ def model_page():
     if not ok(): return "forbidden", 403
     return jsonify({"версия": VERSION, "итог": stats(), "калибровка": calibration(), "выкл": L.get("off"),
                     "открытые": L["fc"], "сверенные": {k: v[-int(request.args.get("n", 20)):] for k, v in L["done_by"].items()}, "ошибка": L.get("err"), "ии_ошибка": L.get("ai_err"),
+                    "пара_инфляции": {"открыта": bool((L.get("ipair") or {}).get("open")), "недель": len((L.get("ipair") or {}).get("done", [])),
+                                     "сумма_%": round(sum(d["pnl"] for d in (L.get("ipair") or {}).get("done", [])) * 100, 2)},
                     "гипотезы": "ИИ" if (AI_ON and AI_KEY) else "правила (XMD_AI=0)", "правила": {f"{k[0]}:{k[1]:+d}": v[:4] for k, v in RULES.items()}})
 
 @mm.app.route("/model/brief")

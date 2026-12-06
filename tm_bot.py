@@ -149,6 +149,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xtok не загрузился")
 try:
+    import xtga  # архив публичных Telegram-каналов (t.me/s) для проверки новостей; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xtga не загрузился")
+try:
     import xdata  # служебные страницы /data/*: чтение The Odds API, FRED, Helius с ключами из Render, ничего не торгует
 except Exception:
     logging.getLogger("tm").exception("xdata не загрузился")

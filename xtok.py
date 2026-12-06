@@ -35,8 +35,23 @@ log = logging.getLogger("xtok")
 S = requests.Session(); S.headers.update({"x-api-key": KEY, "User-Agent": "skin_monitor"})
 ST = {"used": 0, "limit": None, "own": 0, "done": 0, "todo": 0, "err": None, "state": "ожидание", "log": []}
 
+def clean_once():
+    """(06.12) Выгрузка сохранена в data/tokenomist — сырую таблицу (~100 МБ) удаляем один раз, будущие разлоки (upcoming) оставляем."""
+    try:
+        if xpaper.q("SELECT 1 FROM paper_xarb WHERE id = 'tok_clean_v1'", fetch=True): return
+        if xpaper.q("SELECT to_regclass('tok_raw')", fetch=True)[0][0]:
+            keep = xpaper.q("SELECT k, kind, t, js FROM tok_raw WHERE kind = 'upcoming'", fetch=True)
+            xpaper.q("DROP TABLE tok_raw")                     # DROP сразу освобождает место на диске (DELETE — нет)
+            xpaper.q("CREATE TABLE IF NOT EXISTS tok_raw(k TEXT PRIMARY KEY, kind TEXT, t BIGINT, js TEXT)")
+            for row in keep: xpaper.q("INSERT INTO tok_raw VALUES (%s,%s,%s,%s)", row)
+        xpaper.q("INSERT INTO paper_xarb(id, js) VALUES ('tok_clean_v1', '{}') ON CONFLICT DO NOTHING")
+        ST["clean"] = "сырая таблица удалена"
+    except Exception as e:
+        ST["clean"] = f"ошибка: {str(e)[:120]}"; log.exception("xtok clean")
+
 try:
     xpaper.q("CREATE TABLE IF NOT EXISTS tok_raw(k TEXT PRIMARY KEY, kind TEXT, t BIGINT, js TEXT)")
+    if os.getenv("XTK_CLEAN", "1").strip() == "1": clean_once()
 except Exception:
     log.exception("xtok table")
 
