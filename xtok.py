@@ -14,7 +14,7 @@ import mm_scanner as mm
 import xpaper
 
 KEY = os.getenv("TOKENOMIST_KEY", "").strip()
-ON = os.getenv("XTK_ON", "1").strip() == "1"
+ON = os.getenv("XTK_ON", "0").strip() == "1"        # (06.12) выгрузка закончена и сохранена в data/tokenomist — по умолчанию выкл.
 MAX = int(os.getenv("XTK_MAX", "950"))
 API = "https://api.tokenomist.ai"
 HOSTS = ["https://api.tokenomist.ai", "https://api.unlocks.app"]
