@@ -35,7 +35,7 @@ ON = env("XB_ON", "1") == "1"
 MIN_N = int(env("XB_MIN_N", "30"))
 CB_THR = float(env("XB_CB_THR", "0.0015"))
 DEX_LIQ = float(env("XB_DEX_LIQ", "50000"))
-ODDS_SPORTS = [s.strip() for s in env("XB_ODDS_SPORTS", "basketball_nba,icehockey_nhl,americanfootball_nfl,soccer_epl,soccer_uefa_champs_league").split(",") if s.strip()]
+ODDS_SPORTS = [s.strip() for s in env("XB_ODDS_SPORTS", "basketball_nba,americanfootball_nfl,soccer_epl,soccer_uefa_champs_league").split(",") if s.strip()]
 ODDS_DAY = int(env("XB_ODDS_DAY", "14"))
 FOMC = [s.strip() for s in env("XB_FOMC", "2026-12-09").split(",") if s.strip()]
 SEC_UA = env("XB_SEC_UA", "skin_monitor research contact@skin-monitor.example")

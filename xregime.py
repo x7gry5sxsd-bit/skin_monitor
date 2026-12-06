@@ -50,14 +50,21 @@ def compute():
     up = n = 0
     CL.clear()
     for c in cs:
+        x = None
         try:
-            x = closes(c, 169)
+            import xfree                                   # (06.12) свечи уже в кеше xfree — не дёргаем API второй раз
+            x = xfree.closes(c, 169)
         except Exception:
-            x = []
+            x = None
+        if x is None:
+            try:
+                x = closes(c, 169)
+            except Exception:
+                x = []
         if len(x) >= 72:
             ma = sum(x[-72:]) / 72; n += 1; up += x[-1] > ma
             CL[c] = x
-        time.sleep(0.08)
+        if x is None or len(x) < 169: time.sleep(0.08)
     b = closes("BTC", 169)
     btc_up = (b[-1] > sum(b[-168:]) / 168) if len(b) >= 168 else None
     br = up / n if n >= 50 else None

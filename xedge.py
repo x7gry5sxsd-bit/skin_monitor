@@ -36,8 +36,9 @@ MIN_LIQ = float(env("XED_MIN_LIQ", "5000"))
 MARG = float(env("XED_MARG", "0.04"))
 USD = float(env("XED_USD", "10"))
 KS_SPR = float(env("XED_KS_SPR", "0.06"))
+SKIP_LEAGUES = [w.strip().lower() for w in env("XED_SKIP_LEAGUES", "nhl").split(",") if w.strip()]
 KS_SERIES = [s.strip() for s in env("XED_KS_SERIES",
-    "KXNBAGAME,KXNHLGAME,KXNFLGAME,KXNCAAFGAME,KXNCAAMBGAME,KXNCAAWBGAME,KXEPLGAME,KXLALIGAGAME,KXSERIEAGAME,KXBUNDESLIGAGAME,"
+    "KXNBAGAME,KXNFLGAME,KXNCAAFGAME,KXNCAAMBGAME,KXNCAAWBGAME,KXEPLGAME,KXLALIGAGAME,KXSERIEAGAME,KXBUNDESLIGAGAME,"
     "KXLIGUE1GAME,KXUCLGAME,KXUELGAME,KXUECLGAME,KXEFLCHAMPIONSHIPGAME,KXEREDIVISIEGAME,KXLIGAPORTUGALGAME,KXMLSGAME,KXLIGAMXGAME,"
     "KXATPMATCH,KXWTAMATCH,KXKHLGAME,KXSHLGAME,KXEUROLEAGUEGAME,KXNBLGAME,KXBBSERIEAGAME,KXBELGIANPLGAME,KXSUPERLIGGAME").split(",") if s.strip()]
 SM_EVERY = float(env("XED_SM_EVERY_S", "900"))          # умные деньги: опрос держателей, не чаще
@@ -348,7 +349,7 @@ def step(now):
         except Exception as e: L["apif"] = {"ошибка": str(e)[:150]}
     games, kerr = kalshi_games() if not ONLY_RULE else ([], [])
     pins = pin_rows(now) if not ONLY_RULE else []
-    ms = pm_moneylines(now)
+    ms = [m for m in pm_moneylines(now) if m["slug"].split("-")[0].lower() not in SKIP_LEAGUES]   # (06.12) НХЛ выключена совсем
     rows, sig, n_pin, n_ks = [], {}, 0, 0
     pairs = {}
     for m in ms:                                       # футбол: названия обеих команд из вопроса о ничьей

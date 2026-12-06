@@ -137,8 +137,8 @@ def add_fc(coin, kind, thr, h, p, cat, src, mech, falsify, hist="", clim=None, t
          "mech": mech[:300], "falsify": falsify[:200], "hist": hist[:300], "clim": clim if clim is not None else CLIM.get((kind, thr, h), 0.5),
          "t": now, "t_start": t_start or now, "t_end": (t_start or now) + h * 3600}
     if extra: f.update(extra)
-    if f["t_start"] <= now: capture(f)
-    if coin != "BTC" and f.get("pre24") is None: f["pre24"] = pre24(coin)
+    if f["t_start"] <= now and kind not in ("hit_up", "hit_dn"): capture(f)
+    if coin != "BTC" and f.get("pre24") is None and kind not in ("hit_up", "hit_dn"): f["pre24"] = pre24(coin)
     f["fund"] = FUND.get(coin); f["regime"] = regime()
     L["fc"].append(f)
     if alert: alert_fc(f)
@@ -161,7 +161,7 @@ def capture(f):
 def text_fc(f):
     what = {"lt": f"отстанет от рынка больше чем на {f['thr'] * 100:g}%", "gt": f"обгонит рынок больше чем на {f['thr'] * 100:g}%",
             "abs": f"сдвинется больше чем на {f['thr'] * 100:g}% в любую сторону", "up": "вырастет",
-            "down": "упадёт"}[f["kind"]]
+            "down": "упадёт", "hit_up": f"коснётся +{f['thr'] * 100:g}% (вырастет)", "hit_dn": f"коснётся −{f['thr'] * 100:g}% (упадёт)"}[f["kind"]]
     if f["kind"] == "lt" and f["thr"] == 0: what = "отстанет от рынка"
     if f["kind"] == "gt" and f["thr"] == 0: what = "обгонит рынок"
     return f"{f['coin']} {what} за {f['h']} ч — {f['p'] * 100:.0f}%"
@@ -191,9 +191,29 @@ def resolve(f, px):
     f.update(r=round(r, 4), m=round(m, 4), ex=round(ex, 4), y=int(y), brier=round((f["p"] - y) ** 2, 4), brier_base=round((f["clim"] - y) ** 2, 4))
     return f
 
+HIT = ("hit_up", "hit_dn")
+
+def resolve_hit(f):
+    """Касание ±thr за h часов по свечам Gate (xfree): нужен закрытый последний час окна."""
+    try:
+        import xfree
+        r = xfree.hilo(f["coin"], f["t_start"], f["h"])
+    except Exception:
+        r = None
+    if r is None: return None
+    e, hi, lo = r
+    y = hi >= f["thr"] if f["kind"] == "hit_up" else lo <= -f["thr"]
+    f.update(p0=e, hi=round(hi, 4), lo=round(lo, 4), y=int(y), brier=round((f["p"] - y) ** 2, 4), brier_base=round((f["clim"] - y) ** 2, 4))
+    return f
+
 def step_journal(px):
     now = time.time(); keep = []
     for f in L["fc"]:
+        if f["kind"] in HIT:
+            if now >= f["t_end"] + 300:
+                if resolve_hit(f) is not None: L["done"].append(f); review(f); continue
+                if now > f["t_end"] + 12 * 3600: f["y"] = None; L["done"].append(f); continue
+            keep.append(f); continue
         if "p0" not in f and now >= f["t_start"]:
             capture(f)
             if "p0" not in f and now > f["t_start"] + 3600: f["y"] = None; f["why_none"] = "нет цены"; L["done"].append(f); continue
@@ -202,7 +222,7 @@ def step_journal(px):
                 L["done"].append(f); review(f); continue
             if now > f["t_end"] + 6 * 3600: f["y"] = None; L["done"].append(f); continue
         keep.append(f)
-    L["fc"] = keep; L["done"] = L["done"][-1500:]
+    L["fc"] = keep; L["done"] = L["done"][-4000:]
 
 def stats(rows=None):
     rows = [f for f in (rows if rows is not None else L["done"]) if f.get("y") is not None]
@@ -285,7 +305,7 @@ def review(f):
     L["rev_day"] = {day: L.get("rev_day", {}).get(day, 0) + 1}
     try:
         f["разбор"] = ai_call(f"Your forecast was wrong. Forecast: {text_fc(f)}. Mechanism: {f['mech']}. News: {f.get('news')}. "
-                              f"Actual: coin {f['r'] * 100:+.1f}%, market {f['m'] * 100:+.1f}%. In Russian, ≤250 chars: most likely reason "
+                              + (f"Actual: coin {f['r'] * 100:+.1f}%, market {f['m'] * 100:+.1f}%." if "r" in f else f"Actual: max {f.get('hi', 0) * 100:+.1f}%, min {f.get('lo', 0) * 100:+.1f}% in {f['h']}h.") + " In Russian, ≤250 chars: most likely reason "
                               "and what to check next time.", 250).strip()[:300]
     except Exception:
         pass
