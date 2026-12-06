@@ -156,6 +156,11 @@ def open_longs(c):
         for k, x in CL.items():
             if sum(1 for p in L["longs"] if p["kind"] == "пробой") >= BRK_MAX: break
             if len(x) < 169 or k in sh or k in longs_open(): continue
+            try:                                       # (06.12) защита лонга: крупный разлок фондов/команды в ближайшие 3 дня — не берём
+                import xmodel
+                if xmodel.unlock_soon(k, 3): continue
+            except Exception:
+                pass
             if x[-1] > max(x[-169:-1]) and x[-2] <= max(x[-169:-2]):
                 L["longs"].append({"kind": "пробой", "t": now, "coin": k, "px": x[-1]})
                 say_long(f"{k} пробил максимум 7 дней в растущем рынке — лонг {x[-1]:g}, тейк +2% / стоп −2% / 24 ч", False)

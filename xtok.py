@@ -121,6 +121,25 @@ def run():
         time.sleep(1.2)
     ST["state"] = "готово"
 
+UPC = os.getenv("XTK_UPCOMING", "1").strip() == "1"
+
+def upcoming_loop():
+    """(06.12) В конце месяца (28-го и позже) — одно обновление будущих разлоков (1 запрос), пока действует подписка."""
+    time.sleep(600)
+    while True:
+        try:
+            g = time.gmtime(); key = time.strftime("%Y-%m", g)
+            done = xpaper.q("SELECT 1 FROM tok_raw WHERE k = %s", (f"upcoming:{key}",), fetch=True)
+            if KEY and g.tm_mday >= 28 and not done:
+                j = call("/v5/unlock/events/upcoming", {"pageSize": 5000})
+                if j.get("status"):
+                    put(f"upcoming:{key}", "upcoming", {"data": j.get("data")}); ST["upcoming"] = key
+                else:
+                    ST["upcoming_err"] = str(j)[:200]
+        except Exception as e:
+            ST["upcoming_err"] = str(e)[:200]
+        time.sleep(6 * 3600)
+
 def loop():
     time.sleep(120)
     if not KEY:
@@ -150,3 +169,5 @@ def tok_dump():
 
 if ON:
     threading.Thread(target=loop, daemon=True).start()
+if UPC:
+    threading.Thread(target=upcoming_loop, daemon=True).start()
