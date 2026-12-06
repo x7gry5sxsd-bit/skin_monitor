@@ -31,15 +31,15 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xnews v1 · 06.12"
+VERSION = "xnews v1.2 · 06.12"
 ON = env("XNW_ON", "1") == "1"
 TG_ON = env("XNW_TG", "1") == "1"
-OFF = {s.strip() for s in env("XNW_OFF").split(",") if s.strip()}
+OFF = {s.strip() for s in env("XNW_OFF", "reddit,rss:treasury,rss:bls,rss:coinbase").split(",") if s.strip()}   # (v1.1) с Render эти отвечают 403/404
 TG_CH = [s.strip() for s in env("XNW_TG_CH", "WatcherGuru,whale_alert_io").split(",") if s.strip()]
 ALERT_MIN = float(env("XNW_ALERT_MIN", "3"))
 TG_MAX = int(env("XNW_TG_MAX", "8"))
 DAILY_H = int(env("XNW_DAILY_H", "9"))
-AI_ON = env("XNW_AI", "1") == "1"
+AI_ON = env("XNW_AI", "0") == "1"                 # (v1.2) ИИ выключен по умолчанию: оценка — правилами
 AI_KEY = env("ANTHROPIC_API_KEY") or env("XEV_AI_KEY")
 AI_MODEL = env("XNW_AI_MODEL", "claude-haiku-5-5")
 AI_DAY = int(env("XNW_AI_DAY", "60"))
@@ -75,6 +75,7 @@ RSS = {
     "bls": "https://www.bls.gov/feed/bls_latest.rss",
     "coinbase": "https://www.coinbase.com/blog/rss.xml",
 }
+NXT = {}
 EVERY = {"rss": 120, "binance": 120, "okx": 120, "tg": 60, "gdelt": 900, "reddit": 300, "llama": 1800, "stbl": 6 * 3600,
          "pm": 3600, "cryptopanic": 300, "cal": 6 * 3600}
 
@@ -101,7 +102,10 @@ def ptime(s):
 
 def parse_rss(text):
     out = []
-    root = ET.fromstring(text.encode() if isinstance(text, str) else text)
+    if isinstance(text, bytes): text = text.decode("utf-8", "replace")
+    text = text.lstrip("\ufeff \r\n\t")                   # (v1.1) у ленты ФРС перед XML бывает мусор
+    i = text.find("<"); text = text[i:] if i > 0 else text
+    root = ET.fromstring(text.encode())
     for it in root.iter():
         tag = it.tag.split("}")[-1]
         if tag not in ("item", "entry"): continue
@@ -119,8 +123,10 @@ def parse_rss(text):
 
 def src_rss(name, url):
     r = S.get(url, timeout=20)
+    if r.status_code == 429:
+        NXT[f"rss:{name}"] = time.time() + 900                # (v1.1) CoinDesk режет частые запросы — пауза 15 мин
     if r.status_code != 200: raise RuntimeError(f"HTTP {r.status_code}")
-    return [dict(x, src=name) for x in parse_rss(r.text)[:30]]
+    return [dict(x, src=name) for x in parse_rss(r.content)[:30]]
 
 def src_binance():
     out = []
@@ -160,10 +166,11 @@ def src_tg():
     return out
 
 def src_gdelt():
-    d = S.get("https://api.gdeltproject.org/api/v2/doc/doc", timeout=30, params={
+    r = S.get("https://api.gdeltproject.org/api/v2/doc/doc", timeout=30, params={
         "query": "(bitcoin OR crypto OR cryptocurrency OR ethereum) sourcelang:english", "mode": "artlist",
-        "format": "json", "maxrecords": 50, "sort": "datedesc", "timespan": "1h"}).json()
-    out = []
+        "format": "json", "maxrecords": 50, "sort": "datedesc", "timespan": "1h"})
+    if not r.text.lstrip().startswith("{"): raise RuntimeError("GDELT: лимит запросов — " + r.text[:60])
+    d = r.json(); out = []
     for a in d.get("articles") or []:
         ts = None
         try: ts = int(dt.datetime.strptime(a["seendate"], "%Y%m%dT%H%M%SZ").replace(tzinfo=dt.timezone.utc).timestamp())
@@ -217,14 +224,16 @@ def src_pm():
 # ───────────────────────── оценка ─────────────────────────
 CATS = [
     ("взлом", r"\bhack|exploit|drain|stolen|breach|attacker|взлом"),
-    ("делистинг", r"delist|monitoring tag|will remove|cease trading|делист"),
+    ("тег_мониторинга", r"monitoring tag"),
+    ("делистинг", r"delist|will remove|cease trading|делист"),
+    ("разлок", r"\bunlock|vesting|token release|cliff"),
     ("листинг", r"will list|to list|listing|launch(es)? (spot )?trading|perpetual contract|adds? support"),
-    ("etf", r"\betf\b|inflow|outflow"),
+    ("etf", r"\betf\b|etp\b|inflow|outflow|13f|treasury compan|strategic reserve"),
     ("регулирование", r"\bsec\b|cftc|lawsuit|\bsues?\b|charge[sd]|\bban\b|regulat|court|senate|congress|bill\b|sanction|approv"),
     ("макро", r"\bfed\b|fomc|\bcpi\b|inflation|payroll|jobs report|rate (cut|hike)|powell|warsh|treasury|tariff|recession|yields?"),
     ("сбой", r"outage|suspend|halt|paused|maintenance|degraded|incident"),
     ("ончейн", r"whale|transferred|minted|burned|\busdt\b|\busdc\b|tether|circle"),
-    ("проект", r"partnership|upgrade|mainnet|airdrop|unlock|roadmap|launch"),
+    ("проект", r"partnership|upgrade|mainnet|airdrop|roadmap|launch|buyback|burn"),
 ]
 UP = r"approv|inflow|will list|to list|listing|partnership|surge|soar|rally|rebound|record high|all-time high|adopt|buys?\b|purchas|reserve|rate cut|cuts rates|not an? (immediate )?threat|no threat|recover|bullish|upgrade"
 DN = r"hack|exploit|drain|stolen|delist|lawsuit|\bsues?\b|charged|\bban\b|outflow|crash|plunge|tumbl|slump|liquidat|suspend|halt|reject|sell-?off|warn|threat|fraud|bankrupt|rate hike|hikes rates|bearish|investigat|arrest|outage"
@@ -272,10 +281,10 @@ def rate(x):
     cat = cat or "прочее"
     up, dn = len(re.findall(UP, text, re.I)), len(re.findall(DN, text, re.I))
     d = 0 if up == dn else (1 if up > dn else -1)
-    if cat == "делистинг" or cat == "взлом": d = -1
+    if cat in ("делистинг", "взлом", "тег_мониторинга", "разлок"): d = -1
     if cat == "листинг" and x["src"] in ("binance", "okx"): d = 1            # первый ход вверх; потом на истории — угасание
     coins = coins_of(text)
-    w = {"взлом": 2, "делистинг": 2, "листинг": 2, "регулирование": 1.5, "etf": 1.5, "макро": 1.5, "сбой": 1.5, "ончейн": 1, "проект": 0.5}.get(cat, 0)
+    w = {"взлом": 2, "делистинг": 2, "тег_мониторинга": 2, "разлок": 1.5, "листинг": 2, "регулирование": 1.5, "etf": 1.5, "макро": 1.5, "сбой": 1.5, "ончейн": 1, "проект": 0.5}.get(cat, 0)
     amt = x.get("amount") or 0
     m = re.search(r"\$\s?([\d.,]+)\s?(b|bn|billion|m|mn|million)\b", text, re.I)
     if m:
@@ -299,6 +308,8 @@ def ai_rate(x):
         r = requests.post("https://api.anthropic.com/v1/messages", timeout=60, json={
             "model": AI_MODEL, "max_tokens": 300, "messages": [{"role": "user", "content": prompt}]},
             headers={"x-api-key": AI_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json"}).json()
+        if isinstance(r, dict) and r.get("error"):
+            import xmodel; xmodel.ai_error(L, "xnews", r["error"]); return
         t = "".join(b.get("text", "") for b in r.get("content", []) if b.get("type") == "text")
         j = json.loads(re.search(r"\{.*\}", t, re.S).group(0))
         x["ai"] = {"dir": int(j.get("direction", 0)), "conf": float(j.get("confidence", 0)), "surp": float(j.get("surprise", 0)),
@@ -512,7 +523,7 @@ def step(now, nxt):
     except Exception as e:
         mark("gate", False, err=e); return
     for name, kind, fn in jobs():
-        if now < nxt.get(name, 0): continue
+        if now < max(nxt.get(name, 0), NXT.get(name, 0)): continue
         nxt[name] = now + EVERY[kind]
         try:
             items = fn()
@@ -586,7 +597,8 @@ def news_brief():
 def news_sources():
     if not ok(): return "forbidden", 403
     return jsonify({"версия": VERSION, "источники": L.get("src", {}), "выключены": sorted(OFF), "каналы_tg": TG_CH,
-                    "ии": {"вкл": bool(AI_ON and AI_KEY), "модель": AI_MODEL, "за_сутки": L.get("ai_day")},
+                    "ии": {"вкл": bool(AI_ON and AI_KEY), "модель": AI_MODEL, "за_сутки": L.get("ai_day"), "ошибка": L.get("ai_err"),
+                           "режим": "ИИ" if (AI_ON and AI_KEY) else "правила (XNW_AI=0)"},
                     "cryptopanic": bool(CP_KEY), "fred": bool(FRED_KEY)})
 
 @mm.app.route("/news/calendar")
