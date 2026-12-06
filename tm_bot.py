@@ -145,6 +145,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xflow не загрузился")
 try:
+    import xtok  # разовая выгрузка Tokenomist (разлоки, распределение, выпуск) в таблицу tok_raw; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xtok не загрузился")
+try:
     import xdata  # служебные страницы /data/*: чтение The Odds API, FRED, Helius с ключами из Render, ничего не торгует
 except Exception:
     logging.getLogger("tm").exception("xdata не загрузился")

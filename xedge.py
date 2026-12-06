@@ -36,11 +36,11 @@ MIN_LIQ = float(env("XED_MIN_LIQ", "5000"))
 MARG = float(env("XED_MARG", "0.04"))
 USD = float(env("XED_USD", "10"))
 KS_SPR = float(env("XED_KS_SPR", "0.06"))
-SKIP_LEAGUES = [w.strip().lower() for w in env("XED_SKIP_LEAGUES", "nhl").split(",") if w.strip()]
+SKIP_LEAGUES = [w.strip().lower() for w in env("XED_SKIP_LEAGUES", "nhl,khl,shl,ahl,hockey").split(",") if w.strip()]   # (06.12) хоккей целиком выключен
 KS_SERIES = [s.strip() for s in env("XED_KS_SERIES",
     "KXNBAGAME,KXNFLGAME,KXNCAAFGAME,KXNCAAMBGAME,KXNCAAWBGAME,KXEPLGAME,KXLALIGAGAME,KXSERIEAGAME,KXBUNDESLIGAGAME,"
     "KXLIGUE1GAME,KXUCLGAME,KXUELGAME,KXUECLGAME,KXEFLCHAMPIONSHIPGAME,KXEREDIVISIEGAME,KXLIGAPORTUGALGAME,KXMLSGAME,KXLIGAMXGAME,"
-    "KXATPMATCH,KXWTAMATCH,KXKHLGAME,KXSHLGAME,KXEUROLEAGUEGAME,KXNBLGAME,KXBBSERIEAGAME,KXBELGIANPLGAME,KXSUPERLIGGAME").split(",") if s.strip()]
+    "KXATPMATCH,KXWTAMATCH,KXEUROLEAGUEGAME,KXNBLGAME,KXBBSERIEAGAME,KXBELGIANPLGAME,KXSUPERLIGGAME").split(",") if s.strip()]
 SM_EVERY = float(env("XED_SM_EVERY_S", "900"))          # умные деньги: опрос держателей, не чаще
 SM_HOURS = float(env("XED_SM_HOURS", "3"))              # только рынки со стартом в ближайшие 3 ч (позиции уже набраны)
 SM_MIN = float(env("XED_SM_MIN", "1000"))               # сколько $ лучших трейдеров на рынке нужно для оценки
@@ -349,7 +349,8 @@ def step(now):
         except Exception as e: L["apif"] = {"ошибка": str(e)[:150]}
     games, kerr = kalshi_games() if not ONLY_RULE else ([], [])
     pins = pin_rows(now) if not ONLY_RULE else []
-    ms = [m for m in pm_moneylines(now) if m["slug"].split("-")[0].lower() not in SKIP_LEAGUES]   # (06.12) НХЛ выключена совсем
+    ms = [m for m in pm_moneylines(now) if m["slug"].split("-")[0].lower() not in SKIP_LEAGUES
+          and not re.search(r"\b(nhl|khl|shl|ahl|hockey)\b", (m["slug"] + " " + m["q"]).lower())]   # (06.12) хоккей выключен совсем
     rows, sig, n_pin, n_ks = [], {}, 0, 0
     pairs = {}
     for m in ms:                                       # футбол: названия обеих команд из вопроса о ничьей
@@ -422,8 +423,6 @@ def verdict(s):
         return f"❌ НЕ СТАВИТЬ — {s['источник']} на счёте не точнее рынка"
     if is_soccer(s.get("лига", ""), s.get("q", "")):
         return "❌ НЕ СТАВИТЬ — футбол: за умными деньгами в истории −12%"
-    if str(s.get("лига", "")).lower().startswith("nhl"):            # (05.12) история 2845 ставок: НХЛ в правиле v2 −17% (n=57, обе половины в минусе)
-        return "❌ НЕ СТАВИТЬ — НХЛ: по правилу v2 в истории −17% (обе половины в минусе)"
     if s.get("кит") is not None and s["кит"] >= 0.7:
         return "❌ НЕ СТАВИТЬ — почти все деньги одного кошелька (в истории −8%)"
     if s["цена"] > 0.85:

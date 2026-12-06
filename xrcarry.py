@@ -35,7 +35,7 @@ def env(k, d=""):
     return os.getenv(k, d).strip()
 
 VERSION = "xrcarry v1 · 14.11"
-ON = env("XRC_ON", "1") == "1"
+ON = env("XRC_ON", "0") == "1"
 USD = float(env("XRC_USD", "200"))                     # сумма каждой ноги, $
 MAXP = int(env("XRC_MAX", "3"))
 R_IN = float(env("XRC_IN", "-0.005"))

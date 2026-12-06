@@ -258,11 +258,11 @@ def sport_dur(ev):
             return h
     return 3.0
 
-SKIP_LEAGUES = [w.strip().lower() for w in os.getenv("XEV_SKIP_LEAGUES", "nhl").split(",") if w.strip()]
+SKIP_LEAGUES = [w.strip().lower() for w in os.getenv("XEV_SKIP_LEAGUES", "nhl,khl,shl,ahl,hockey").split(",") if w.strip()]
 
 def is_skipped_league(ev):
     """(06.12) НХЛ не берём совсем: по истории ставок в минусе — не тратим запросы к API и ИИ."""
-    s = tags_text(ev) + " " + (ev.get("slug") or "").lower()
+    s = tags_text(ev) + " " + (ev.get("slug") or "").lower() + " " + (ev.get("title") or "").lower()
     return any(word_in(w, s) for w in SKIP_LEAGUES)
 
 def is_crypto(ev):

@@ -18,7 +18,7 @@ def env(k, d=""):
     return os.getenv(k, d).strip()
 
 VERSION = "xokxl v1 · 30.11"
-ON = env("XOK_ON", "1") == "1"
+ON = env("XOK_ON", "0") == "1"
 EVERY = max(60.0, float(env("XOK_EVERY_S", "120")))
 ENTRY_M = float(env("XOK_ENTRY_M", "60")); HOLD_H = float(env("XOK_HOLD_H", "168"))
 USD = float(env("XOK_USD", "300")); LEV = 3
