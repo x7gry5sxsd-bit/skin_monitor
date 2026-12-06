@@ -141,6 +141,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xfree не загрузился")
 try:
+    import xflow  # переводы на биржи (Blockscout, без ключа) и поток Gate: сбор вперёд, правила, бумага; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xflow не загрузился")
+try:
     import xdata  # служебные страницы /data/*: чтение The Odds API, FRED, Helius с ключами из Render, ничего не торгует
 except Exception:
     logging.getLogger("tm").exception("xdata не загрузился")
