@@ -113,6 +113,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xk1 не загрузился")
 try:
+    import xtrend  # 📈 ЛОНГ-ТРЕНД: дневной тренд по 8 крупным монетам, бумага $25 на монету; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xtrend не загрузился")
+try:
     import xann  # бумага «вход на анонсе листинга»: лонг Gate по анонсам Upbit/Bithumb/Binance/OKX/Bitget, сетка тейков; ничего не торгует
 except Exception:
     logging.getLogger("tm").exception("xann не загрузился")
