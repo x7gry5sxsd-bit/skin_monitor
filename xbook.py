@@ -16,7 +16,7 @@ def env(k, d=""):
     return os.getenv(k, d).strip()
 
 VERSION = "xbook v1.2 · 05.12"
-ON = env("XBK_ON", "1") == "1"
+ON = env("XBK_ON", "0") == "1"
 EVERY = int(env("XBK_EVERY", "120"))
 VMIN, VMAX = float(env("XBK_VMIN", "2e5")), float(env("XBK_VMAX", "3e7"))
 API = "https://api.gateio.ws/api/v4/futures/usdt"

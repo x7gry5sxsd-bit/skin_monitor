@@ -19,7 +19,7 @@ def env(k, d=""):
     return os.getenv(k, d).strip()
 
 VERSION = "xearly v1.1 · 05.12"
-ON = env("XER_ON", "1") == "1"
+ON = env("XER_ON", "0") == "1"
 TG = env("XER_TG", "0") == "1"
 HOT = int(env("XER_HOT", "7"))
 PRONE_MIN = 50

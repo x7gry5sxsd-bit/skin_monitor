@@ -26,7 +26,7 @@ def env(k, d=""):
     return os.getenv(k, d).strip()
 
 VERSION = "xcarry v1 · 13.11"
-ON = env("XCY_ON", "1") == "1"
+ON = env("XCY_ON", "0") == "1"
 N = int(env("XCY_N", "5"))
 USD = float(env("XCY_USD", "100"))
 LEV = float(env("XCY_LEV", "3"))
