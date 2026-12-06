@@ -14,7 +14,7 @@ import mm_scanner as mm
 import xpaper
 
 KEY = os.getenv("TOKENOMIST_KEY", "").strip()
-ON = os.getenv("XTK_ON", "1").strip() == "1"
+ON = os.getenv("XTK_ON", "0").strip() == "1"        # (06.12) выгрузка закончена и сохранена в data/tokenomist — по умолчанию выкл.
 MAX = int(os.getenv("XTK_MAX", "950"))
 API = "https://api.tokenomist.ai"
 HOSTS = ["https://api.tokenomist.ai", "https://api.unlocks.app"]
@@ -35,8 +35,23 @@ log = logging.getLogger("xtok")
 S = requests.Session(); S.headers.update({"x-api-key": KEY, "User-Agent": "skin_monitor"})
 ST = {"used": 0, "limit": None, "own": 0, "done": 0, "todo": 0, "err": None, "state": "ожидание", "log": []}
 
+def clean_once():
+    """(06.12) Выгрузка сохранена в data/tokenomist — сырую таблицу (~100 МБ) удаляем один раз, будущие разлоки (upcoming) оставляем."""
+    try:
+        if xpaper.q("SELECT 1 FROM paper_xarb WHERE id = 'tok_clean_v1'", fetch=True): return
+        if xpaper.q("SELECT to_regclass('tok_raw')", fetch=True)[0][0]:
+            keep = xpaper.q("SELECT k, kind, t, js FROM tok_raw WHERE kind = 'upcoming'", fetch=True)
+            xpaper.q("DROP TABLE tok_raw")                     # DROP сразу освобождает место на диске (DELETE — нет)
+            xpaper.q("CREATE TABLE IF NOT EXISTS tok_raw(k TEXT PRIMARY KEY, kind TEXT, t BIGINT, js TEXT)")
+            for row in keep: xpaper.q("INSERT INTO tok_raw VALUES (%s,%s,%s,%s)", row)
+        xpaper.q("INSERT INTO paper_xarb(id, js) VALUES ('tok_clean_v1', '{}') ON CONFLICT DO NOTHING")
+        ST["clean"] = "сырая таблица удалена"
+    except Exception as e:
+        ST["clean"] = f"ошибка: {str(e)[:120]}"; log.exception("xtok clean")
+
 try:
     xpaper.q("CREATE TABLE IF NOT EXISTS tok_raw(k TEXT PRIMARY KEY, kind TEXT, t BIGINT, js TEXT)")
+    if os.getenv("XTK_CLEAN", "1").strip() == "1": clean_once()
 except Exception:
     log.exception("xtok table")
 
@@ -121,6 +136,25 @@ def run():
         time.sleep(1.2)
     ST["state"] = "готово"
 
+UPC = os.getenv("XTK_UPCOMING", "1").strip() == "1"
+
+def upcoming_loop():
+    """(06.12) В конце месяца (28-го и позже) — одно обновление будущих разлоков (1 запрос), пока действует подписка."""
+    time.sleep(600)
+    while True:
+        try:
+            g = time.gmtime(); key = time.strftime("%Y-%m", g)
+            done = xpaper.q("SELECT 1 FROM tok_raw WHERE k = %s", (f"upcoming:{key}",), fetch=True)
+            if KEY and g.tm_mday >= 28 and not done:
+                j = call("/v5/unlock/events/upcoming", {"pageSize": 5000})
+                if j.get("status"):
+                    put(f"upcoming:{key}", "upcoming", {"data": j.get("data")}); ST["upcoming"] = key
+                else:
+                    ST["upcoming_err"] = str(j)[:200]
+        except Exception as e:
+            ST["upcoming_err"] = str(e)[:200]
+        time.sleep(6 * 3600)
+
 def loop():
     time.sleep(120)
     if not KEY:
@@ -150,3 +184,5 @@ def tok_dump():
 
 if ON:
     threading.Thread(target=loop, daemon=True).start()
+if UPC:
+    threading.Thread(target=upcoming_loop, daemon=True).start()

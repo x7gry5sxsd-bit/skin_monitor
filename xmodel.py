@@ -32,7 +32,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xmodel v1.2 · 06.12"
+VERSION = "xmodel v1.3 · 06.12"
 ON = env("XMD_ON", "1") == "1"
 TG_ON = env("XMD_TG", "1") == "1"
 TG_MAX = int(env("XMD_TG_MAX", "10"))
@@ -448,6 +448,94 @@ def from_korea():
         add_fc(c, lib["kind"], lib["thr"], lib["h"], lib["p"], "памп_корея", "база", lib["mech"], lib["falsify"], hist=lib["hist"],
                clim=lib["clim"], t_start=max(t0, int(time.time())))
 
+# (v1.3) Календарь разлоков Tokenomist (data/tokenomist/events.json.gz + обновление xtok в конце месяца) — только журнал.
+# История (журнал, блок T): крупный разлок фондов/команды (≥100% суточного оборота Gate) — за 3 дня до разлока монета отстала
+# от рынка в 69% (64 события, не доказано: p=0,157); через 7–14 дней после — в 59% (t −2,85, разведка). Прогнозы пишутся
+# категориями «разлок-до» и «разлок-после», алертов нет — проверка вперёд.
+UNL = {"t": 0, "ev": []}
+
+def load_unlocks():
+    import gzip
+    out = []
+    try:
+        f = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "tokenomist", "events.json.gz")
+        srcs = [json.load(gzip.open(f, "rt"))]
+        try:
+            r = xpaper.q("SELECT js FROM tok_raw WHERE kind = 'upcoming' ORDER BY t DESC LIMIT 1", fetch=True)
+            if r: srcs.append({"up:": {"data": json.loads(r[0][0]).get("data") or []}})
+        except Exception:
+            pass
+        FTN = ("Private Investors", "Public Investors", "Founder / Team")
+        for blob in srcs:
+            for k, v in blob.items():
+                for e in v.get("data") or []:
+                    c = (k.split(":", 1)[1] if k.startswith("ev:") else str(e.get("tokenSymbol") or "")).upper()
+                    br = (e.get("cliffUnlocks") or {}).get("allocationBreakdown") or []
+                    if {b.get("unlockPrecision") for b in br} & {"month", "quarter", "year"}: continue
+                    amt = sum(float(b.get("cliffAmount") or 0) for b in br if b.get("standardAllocationName") in FTN)
+                    if amt <= 0: continue
+                    t = int(dt.datetime.fromisoformat(e["unlockDate"].replace("Z", "+00:00")).timestamp())
+                    if t > time.time() - 15 * 86400: out.append((c, t, amt))
+    except Exception:
+        log.exception("xmodel unlocks")
+    UNL["ev"] = sorted(set(out), key=lambda x: x[1]); UNL["t"] = time.time()
+
+def from_unlocks():
+    if time.time() - UNL["t"] > 6 * 3600: load_unlocks()
+    now = time.time()
+    for c, t, amt in UNL["ev"]:
+        if c not in PX["px"]: continue
+        v24 = PX["vol"].get(c, 0)
+        if v24 < 3e5 or amt * PX["px"][c] / v24 < 1.0: continue
+        th = t // 3600 * 3600
+        if 0 <= now - (th - 72 * 3600) < 3600:
+            add_fc(c, "lt", 0.0, 72, 0.69, "разлок-до", "база", "крупный разлок фондов/команды через 3 дня (≥ суточного оборота Gate)",
+                   "монета не отстаёт от рынка до разлока", hist="64 разлока 12.2025–12.2026: отстала в 69% (не доказано, p=0,157)",
+                   clim=0.5, alert=False, extra={"разлок": lt(t)})
+        if 0 <= now - (th + 168 * 3600) < 3600:
+            add_fc(c, "lt", 0.0, 168, 0.59, "разлок-после", "база", "через неделю после крупного разлока продажи продолжаются",
+                   "монета обгоняет рынок неделю спустя", hist="64 разлока: отстала в 59% на неделе +7…+14 дн. (разведка, t −2,85)",
+                   clim=0.5, alert=False, extra={"разлок": lt(t)})
+
+def unlock_soon(coin, days=3):
+    """Есть ли крупный разлок фондов/команды по монете в ближайшие N дней (для защиты лонгов)."""
+    now = time.time()
+    return any(c == coin and 0 < t - now < days * 86400 for c, t, _ in UNL["ev"])
+
+# (06.12) Бумага вперёд, без торговли: пара «лонг низкой инфляции / шорт высокой» по графику выпуска Tokenomist
+# (data/tokenomist/infl_weeks.json.gz: выпуск на неделю вперёд и разлочено на начало недели). Раз в неделю (понедельник 00:xx UTC)
+# — верхняя и нижняя пятые по инфляции среди перпов Gate с оборотом ≥ $0,3M; итог через неделю, после издержек 0,3% на ногу.
+# На истории (12 мес.) ❌ — проверяем на новых данных через 2–3 месяца, на старых не подгоняем.
+IW = {}
+
+def infl_pair(now):
+    import gzip
+    if not IW:
+        try:
+            IW.update(json.load(gzip.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "tokenomist", "infl_weeks.json.gz"), "rt")))
+        except Exception:
+            log.exception("xmodel infl"); IW["_"] = {}
+    g = time.gmtime(now)
+    ws = int(now) // 86400 * 86400 - ((g.tm_wday) * 86400)              # понедельник этой недели, 00:00 UTC
+    P_ = L.setdefault("ipair", {"open": None, "done": []})
+    o = P_.get("open")
+    if o and now >= o["t"] + 7 * 86400 - 600:
+        px = PX["px"]
+        lo = [px[c] / v - 1 for c, v in o["long"].items() if c in px and v]; hi = [px[c] / v - 1 for c, v in o["short"].items() if c in px and v]
+        if lo and hi:
+            P_["done"].append({"t": o["t"], "pnl": round(sum(lo) / len(lo) - sum(hi) / len(hi) - 0.006, 4), "n": [len(lo), len(hi)]})
+            P_["done"] = P_["done"][-120:]
+        P_["open"] = o = None
+    if o is None and 0 <= now - ws < 3 * 3600:
+        rows = []
+        for c, wk in IW.items():
+            x = wk.get(str(ws)) if isinstance(wk, dict) else None
+            if not x or c not in PX["px"] or PX["vol"].get(c, 0) < 3e5 or x[1] <= 0: continue
+            rows.append((x[0] / x[1], c))
+        if len(rows) >= 20:
+            rows.sort(); k = len(rows) // 5
+            P_["open"] = {"t": ws, "long": {c: PX["px"][c] for _, c in rows[:k]}, "short": {c: PX["px"][c] for _, c in rows[-k:]}}
+
 def from_calendar():
     try:
         import xnews
@@ -517,6 +605,10 @@ def step(now):
     PX["px"], PX["vol"] = px, vol
     with LOCK:
         from_news(); from_korea(); from_calendar()
+        try: infl_pair(time.time())
+        except Exception: log.exception("xmodel infl_pair")
+        try: from_unlocks()
+        except Exception: log.exception("xmodel from_unlocks")
         step_journal(px); weekly(now)
 
 def loop():
@@ -543,6 +635,8 @@ def model_page():
     if not ok(): return "forbidden", 403
     return jsonify({"версия": VERSION, "итог": stats(), "калибровка": calibration(), "выкл": L.get("off"),
                     "открытые": L["fc"], "сверенные": {k: v[-int(request.args.get("n", 20)):] for k, v in L["done_by"].items()}, "ошибка": L.get("err"), "ии_ошибка": L.get("ai_err"),
+                    "пара_инфляции": {"открыта": bool((L.get("ipair") or {}).get("open")), "недель": len((L.get("ipair") or {}).get("done", [])),
+                                     "сумма_%": round(sum(d["pnl"] for d in (L.get("ipair") or {}).get("done", [])) * 100, 2)},
                     "гипотезы": "ИИ" if (AI_ON and AI_KEY) else "правила (XMD_AI=0)", "правила": {f"{k[0]}:{k[1]:+d}": v[:4] for k, v in RULES.items()}})
 
 @mm.app.route("/model/brief")
