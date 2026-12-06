@@ -219,6 +219,14 @@ def loop():
 def ok():
     return request.args.get("t") == mm.STATS_TOKEN
 
+def news_line():
+    try:
+        import xnews
+        m = xnews.mood(24)
+        return f"Новости за сутки (справочно, не проверено): {m['вывод']} ({m['оценка']:+}, {m['новостей']} шт.).\n"
+    except Exception:
+        return ""
+
 def brief():
     c = current()
     if not c: return f"{VERSION}: режим ещё не посчитан" + (f" (ошибка: {L.get('err')})" if L.get("err") else "")
@@ -229,6 +237,7 @@ def brief():
     return (f"{VERSION}. Сейчас ({lt(c['t'])}): {c['режим']} · ширина {c['ширина']} ({c['монет']} монет) · BTC выше 7-дн. средней: {'да' if c['btc_выше_7д'] else 'нет'}.\n"
             f"Подтверждённый режим ({CONFIRM_H} ч подряд): {L.get('conf') or 'ещё нет'}" + (f" с {lt(L['conf_t'])}" if L.get("conf_t") else "") + ".\n"
             f"За 7 дней (часов): " + ", ".join(f"{k}: {v}" for k, v in cnt.items()) + ".\n"
+            + news_line() +
             f"Бумажные лонги 🧪: открыто {len(L.get('longs', []))}; итог " + (json.dumps(longs_summary(), ensure_ascii=False) or "—"))
 
 @mm.app.route("/regime")
