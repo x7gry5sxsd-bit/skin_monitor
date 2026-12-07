@@ -117,6 +117,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xtrend не загрузился")
 try:
+    import xcompass  # 🧭 компас: направление только там, где есть проверенное преимущество, сверка 24/72 ч; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xcompass не загрузился")
+try:
     import xann  # бумага «вход на анонсе листинга»: лонг Gate по анонсам Upbit/Bithumb/Binance/OKX/Bitget, сетка тейков; ничего не торгует
 except Exception:
     logging.getLogger("tm").exception("xann не загрузился")
