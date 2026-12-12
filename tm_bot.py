@@ -8,6 +8,10 @@ import psycopg2
 from flask import jsonify, request
 import mm_scanner as mm     # сканер работает в этом же процессе; берём у него app, db и tg
 try:
+    import xsys      # 🩺 диагностика перезапусков: причина прошлого конца процесса, память, упавшие потоки (/sys)
+except Exception:
+    logging.getLogger("tm").exception("xsys не загрузился")
+try:
     import xarb       # сканер межбиржевых окон + радар
 except Exception:
     logging.getLogger("tm").exception("xarb не загрузился")

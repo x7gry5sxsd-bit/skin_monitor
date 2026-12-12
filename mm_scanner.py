@@ -38,17 +38,95 @@ S.headers.update({"User-Agent": "Mozilla/5.0 uspex-mm", "Accept-Encoding": "br, 
 STATE = {"src": {}, "hist": {}, "hist_ts": {}, "last_scan": 0, "last_counts": {},
          "funnel": {}, "probe": {}, "last_report": 0}
 
+# ───── Telegram: очередь с повторами и журнал доставки (12.12) ─────
+#   Раньше: один запрос, при ошибке сообщение терялось молча (сбой сети, 429 «слишком часто», текст > 4096 знаков).
+#   Теперь tg() кладёт текст в очередь и сразу возвращается (живые модули не ждут сеть); отдельный поток шлёт по порядку,
+#   режет длинные тексты, повторяет до 5 раз (429 — ждёт retry_after), пишет каждый итог в журнал TG_LOG (/alerts).
+import collections, queue as _queue
+TG_MAX = 4000
+TG_Q = _queue.Queue(maxsize=1000)
+TG_LOG = collections.deque(maxlen=300)
+TG_STAT = {"в_очередь": 0, "доставлено": 0, "не_доставлено": 0, "очередь_полна": 0, "нет_настроек": 0, "старт": int(time.time())}
+_TG_THREAD = {"t": None}
+_TG_LOCK = threading.Lock()
+
+def _chunks(text):
+    text = str(text)
+    if len(text) <= TG_MAX:
+        return [text]
+    out, cur = [], ""
+    for line in text.split("\n"):
+        while len(line) > TG_MAX:
+            if cur: out.append(cur); cur = ""
+            out.append(line[:TG_MAX]); line = line[TG_MAX:]
+        if len(cur) + len(line) + 1 > TG_MAX:
+            out.append(cur); cur = line
+        else:
+            cur = f"{cur}\n{line}" if cur else line
+    if cur: out.append(cur)
+    return out
+
+def tg_send(text, tries=5):
+    """Синхронная отправка одного куска с повторами. → (ok, message_id или None, причина)."""
+    why = None
+    for k in range(tries):
+        try:
+            r = requests.post(f"https://api.telegram.org/bot{TG_TOKEN}/sendMessage",
+                              json={"chat_id": TG_CHAT, "text": text, "disable_web_page_preview": True}, timeout=15)
+            if r.status_code == 200:
+                return True, (r.json().get("result") or {}).get("message_id"), None
+            why = f"HTTP {r.status_code}: {r.text[:150]}"
+            if r.status_code == 429:
+                wait = float(((r.json() or {}).get("parameters") or {}).get("retry_after") or 5)
+                time.sleep(min(60, wait + 1)); continue
+            if 400 <= r.status_code < 500:
+                break                                  # ошибка запроса (чат, токен, текст) — повтор не поможет
+        except (requests.RequestException, ValueError) as e:
+            why = f"{type(e).__name__}: {str(e)[:120]}"
+        time.sleep(min(30, 2 ** k))
+    return False, None, why
+
+def _tg_record(text, ok, mid, why, queued_at):
+    TG_LOG.append({"t": int(time.time()), "ждало_с": round(time.time() - queued_at, 1), "ok": ok, "id": mid,
+                   "ошибка": why, "текст": text[:80]})
+    TG_STAT["доставлено" if ok else "не_доставлено"] += 1
+    if not ok:
+        log.error("tg НЕ ДОСТАВЛЕНО (%s): %s", why, text[:120])
+
+def _tg_worker():
+    while True:
+        text, queued_at = TG_Q.get()
+        try:
+            ok, mid, why = tg_send(text)
+            _tg_record(text, ok, mid, why, queued_at)
+        except Exception as e:                         # поток отправки не должен умирать
+            log.exception("tg worker")
+        time.sleep(0.05)
+
 def tg(text):
+    """Поставить сообщение в очередь на отправку (не блокирует)."""
     if not (TG_TOKEN and TG_CHAT):
+        TG_STAT["нет_настроек"] += 1
+        TG_LOG.append({"t": int(time.time()), "ok": False, "ошибка": "нет TG_BOT_TOKEN или TG_CHAT_ID", "текст": str(text)[:80]})
         return
-    try:
-        r = requests.post(f"https://api.telegram.org/bot{TG_TOKEN}/sendMessage",
-                          json={"chat_id": TG_CHAT, "text": text,
-                                "disable_web_page_preview": True}, timeout=10)
-        if r.status_code != 200:
-            log.error("tg HTTP %s: %s", r.status_code, r.text[:200])
-    except requests.RequestException as e:
-        log.warning("tg: %s", e)
+    with _TG_LOCK:
+        if _TG_THREAD["t"] is None or not _TG_THREAD["t"].is_alive():
+            _TG_THREAD["t"] = threading.Thread(target=_tg_worker, daemon=True, name="tg-sender"); _TG_THREAD["t"].start()
+    for part in _chunks(text):
+        try:
+            TG_Q.put_nowait((part, time.time())); TG_STAT["в_очередь"] += 1
+        except _queue.Full:
+            TG_STAT["очередь_полна"] += 1
+            log.error("tg очередь полна — сообщение потеряно: %s", part[:120])
+
+def tg_now(text):
+    """Отправить сразу и вернуть подтверждение Telegram (для проверок доставки). → [(ok, message_id, причина)]."""
+    if not (TG_TOKEN and TG_CHAT):
+        return [(False, None, "нет TG_BOT_TOKEN или TG_CHAT_ID")]
+    out = []
+    for part in _chunks(text):
+        t0 = time.time(); res = tg_send(part); _tg_record(part, *res, t0); out.append(res)
+    return out
 
 def db(sql, rows=None, fetch=False):
     conn = psycopg2.connect(DB_URL, connect_timeout=20)
@@ -208,6 +286,24 @@ def _read_only_token():
 @app.route("/")
 def health():
     return "ok"
+
+@app.route("/alerts")
+def alerts_page():
+    """Журнал доставки Telegram: сколько ушло, что не дошло и почему (?t=STATS_TOKEN или READ_TOKEN)."""
+    if not (STATS_TOKEN and request.args.get("t") == STATS_TOKEN):
+        return "forbidden", 403
+    bad = [x for x in TG_LOG if not x["ok"]]
+    return jsonify({"настроено": bool(TG_TOKEN and TG_CHAT), "счётчики": TG_STAT, "в_очереди_сейчас": TG_Q.qsize(),
+                    "поток_отправки_жив": bool(_TG_THREAD["t"] and _TG_THREAD["t"].is_alive()),
+                    "не_доставлено_последние": bad[-30:], "последние": list(TG_LOG)[-30:]})
+
+@app.route("/alerts/test")
+def alerts_test():
+    """Тест доставки: шлёт сообщение и показывает подтверждение Telegram (message_id). Только STATS_TOKEN."""
+    if not (STATS_TOKEN and request.args.get("t") == STATS_TOKEN):
+        return "forbidden", 403
+    res = tg_now(f"✅ Тест доставки алертов · {time.strftime('%d.%m %H:%M:%S', time.gmtime())} UTC")
+    return jsonify({"доставлено": all(r[0] for r in res), "telegram_message_id": [r[1] for r in res], "ошибка": [r[2] for r in res if r[2]]})
 
 @app.route("/stats")
 def stats():
