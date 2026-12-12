@@ -1,0 +1,38 @@
+name: research
+on:
+  push:
+    branches: [res]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: research
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests numpy
+      - name: run jobs
+        run: python research/run.py
+        continue-on-error: true
+      - name: publish to research-results
+        run: |
+          git config user.name "research-bot"
+          git config user.email "research-bot@users.noreply.github.com"
+          if git fetch origin research-results; then
+            git worktree add /tmp/rr FETCH_HEAD
+          else
+            git worktree add --detach /tmp/rr "$(git commit-tree 4b825dc642cb6eb9a060e54bf8d69288fbee4904 -m init)"
+          fi
+          mkdir -p research/out
+          cp -r research/out/. /tmp/rr/
+          cd /tmp/rr
+          git add -A
+          git commit -m "results ${GITHUB_SHA::7}" || echo "nothing new"
+          git push origin HEAD:refs/heads/research-results
