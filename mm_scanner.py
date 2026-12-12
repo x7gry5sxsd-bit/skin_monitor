@@ -185,6 +185,26 @@ def loop():
 
 app = Flask(__name__)
 
+# READ_TOKEN — второй ключ только для чтения отчётов (можно давать ассистенту/другим).
+# Пускает лишь GET без побочных действий; управление (close/pause/resume/test, ключи,
+# отправка в Telegram) по-прежнему только с STATS_TOKEN.
+READ_TOKEN = env("READ_TOKEN")
+_RO_DENY_LAST = {"close", "pause", "resume", "test", "ask", "keys", "dump", "myip", "config"}
+_RO_DENY_ARGS = {"tg", "go", "day"}
+
+@app.before_request
+def _read_only_token():
+    if not (READ_TOKEN and STATS_TOKEN) or request.args.get("t") != READ_TOKEN:
+        return None
+    path = request.path.rstrip("/")
+    if (request.method != "GET" or path.rsplit("/", 1)[-1] in _RO_DENY_LAST
+            or path.startswith(("/data", "/hedge")) or _RO_DENY_ARGS & set(request.args)):
+        return "forbidden (read-only token)", 403
+    args = request.args.copy()
+    args["t"] = STATS_TOKEN
+    request.args = args
+    return None
+
 @app.route("/")
 def health():
     return "ok"
