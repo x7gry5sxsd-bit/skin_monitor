@@ -1,7 +1,8 @@
 """Тесты главного моделиста xcompass без сети и базы (заглушки mm_scanner/xpaper). Ничего не торгует."""
 import math, os, random, sys, time, types, unittest
 
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+ROOT = os.path.dirname(os.path.abspath(__file__))
+if not os.path.exists(os.path.join(ROOT, "xscen.py")): ROOT = os.path.dirname(ROOT)   # тест в корне или в tests/
 sys.path.insert(0, ROOT)
 os.environ["XCP_ON"] = "0"                                 # не запускать фоновый поток
 
