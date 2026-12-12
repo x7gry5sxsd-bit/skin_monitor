@@ -1,0 +1,98 @@
+{
+ "gate_candles": {
+  "code": 200,
+  "ms": 548,
+  "bytes": 319,
+  "head": "[{\"o\":\"47998.7\",\"v\":21178895,\"t\":1797087600,\"c\":\"48081\",\"l\":\"47957.3\",\"h\":\"48268\",\"sum\":\"101907946.95972\"},{\"o\":\"48080.9\",\"v\":20535141,\"t\":1797091200,\"c\":\"47970\",\"l\":\"47901.9\",\"h\":\"48235\",\"sum\":\"98723"
+ },
+ "gate_contracts": {
+  "code": 200,
+  "ms": 443,
+  "bytes": 1295,
+  "head": "[{\"funding_rate_indicative\":\"0.0000728\",\"mark_price_round\":\"0.0001\",\"funding_offset\":0,\"in_delisting\":false,\"risk_limit_base\":\"5000\",\"interest_rate\":\"0.0003\",\"index_price\":\"0.0795\",\"order_price_round\""
+ },
+ "gate_contract_stats": {
+  "code": 200,
+  "ms": 415,
+  "bytes": 1272,
+  "head": "[{\"time\":1797091200,\"lsr_taker\":0.9511372181429587,\"lsr_account\":1.3343708929930138,\"long_liq_size\":16100,\"short_liq_size\":719,\"open_interest\":708258214,\"short_liq_usd\":3446.19576,\"mark_price\":47930.4"
+ },
+ "gate_announcements": {
+  "code": 403,
+  "ms": 149,
+  "bytes": 398,
+  "head": "<HTML><HEAD>\n<TITLE>Access Denied</TITLE>\n</HEAD><BODY>\n<H1>Access Denied</H1>\n \nYou don't have permission to access \"http&#58;&#47;&#47;www&#46;gate&#46;io&#47;api&#47;v4&#47;announcements&#63;\" on t"
+ },
+ "binance_spot_api": {
+  "code": 451,
+  "ms": 186,
+  "bytes": 224,
+  "head": "{\n  \"code\": 0,\n  \"msg\": \"Service unavailable from a restricted location according to 'b. Eligibility' in https://www.binance.com/en/terms. Please contact customer service if you believe you received t"
+ },
+ "binance_spot_api_alt": {
+  "code": 200,
+  "ms": 438,
+  "bytes": 359,
+  "head": "[[1797091200000,\"48098.38000000\",\"48252.54000000\",\"47926.48000000\",\"47987.65000000\",\"885.58959000\",1797094799999,\"42598288.72152910\",141939,\"323.20140000\",\"15545042.45700170\",\"0\"],[1797094800000,\"4798"
+ },
+ "binance_futures_api": {
+  "code": 451,
+  "ms": 163,
+  "bytes": 224,
+  "head": "{\n  \"code\": 0,\n  \"msg\": \"Service unavailable from a restricted location according to 'b. Eligibility' in https://www.binance.com/en/terms. Please contact customer service if you believe you received t"
+ },
+ "binance_archive": {
+  "code": 200,
+  "ms": 460,
+  "bytes": 44655,
+  "head": ""
+ },
+ "binance_announcements": {
+  "code": 200,
+  "ms": 177,
+  "bytes": 1152,
+  "head": "{\"code\":\"000000\",\"message\":null,\"messageDetail\":null,\"data\":{\"catalogs\":[{\"catalogId\":161,\"parentCatalogId\":null,\"icon\":\"https://public.bnbstatic.com/image/cms/content/body/202505/a6322b2e7d81faf3f65a"
+ },
+ "okx_announcements": {
+  "code": 200,
+  "ms": 288,
+  "bytes": 4951,
+  "head": "{\"code\":\"0\",\"msg\":\"\",\"data\":[{\"details\":[{\"annType\":\"announcements-delistings\",\"title\":\"OKX Announces ACE User Protection and Repurchase Plan\",\"url\":\"https://www.okx.com/en-us/help/okx-announces-ace-u"
+ },
+ "okx_candles": {
+  "code": 200,
+  "ms": 132,
+  "bytes": 265,
+  "head": "{\"code\":\"0\",\"data\":[[\"1797094800000\",\"47988.8\",\"47988.9\",\"47797.5\",\"47913.3\",\"249.8444781\",\"11964860.895051081\",\"11964860.895051081\",\"0\"],[\"1797091200000\",\"48101.2\",\"48260\",\"47924.1\",\"47988.8\",\"231.51"
+ },
+ "bybit_candles": {
+  "code": 403,
+  "ms": 180,
+  "bytes": 96,
+  "head": "{\n    error:The Amazon CloudFront distribution is configured to block access from your country\n}"
+ },
+ "telegram_web": {
+  "code": 200,
+  "ms": 643,
+  "bytes": 132950,
+  "head": "<!DOCTYPE html>\n<html>\n  <head>\n    <meta charset=\"utf-8\">\n    <title>Binance Announcements – Telegram</title>\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, minimum-scale=1"
+ },
+ "upbit": {
+  "code": 200,
+  "ms": 216,
+  "bytes": 71890,
+  "head": "[{\"market\":\"BTC-BERA\",\"korean_name\":\"베라체인\",\"english_name\":\"Berachain\"},{\"market\":\"BTC-FIL\",\"korean_name\":\"파일코인\",\"english_name\":\"Filecoin\"},{\"market\":\"BTC-SIGN\",\"korean_name\":\"사인\",\"english_name\":\"Sign\""
+ },
+ "coingecko": {
+  "code": 200,
+  "ms": 119,
+  "bytes": 34,
+  "head": "{\"gecko_says\":\"(V3) To the Moon!\"}"
+ },
+ "fng_history": {
+  "code": 200,
+  "ms": 267,
+  "bytes": 313,
+  "head": "{\n\t\"name\": \"Fear and Greed Index\",\n\t\"data\": [\n\t\t{\n\t\t\t\"value\": \"7\",\n\t\t\t\"value_classification\": \"Extreme Fear\",\n\t\t\t\"timestamp\": \"1797033600\",\n\t\t\t\"time_until_update\": \"21770\"\n\t\t},\n\t\t{\n\t\t\t\"value\": \"5\",\n\t\t"
+ }
+}
