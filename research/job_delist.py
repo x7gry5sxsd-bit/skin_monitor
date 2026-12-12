@@ -20,6 +20,11 @@ P_T — открытие 5-мин свечи, в которой вышло об�
 по времени) и показывается на проверке. Свеча, где задеты и стоп, и тейк, — стоп. Издержки 0,25% на круг; фандинг перпа Gate
 фактический, где есть, иначе оценка: шорт платит 0,05% за 8 ч. ДИ — бутстреп по объявлениям (монеты одного объявления связаны).
 Контроль: та же монета за 30 дней до объявления, то же время суток, 4 ч. Режим рынка: BTC за 7 дней до объявления.
+v2 (12.12, после первого прогона — изменения ТОЛЬКО в контроле и разрезах, правила входа/выхода не менялись):
+  · контроль для долгих удержаний: шорт 5 случайных ликвидных альткоинов БЕЗ делистинга в те же часы и на тот же срок
+    (вход A, выход как у сделки) — отделяет эффект делистинга от падения всего рынка альткоинов;
+  · незавершённые события (делистинг ещё не наступил) помечаются и в итогах «до делистинга» исключаются;
+  · по годам — и для удержания до делистинга, и для E24.
 """
 import io, json, math, os, random, re, statistics as st, time, zipfile, datetime as dt
 import requests
@@ -288,8 +293,24 @@ def summ(rows, key="net"):
             "в_плюсе_%": round(sum(x > 0 for x in xs) / len(xs) * 100), "t": round(st.mean(xs) / (sd / len(xs) ** 0.5), 2) if sd > 0 else None,
             "ДИ95_по_объявлениям_%": boot_ci(by)}
 
+PEERS = ["ADAUSDT", "XRPUSDT", "DOGEUSDT", "LINKUSDT", "DOTUSDT", "LTCUSDT", "TRXUSDT", "ATOMUSDT", "NEARUSDT", "FILUSDT",
+         "UNIUSDT", "AAVEUSDT", "ETCUSDT", "XLMUSDT", "ALGOUSDT", "VETUSDT", "SANDUSDT", "MANAUSDT", "AXSUSDT", "APEUSDT",
+         "CHZUSDT", "GALAUSDT", "EGLDUSDT", "THETAUSDT", "ICPUSDT", "FTMUSDT", "GRTUSDT", "CRVUSDT", "SNXUSDT", "ARUSDT"]
+
+def peer_short(t_in, t_out, exclude, rnd, k=5):
+    """Средний шорт k случайных ликвидных альткоинов (не из объявления) на том же отрезке — контроль рынка альтов."""
+    rs = []
+    for sym in rnd.sample([p for p in PEERS if p[:-4] not in exclude], k):
+        s = series(sym, t_in - BAR, t_out + BAR)
+        if s is None: continue
+        i, j = idx_at(s, t_in), idx_at(s, t_out - 1)
+        if i is None or j is None or j <= i: continue
+        rs.append(1 - float(s["c"][j]) / float(s["o"][i]))
+    return sum(rs) / len(rs) if rs else None
+
 def main(out):
     os.makedirs(out, exist_ok=True)
+    NOW = int(time.time() * 1000); prnd = random.Random(11)
     t_start = time.time()
     arts, ev = announcements()
     json.dump({"статей_в_каталоге": len(arts), "объявлений_о_делистинге": len(ev)}, open(f"{out}/00_counts.json", "w"), ensure_ascii=False)
@@ -336,7 +357,16 @@ def main(out):
                     g7 = [x for x in g if x[0] >= D + 7 * 86_400_000 - 3_600_000]
                     if gD and g7: path["gate_через_7_дней_после_делистинга_%"] = round((g7[0][1] / gD[0][1] - 1) * 100, 1)
             for (code, hk, stop, tp), v in ev_res.items():
-                rows.append(dict(v, ann=e["id"], coin=c, T=T, code=code, hold=hk, stop=stop, tp=tp, regime=reg, gate=bool(g)))
+                rows.append(dict(v, ann=e["id"], coin=c, T=T, code=code, hold=hk, stop=stop, tp=tp, regime=reg, gate=bool(g), done=D <= NOW))
+            for code in ("A", "E24"):                      # контроль альткоинами для долгого удержания (без стопа и тейка)
+                i = E.get(code)
+                if i is None or D > NOW: continue
+                tr = short_trade(s, i, D)
+                if not tr: continue
+                pr = peer_short(tr["t_in"], tr["t_out"], set(e["coins"]), prnd)
+                if pr is not None:
+                    rows.append({"ann": e["id"], "coin": c, "T": T, "code": f"ALT_CTRL_{code}", "hold": "до_делистинга", "stop": None, "tp": None,
+                                 "net": tr["r"] - pr, "r": tr["r"], "peer": pr, "regime": reg, "gate": bool(g), "done": True})
             rows.append({"ann": e["id"], "coin": c, "T": T, "code": "КОНТРОЛЬ", "hold": "4ч", "stop": None, "tp": None, "regime": reg,
                          "net": (ctrl["r"] - COST) if ctrl else None, "r": ctrl["r"] if ctrl else None, "gate": bool(g)})
             with open(f"{out}/02_paths.jsonl", "a") as f:
@@ -355,6 +385,7 @@ def main(out):
     for code in codes:
         for hold, dst in (("4ч", "главный_выход_4ч_стоп25"), ("до_делистинга", "главный_выход_до_делистинга_стоп25")):
             rr = sel(code, hold, 0.25, None)
+            if hold == "до_делистинга": rr = [r for r in rr if r.get("done")]
             if code.startswith("E") and hold == "4ч": continue
             sm = summ(rr)
             if sm:
@@ -369,12 +400,12 @@ def main(out):
         for hold in HOLDS:
             for stop in STOPS:
                 for tp in TPS:
-                    fit = [r for r in sel(code, hold, stop, tp) if r["T"] < cut]
+                    fit = [r for r in sel(code, hold, stop, tp) if r["T"] < cut and (hold != "до_делистинга" or r.get("done"))]
                     if len(fit) >= 15:
                         m = st.mean(r["net"] for r in fit)
                         if best is None or m > best[0]: best = (m, hold, stop, tp)
         if best:
-            test = [r for r in sel(code, best[1], best[2], best[3]) if r["T"] >= cut]
+            test = [r for r in sel(code, best[1], best[2], best[3]) if r["T"] >= cut and (best[1] != "до_делистинга" or r.get("done"))]
             res["лучшее_на_подборе_и_проверка"][code] = {"выход": {"удержание": best[1], "стоп": best[2], "тейк": best[3]},
                                                          "подбор_среднее_%": round(best[0] * 100, 2), "проверка": summ(test)}
     a4 = sel("A", "4ч", 0.25, None)
@@ -383,6 +414,16 @@ def main(out):
     for g in ("рост", "боковик", "падение"):
         res["по_режиму_A_4ч"][g] = summ([r for r in a4 if r["regime"] == g])
     res["контроль"] = summ([r for r in rows if r["code"] == "КОНТРОЛЬ"])
+    for code in ("A", "E24"):
+        cc = [r for r in rows if r["code"] == f"ALT_CTRL_{code}"]
+        res[f"сверх_случайных_альтов_{code}_до_делистинга_без_стопа"] = {
+            "делистинг_шорт": summ([dict(r, net=r["r"]) for r in cc]), "случайные_альты_шорт": summ([dict(r, net=r["peer"]) for r in cc]),
+            "разница": summ(cc)}
+    for code in ("A", "E24"):
+        rr = [r for r in sel(code, "до_делистинга", None, None) if r.get("done")]
+        res[f"по_годам_{code}_до_делистинга_без_стопа"] = {y: summ([r for r in rr if dt.datetime.utcfromtimestamp(r["T"] / 1000).year == y])
+                                                     for y in sorted({dt.datetime.utcfromtimestamp(r["T"] / 1000).year for r in rr})}
+    res["незавершённых_событий_монет"] = len({(r["ann"], r["coin"]) for r in rows if r.get("done") is False})
     res["биржа_Gate_есть_перп_A_4ч"] = summ([r for r in a4 if r["gate"]])
     res["счётчик_проверок"] = f"{len(codes)} гипотез × 4×4×4 выходов = {len(codes) * 64}; главные — 2 выхода × {len(codes)}"
     json.dump(res, open(f"{out}/03_summary.json", "w"), ensure_ascii=False, indent=1, default=str)
