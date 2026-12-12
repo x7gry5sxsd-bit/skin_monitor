@@ -121,6 +121,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xcompass не загрузился")
 try:
+    import xpsy  # 🧠 психология рынка: мир и толпа по монетам, гипотезы ПС1–ПС10 → события xbase; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xpsy не загрузился")
+try:
     import xann  # бумага «вход на анонсе листинга»: лонг Gate по анонсам Upbit/Bithumb/Binance/OKX/Bitget, сетка тейков; ничего не торгует
 except Exception:
     logging.getLogger("tm").exception("xann не загрузился")

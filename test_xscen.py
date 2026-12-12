@@ -1,7 +1,9 @@
 """Тесты сценарного движка xscen. Запуск: python3 -m unittest discover -s tests -v"""
 import math, os, random, sys, unittest
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+ROOT = os.path.dirname(os.path.abspath(__file__))
+if not os.path.exists(os.path.join(ROOT, "xscen.py")): ROOT = os.path.dirname(ROOT)   # тест в корне или в tests/
+sys.path.insert(0, ROOT)
 import xscen
 
 

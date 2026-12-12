@@ -24,6 +24,8 @@
 #     потоки           — переводы на биржи (xflow) ❌ на истории — не используется
 #     новости прочие   — xnews: после поста цена не идёт (N5–N6 ❌) — только довод
 #     стакан           — истории стакана нет (xbook выключен) — нет данных
+#     психология       — xpsy (12.12): сработавшие гипотезы ПС за 6 ч — только довод; FOMO/паника ≥ 80 — контрдовод
+#                        красной команды; снимок индексов пишется к каждому прогнозу (разбор промахов, ПС5)
 #   КРАСНАЯ КОМАНДА: устаревшие свечи → NO TRADE; аналитики спорят → NO TRADE; шорт при P(+10% за 24 ч) ≥ 0,3 — довод
 #   «риск сквиза» (только запись: на живом корейском шорте разницы пока не видно, вето не доказано); фандинг против позиции
 #   съедает ожидание → NO TRADE; один источник не считается дважды (сигнал xupbit и прогноз «памп_корея» — одна семья).
@@ -47,7 +49,7 @@ import xscen
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xcompass v2.1 · 12.12"
+VERSION = "xcompass v2.2 · 12.12"
 ON = env("XCP_ON", "1") == "1"
 N_PATHS = int(env("XCP_PATHS", "1000"))
 PMIN = float(env("XCP_PMIN", "0.55"))
@@ -130,6 +132,14 @@ def analysts(c, now, cache_d):
                         "evidence": "крупный разлок фондов/команды в ближайшие 3 дня", "skill": "отставание до разлока 69% — не доказано"})
     except Exception:
         pass
+    xp = mod("xpsy")
+    try:
+        for f in (xp.flags_for(c, now, 6) if xp else [])[:3]:
+            out.append({"name": f"психология/{f['code']}", "family": "психология", "status": "довод", "dir": f["dir"],
+                        "evidence": f"{f['name']}: " + ", ".join(f"{k} {v}" for k, v in f["v"].items()),
+                        "skill": "предрегистрация 12.12, проверка вперёд копится (/psy)"})
+    except Exception:
+        pass
     xn = mod("xnews")
     try:
         for n in (xn.coin_news(c, 24) if xn else [])[:3]:
@@ -165,6 +175,10 @@ def forecast(c, d, now, px_fund, xf_up):
     if len(B) < MIN_BARS: return None
     sc = xscen.vol_scale(B)
     A = analysts(c, now, d)
+    try:
+        psy = mod("xpsy").coin_view(c) if mod("xpsy") else None
+    except Exception:
+        psy = None
     px, fund = px_fund.get(c, (cl[-1], 0.0))
     res = {}
     for H, cfg in HOR.items():
@@ -192,6 +206,10 @@ def forecast(c, d, now, px_fund, xf_up):
             counter.append(f"риск сквиза: модельер даёт P(+10% за 24 ч) = {sq:.2f}")
         if fund > 0.001: counter.append(f"фандинг +{fund * 100:.3f}%/8 ч: лонги платят, толпа в лонге")
         if fund < -0.001: counter.append(f"фандинг {fund * 100:.3f}%/8 ч: шорты платят, толпа в шорте")
+        if psy:
+            if 1 in dirs and (psy.get("fomo") or 0) >= 80: counter.append(f"психология: FOMO {psy['fomo']} — толпа уже в азарте, покупатели могут закончиться")
+            if -1 in dirs and (psy.get("panic") or 0) >= 80: counter.append(f"психология: паника {psy['panic']} — продажи могли выдохнуться")
+            if psy.get("перегруз"): counter.append(f"психология: перегруз {psy['перегруз']} (толпа у края своей недели) — риск выноса стопов")
         for a in A:
             if a["status"] != "проверено" and a.get("dir") and dirs and a["dir"] not in dirs:
                 counter.append(f"{a['name']} против: {a['evidence']}")
@@ -229,7 +247,7 @@ def forecast(c, d, now, px_fund, xf_up):
             "model_agreement": round(len(ver) / max(1, len([a for a in A if a.get("dir")])), 2) if A else None,
             "historical_skill": "; ".join(a["skill"] for a in A if a["status"] == "проверено" and H in a.get("h", ())) or None,
             "expected_value_after_costs": chosen["ev"] if chosen else None,
-            "funding_8h_%": round(fund * 100, 4), "price": px, "vol_scale": round(sc, 2),
+            "funding_8h_%": round(fund * 100, 4), "price": px, "vol_scale": round(sc, 2), "psychology": psy,
             "_clim": {"up": round(cm["up"], 3), "down": round(cm["down"], 3)}}
     return res
 
@@ -322,6 +340,8 @@ def step():
         for hk, f in fc.items():
             rec = {"c": c, "t": now, "t0": t_h + 3600, "H": int(hk[:-1]), "dec": f["decision"],
                    "p": [f["probabilities"]["up"], f["probabilities"]["down"]], "pc": [f["_clim"]["up"], f["_clim"]["down"]]}
+            ps = f.get("psychology")
+            if ps: rec["psy"] = [ps.get("fomo"), ps.get("panic"), ps.get("толпа_к_неделе")]   # для разбора промахов (ПС5)
             if f["decision"] != "NO TRADE":
                 if not any(x["c"] == c and x["H"] == rec["H"] and x["dec"] == rec["dec"] and now - x["t"] < rec["H"] * 3600 for x in L["fc"][-400:]):
                     L["fc"].append(rec)

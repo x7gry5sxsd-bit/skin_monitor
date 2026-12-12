@@ -3,7 +3,8 @@
 (на случайном блуждании навык направления не может быть заметно > 0), а намеренная утечка ловится."""
 import os, sys, unittest
 
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+ROOT = os.path.dirname(os.path.abspath(__file__))
+if not os.path.exists(os.path.join(ROOT, "xscen.py")): ROOT = os.path.dirname(ROOT)   # тест в корне или в tests/
 sys.path.insert(0, os.path.join(ROOT, "research")); sys.path.insert(0, ROOT)
 try:
     import numpy as np
