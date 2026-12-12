@@ -485,6 +485,51 @@ def myip():
         ip = f"ошибка {type(e).__name__}"
     return ip, 200, {"Content-Type": "text/plain; charset=utf-8"}
 
+_ALL_SKIP_LAST = {"close", "pause", "resume", "test", "ask", "keys", "dump", "myip", "config", "all", "report"}
+_ALL_TEXT = ["/itog", "/health", "/xarb", "/balance", "/hunt", "/radar", "/onchain", "/shopp",
+             "/tga/status", "/tok/status", "/model/free", "/stats"]   # модули без /brief
+
+@mm.app.route("/all")
+def all_report():
+    """Все модули одной страницей + проверка всех ссылок (код ответа, время). Ничего не меняет.
+    ?links=0 — без проверки ссылок (быстрее)."""
+    if not authed():
+        return "forbidden", 403
+    tok = request.args.get("t")
+    cl = mm.app.test_client()
+    rules = sorted({r.rule for r in mm.app.url_map.iter_rules()
+                    if "GET" in r.methods and "<" not in r.rule and r.rule.startswith("/") and r.rule != "/"
+                    and r.rule.rsplit("/", 1)[-1] not in _ALL_SKIP_LAST
+                    and not r.rule.startswith(("/data", "/hedge"))})
+    want = [r for r in rules if r.endswith("/brief")] + [r for r in _ALL_TEXT if r in rules]
+    check = rules if request.args.get("links") != "0" else want
+    got, bad = {}, []
+    for r in check:
+        t0 = time.time()
+        try:
+            resp = cl.get(r, query_string={"t": tok})
+            code, body = resp.status_code, resp.get_data(as_text=True)
+        except Exception as e:
+            code, body = 500, f"{type(e).__name__}: {e}"
+        ms = int((time.time() - t0) * 1000)
+        got[r] = (code, ms, body)
+        if code != 200 or ms > 10000:
+            bad.append(r)
+    L = [f"ВСЕ МОДУЛИ {datetime.now(TZ).strftime('%d.%m %H:%M')} · страниц проверено {len(check)}, "
+         f"с ошибкой или >10 с: {len(bad)}"]
+    for r in bad:
+        c, ms, b = got[r]
+        L.append(f"  ⚠️ {r} → {c}, {ms} мс: {b[:200].strip()}")
+    for r in want:
+        c, ms, b = got[r]
+        b = b.strip()
+        if len(b) > 3000:
+            b = b[:3000] + " …(обрезано)"
+        L += ["", f"===== {r}  [{c}, {ms} мс]", b]
+    L += ["", "===== ПРОВЕРКА ССЫЛОК (маршрут → код, мс, размер)"]
+    L += [f"{r} → {got[r][0]}, {got[r][1]}, {len(got[r][2])}" for r in check]
+    return "\n".join(L), 200, {"Content-Type": "text/plain; charset=utf-8"}
+
 if env("TM_ON", "0") == "1":                       # скины выключены (05.11); TM_ON=1 — включить бот rust.tm
     threading.Thread(target=loop, daemon=True).start()
 
