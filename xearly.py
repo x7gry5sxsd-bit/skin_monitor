@@ -228,7 +228,7 @@ def early_page():
 def early_brief():
     if not ok(): return "forbidden", 403
     with LOCK:
-        txt = brief() if L.get("loaded") else "ещё загружается"
+        txt = brief() if L.get("loaded") else ("ещё загружается" if ON else "выключен (XER_ON=0)")
     return txt, 200, {"Content-Type": "text/plain; charset=utf-8"}
 
 if ON:

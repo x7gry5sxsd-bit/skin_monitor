@@ -182,7 +182,7 @@ def okxl_page():
 def okxl_brief():
     if not ok(): return "forbidden", 403
     with LOCK:
-        txt = brief() if L.get("loaded") else "ещё загружается"
+        txt = brief() if L.get("loaded") else ("ещё загружается" if ON else "выключен (XOK_ON=0)")
     if request.args.get("tg") == "1": say(txt)
     return txt, 200, {"Content-Type": "text/plain; charset=utf-8"}
 

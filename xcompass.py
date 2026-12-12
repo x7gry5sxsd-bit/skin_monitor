@@ -24,16 +24,20 @@
 #     потоки           — переводы на биржи (xflow) ❌ на истории — не используется
 #     новости прочие   — xnews: после поста цена не идёт (N5–N6 ❌) — только довод
 #     стакан           — истории стакана нет (xbook выключен) — нет данных
-#   КРАСНАЯ КОМАНДА: устаревшие свечи → NO TRADE; аналитики спорят → NO TRADE; шорт при P(+10% за 24 ч) ≥ 0,3 — риск
-#   сквиза → NO TRADE, если нет проверенного события; фандинг против позиции съедает ожидание → NO TRADE; один источник
-#   не считается дважды (сигнал xupbit и прогноз модельера «памп_корея» — одна семья).
+#   КРАСНАЯ КОМАНДА: устаревшие свечи → NO TRADE; аналитики спорят → NO TRADE; шорт при P(+10% за 24 ч) ≥ 0,3 — довод
+#   «риск сквиза» (только запись: на живом корейском шорте разницы пока не видно, вето не доказано); фандинг против позиции
+#   съедает ожидание → NO TRADE; один источник не считается дважды (сигнал xupbit и прогноз «памп_корея» — одна семья).
+#   АУДИТ 12.12 (v2.1): сдвиг аналитика действует только на измеренном горизонте (делистинг −7% — только 24 ч, на 72 ч не
+#   продолжается и не «проверено»; Корея — своя доля для 24 ч и 72 ч, сигнал «проверено» только первые 3 ч); зерно путей
+#   своё у каждой монеты; общий генератор random процесса не трогаю; монеты с < 600 свечей — как в проверке — не считаю.
+#   Проверено на истории только 24 ч (вероятности величины, смесь с климатологией); 72 ч и сдвиги аналитиков в движке — нет.
 #   РЕШЕНИЕ: LONG/SHORT только если ожидание сделки после издержек (тейк/стоп по первому касанию в путях, 0,25% + фандинг) > 0
 #   и вероятность выбранного направления ≥ XCP_PMIN (0,55). Иначе NO TRADE с причиной.
 #   СВЕРКА: каждое решение LONG/SHORT и выборка NO TRADE сверяются по часовым свечам кеша: исход 3 классов (Брайер, logloss
 #   против климатологии), попадание направления, фактический результат сделки с теми же тейком/стопом и издержками.
 #   «confidence_calibration» станет «verified» только после ≥30 сверок с навыком > 0.
 #   Страницы (?t=STATS_TOKEN): /compass, /compass/coin?c=BTC, /compass/skill, /compass/brief. XCP_ON=0 — выключить.
-import os, sys, time, json, math, random, threading, logging, statistics
+import os, sys, time, json, math, random, threading, logging, statistics, zlib
 import requests
 from flask import jsonify, request
 import mm_scanner as mm
@@ -43,13 +47,17 @@ import xscen
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xcompass v2 · 07.12"
+VERSION = "xcompass v2.1 · 12.12"
 ON = env("XCP_ON", "1") == "1"
 N_PATHS = int(env("XCP_PATHS", "1000"))
 PMIN = float(env("XCP_PMIN", "0.55"))
 COST = 0.0025
 W_MIX = 0.5                                    # доля движка в смеси с климатологией (выбрано на подборе, 07.12)
 HOR = {24: {"band": 0.02, "tp": 0.05, "sl": 0.03}, 72: {"band": 0.03, "tp": 0.08, "sl": 0.05}}
+KR_FRESH = 3 * 3600                            # корейский сигнал «проверено» только первые 3 ч: история мерила ход от сигнала
+MIN_BARS = 600                                 # как в research/sc_val.py: меньше свечей — движок не проверялся
+VALIDATED = {24: "24 ч: вероятности величины (смесь 50/50 с климатологией) проверены на истории 07.12; сдвиги аналитиков — нет",
+             72: "72 ч: движок на истории НЕ проверялся (порог 3%, тейк 8%/стоп 5%) — только сверка вперёд"}
 GATE = "https://api.gateio.ws/api/v4/futures/usdt"
 log = logging.getLogger("xcompass")
 L = {}
@@ -90,16 +98,21 @@ def analysts(c, now, cache_d):
     out = []
     for s in mL("xupbit").get("pump_sig") or []:
         if s.get("coin") == c and now - s.get("t", 0) < 24 * 3600 and "пропуск" not in str(s.get("state", "")):
-            out.append({"name": "поведение/Корея", "family": "корея", "status": "проверено", "dir": -1, "h": (24, 72),
-                        "tilt": ("p", 0.60, 0.05, 24), "evidence": "корейский памп: розница переплачивает на Upbit/Bithumb, перп Gate догоняет вниз",
-                        "skill": "148 сигналов 07–11.2026: отстаёт >5% за 24 ч в 60% (база 12%)"})
+            fresh = now - s.get("t", 0) <= KR_FRESH
+            out.append({"name": "поведение/Корея", "family": "корея", "status": "проверено" if fresh else "довод", "dir": -1,
+                        "h": (24, 72), "tilt": ("p", {24: 0.60, 72: 0.69}, 0.05),
+                        "evidence": "корейский памп: розница переплачивает на Upbit/Bithumb, перп Gate догоняет вниз"
+                                    + ("" if fresh else f" (сигналу {(now - s.get('t', 0)) / 3600:.0f} ч — ход уже частично прошёл)"),
+                        "skill": "148 сигналов 07–11.2026: отстаёт от рынка >5% за 24/72 ч в 60%/69% (база 12%/24%); "
+                                 "в движке — как падение >5% (приближение: относительный ход ≠ абсолютный)"})
             break
     for p in mL("xbdl").get("open") or []:
         if p.get("c") != c: continue
         if not p.get("src"):
-            out.append({"name": "новости/делистинг", "family": "делистинг", "status": "проверено", "dir": -1, "h": (24, 72),
+            out.append({"name": "новости/делистинг", "family": "делистинг", "status": "проверено", "dir": -1, "h": (24,),
                         "tilt": ("m", -0.07, 24), "evidence": "делистинг Binance: вынужденные продажи держателей",
-                        "skill": "52 монеты с перпом Gate 2022–2026: −7,4% за 4 ч, в плюсе 79%"})
+                        "skill": "52 монеты с перпом Gate 2022–2026: −7,4% за 4 ч, в плюсе 79%, устойчиво к удержанию 2–24 ч; "
+                                 "72 ч не проверялось"})
         else:
             out.append({"name": f"новости/{p.get('src')}", "family": "делистинг", "status": "довод", "dir": -1,
                         "evidence": f"бумага xbdl ({p.get('src')}): {str(p.get('title', ''))[:80]}", "skill": "не доказано — копим вперёд"})
@@ -127,15 +140,19 @@ def analysts(c, now, cache_d):
     return out
 
 def tilt_drift(B, scale, t, H):
+    """→ (лог-сдвиг за час, сколько часов действует). «p»: доля события на ЭТОМ горизонте из журнала; «m»: средний ход
+    за измеренные h0 часов — после h0 сдвиг не продолжается (12.12: раньше −7%/24 ч превращались в −19,6% за 72 ч)."""
     if t[0] == "p":
-        _, p, thr, h0 = t
-        return xscen.calibrate_drift(B, h0, scale, p, thr, side=-1, n=500)
+        _, ps, thr = t
+        p = ps.get(H)
+        if p is None: return 0.0, 0
+        return xscen.calibrate_drift(B, H, scale, p, thr, side=-1, n=500), H
     _, m, h0 = t
-    return math.log(1 + m) / h0
+    return math.log(1 + m) / h0, min(h0, H)
 
 # ───────────── прогноз по монете ─────────────
 def clim(cl, H, band):
-    w = [cl[k + H] / cl[k] - 1 for k in range(0, len(cl) - H, 3)]
+    w = [cl[k + H] / cl[k] - 1 for k in range(0, len(cl) - H)]          # шаг 1 — как в проверке на истории
     if not w: return None
     return {"up": sum(x > band for x in w) / len(w), "down": sum(x < -band for x in w) / len(w),
             "big": sum(abs(x) >= 0.05 for x in w) / len(w)}
@@ -145,6 +162,7 @@ def forecast(c, d, now, px_fund, xf_up):
     stale = int(now) // 3600 * 3600 - d["t"][-1] > 2 * 3600
     o, h, l, cl = list(d["o"]), list(d["h"]), list(d["l"]), list(d["c"])
     B = xscen.demean(xscen.bars(o, h, l, cl))
+    if len(B) < MIN_BARS: return None
     sc = xscen.vol_scale(B)
     A = analysts(c, now, d)
     px, fund = px_fund.get(c, (cl[-1], 0.0))
@@ -152,12 +170,13 @@ def forecast(c, d, now, px_fund, xf_up):
     for H, cfg in HOR.items():
         ver = [a for a in A if a["status"] == "проверено" and H in a.get("h", ())]
         dirs = {a["dir"] for a in ver}
-        drift = 0.0; why_drift = None
+        drift = 0.0; dh = 0; why_drift = None
         if len(dirs) == 1:
-            best = max(ver, key=lambda a: abs(tilt_drift(B, sc, a["tilt"], H)))
-            drift = tilt_drift(B, sc, best["tilt"], H); why_drift = best["name"]
+            tl = [(tilt_drift(B, sc, a["tilt"], H), a["name"]) for a in ver]
+            (drift, dh), why_drift = max(tl, key=lambda x: abs(x[0][0] * x[0][1]))
+        seed = zlib.crc32(f"{c}|{int(now // 3600)}|{H}".encode())      # своё зерно у монеты: ошибки монет одного часа не связаны
         sim = xscen.simulate(B, N_PATHS, H, sc, drift, {"L": (cfg["tp"], cfg["sl"], 1), "S": (cfg["tp"], cfg["sl"], -1)},
-                             seed=int(now // 3600) + H)
+                             seed=seed, drift_hours=dh)
         if sim is None: continue
         ends, tc = sim
         s = xscen.summarize(ends, cfg["band"]); cm = clim(cl, H, cfg["band"]) or {"up": s["up"], "down": s["down"], "big": s["p_up5"] + s["p_dn5"]}
@@ -179,9 +198,7 @@ def forecast(c, d, now, px_fund, xf_up):
         decision = "NO TRADE"; reason = "нет проверенного преимущества по направлению"
         if not veto and len(dirs) == 1:
             dd = dirs.pop(); ev = evL if dd > 0 else evS; pdir = up if dd > 0 else dn
-            if dd < 0 and sq >= 0.3 and why_drift == "тренд":
-                reason = "красная команда: риск сквиза"
-            elif ev["ev"] <= 0:
+            if ev["ev"] <= 0:
                 reason = f"ожидание после издержек {ev['ev'] * 100:+.2f}% ≤ 0"
             elif pdir < PMIN:
                 reason = f"вероятность направления {pdir:.2f} < {PMIN}"
@@ -200,7 +217,8 @@ def forecast(c, d, now, px_fund, xf_up):
             "p_up10": s["p_up10"], "p_dn10": s["p_dn10"],
             "levels": {"тейк_%": cfg["tp"] * 100, "стоп_%": cfg["sl"] * 100,
                        "лонг": evL, "шорт": evS},
-            "scenario_count": N_PATHS, "scenario_engine_version": "xscen v1 (блочный бутстреп 6 ч, ewma, смесь 50/50)",
+            "scenario_count": N_PATHS, "scenario_engine_version": "xscen v1.1 (блочный бутстреп 6 ч, ewma, смесь 50/50)",
+            "engine_validation": VALIDATED[H],
             "confidence_calibration": calib_status(),
             "evidence": [f"{a['name']}: {a['evidence']} ({a['skill']})" for a in A if a["status"] == "проверено" and H in a.get("h", ())],
             "counter_evidence": counter + [f"{a['name']} (не доказано): {a['evidence']}" for a in A if a["status"] != "проверено"],
@@ -234,7 +252,7 @@ def calib_status():
 def realized(d, t0, H, tp, sl, side):
     """По часовым свечам кеша: доходность за H ч от открытия часа прогноза и исход сделки с тейком/стопом."""
     ts = list(d["t"]); i = next((k for k, x in enumerate(ts) if x >= t0), None)
-    if i is None or i + H >= len(ts) or ts[i + H] - ts[i] != H * 3600: return None
+    if i is None or ts[i] != t0 or i + H >= len(ts) or ts[i + H] - ts[i] != H * 3600: return None
     o = d["o"][i]; trade = None
     for j in range(i, i + H):
         if side > 0:
@@ -310,8 +328,8 @@ def step():
             else:
                 nt_pool.append(rec)
         time.sleep(0.02)                         # не держать процессор подряд — живым модулям нужен свой квант
-    random.seed(int(now // 3600))
-    L["fc"].extend(random.sample(nt_pool, min(10, len(nt_pool))))   # выборка NO TRADE — для калибровки вероятностей
+    rng = random.Random(int(now // 3600))       # свой генератор: общий random процесса (контроль xshortp, xfree…) не трогаю
+    L["fc"].extend(rng.sample(nt_pool, min(10, len(nt_pool))))   # выборка NO TRADE — для калибровки вероятностей
     L["view"] = view; L["t_run"] = now
     L["now"] = {c: {h: {"decision": v["decision"], "reason": v["reason"]} for h, v in fc.items() if v["decision"] != "NO TRADE"}
                 for c, fc in view.items() if any(v["decision"] != "NO TRADE" for v in fc.values())}

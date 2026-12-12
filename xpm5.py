@@ -216,7 +216,7 @@ def pm5_page():
 @mm.app.route("/pm5/brief")
 def pm5_brief():
     if not ok(): return "forbidden", 403
-    with LOCK: txt = brief() if L.get("loaded") else "ещё загружается"
+    with LOCK: txt = brief() if L.get("loaded") else ("ещё загружается" if ON else "выключен (XP5_ON=0)")
     return txt, 200, {"Content-Type": "text/plain; charset=utf-8"}
 
 if ON:
