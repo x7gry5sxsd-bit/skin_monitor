@@ -469,6 +469,8 @@ def ok():
 def pmpaper_page():
     if not ok():
         return "forbidden", 403
+    if not L.get("loaded"):                         # 12.12: раньше KeyError 'bets' → 500, пока модуль выключен или грузится
+        return jsonify({"версия": VERSION, "состояние": "ещё загружается" if ON else "выключен (XPP_ON=0)"})
     with LOCK:
         return jsonify({"версия": VERSION, "итог": stats(), "последний_проход": L.get("last"),
                         "настройки": {"часов_до_закрытия": HOURS, "мин_EV_%": MIN_EV * 100, "мин_перевес_пп": MIN_GAP * 100,
@@ -507,7 +509,7 @@ def pmpaper_brief():
     if not ok():
         return "forbidden", 403
     with LOCK:
-        txt = brief() if L.get("loaded") else "ещё загружается"
+        txt = brief() if L.get("loaded") else ("ещё загружается" if ON else "выключен (XPP_ON=0)")
     if request.args.get("tg") == "1":
         say(txt)
     return txt, 200, {"Content-Type": "text/plain; charset=utf-8"}

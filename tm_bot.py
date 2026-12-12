@@ -485,7 +485,8 @@ def myip():
         ip = f"ошибка {type(e).__name__}"
     return ip, 200, {"Content-Type": "text/plain; charset=utf-8"}
 
-_ALL_SKIP_LAST = {"close", "pause", "resume", "test", "ask", "keys", "dump", "myip", "config", "all", "report"}
+_ALL_SKIP_LAST = {"close", "pause", "resume", "test", "ask", "keys", "dump", "myip", "config", "all", "report",
+                  "onchain"}                                   # /onchain без параметров честно отвечает 400 — не ошибка
 _ALL_TEXT = ["/itog", "/health", "/xarb", "/balance", "/hunt", "/radar", "/onchain", "/shopp",
              "/tga/status", "/tok/status", "/model/free", "/stats"]   # модули без /brief
 

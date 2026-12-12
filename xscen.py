@@ -1,4 +1,4 @@
-# xscen.py — СЦЕНАРНЫЙ ДВИЖОК (07.12). Чистые функции, без сети и без numpy: используется и на сервере (xcompass),
+# xscen.py — СЦЕНАРНЫЙ ДВИЖОК (07.12; 12.12 — drift_hours: сдвиг только на измеренном отрезке). Чистые функции, без сети и без numpy: используется и на сервере (xcompass),
 #   и в исследовательской среде для проверки на истории (тот же код — нет расхождения «тест/прод»).
 #   Метод: блочный бутстреп часовых свечей монеты за последние ~30 дней (блоки по 6 ч сохраняют автокорреляцию и кластеры
 #   волатильности, хвосты — эмпирические, без допущения нормальности). Каждая свеча хранится как (макс., мин., закрытие)
@@ -31,10 +31,12 @@ def vol_scale(B, recent=24, lo=0.5, hi=2.5):
     s_all = sd([b[2] for b in B]); s_rec = sd([b[2] for b in B[-recent:]])
     return min(hi, max(lo, s_rec / s_all)) if s_all > 0 else 1.0
 
-def simulate(B, n=1000, H=24, scale=1.0, drift=0.0, tps=None, seed=None):
-    """n путей по H часов. drift — лог-сдвиг за час. tps: {имя: (тейк, стоп, сторона ±1)} для первого касания.
-    Возвращает конечные лог-доходности и исходы первого касания (лог-доходность сделки до издержек)."""
+def simulate(B, n=1000, H=24, scale=1.0, drift=0.0, tps=None, seed=None, drift_hours=None):
+    """n путей по H часов. drift — лог-сдвиг за час, действует первые drift_hours часов (None — весь путь; 12.12: чтобы
+    эффект, измеренный на 24 ч, не продолжался линейно на 72 ч). tps: {имя: (тейк, стоп, сторона ±1)} для первого касания.
+    Возвращает конечные лог-доходности и исходы первого касания (простая доходность сделки до издержек)."""
     rnd = random.Random(seed)
+    dh = H if drift_hours is None else max(0, int(drift_hours))
     N = len(B)
     if N < BLOCK * 4: return None
     tps = tps or {}
@@ -43,12 +45,13 @@ def simulate(B, n=1000, H=24, scale=1.0, drift=0.0, tps=None, seed=None):
     lim = {k: ((math.log(1 + tp), math.log(1 - sl)) if sd > 0 else (math.log(1 - tp), math.log(1 + sl)), tp, sl, sd)
            for k, (tp, sl, sd) in tps.items()}
     for _ in range(n):
-        p = 0.0; left = H; done = {}
+        p = 0.0; left = H; done = {}; hour = 0
         while left > 0:
             s = rnd.randrange(0, N - BLOCK + 1)
             for j in range(s, s + min(BLOCK, left)):
                 hh, ll, cc = B[j]
-                hi = p + hh * scale + drift; lo = p + ll * scale + drift
+                dr = drift if hour < dh else 0.0; hour += 1
+                hi = p + hh * scale + dr; lo = p + ll * scale + dr
                 for k, ((a1, a2), tp, sl, sd) in lim.items():
                     if k in done: continue
                     if sd > 0:
@@ -57,7 +60,7 @@ def simulate(B, n=1000, H=24, scale=1.0, drift=0.0, tps=None, seed=None):
                     else:
                         if hi >= a2: done[k] = -sl
                         elif lo <= a1: done[k] = tp
-                p += cc * scale + drift
+                p += cc * scale + dr
             left -= BLOCK
         ends.append(p)
         for k, (_, tp, sl, sd) in lim.items():
