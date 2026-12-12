@@ -7,6 +7,9 @@
 #   тейкер Gate съедает почти всё, плюс — только с лимитками. Пробный срок бумаги — 2 недели (до 12.12.2026), дальше решаем.
 #   Критерий для денег (заранее): ≥ 60 дней с сигналом и нижняя граница 95% ДИ > 0 (за 2 недели не наберётся — смотрим тенденцию).
 #   Страницы (?t=STATS_TOKEN): /relay — всё (JSON), /relay/brief — коротко (&tg=1 — в Telegram). XRL_ON=0 — выкл.
+#   v1.2 (12.12, аудит алертов): сбой свечей в 15:03 KST больше не записывает день как «сигнала нет» — повтор до 15:40 KST,
+#   потом день помечается «нет данных» с сообщением; каждый торговый день кончается сообщением (сигнал / нет сигнала / нет
+#   данных / живой вход пропущен и почему); /relay/test — искусственный сигнал через всю цепочку до подтверждения Telegram.
 import os, time, json, random, threading, logging, datetime as dt
 from zoneinfo import ZoneInfo
 import requests
@@ -17,7 +20,8 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xrelay v1.1 · 04.12"
+VERSION = "xrelay v1.2 · 12.12"
+DAILY = env("XRL_DAILY", "1") == "1"                  # (12.12) итог каждого торгового дня в Telegram, даже без сигнала
 ON = env("XRL_ON", "1") == "1"
 # (04.12) ЖИВОЙ вариант А, только шорт. Проверка на свечах Gate 06–12.2026: порог 2% → 64 дня, +1,17% в день корзины
 # после издержек тейкера (ДИ +0,10…+2,24%), 5 из 6 месяцев в плюсе. Тейк 0,5% убивает результат (+0,07%), стоп 2–8% — тоже хуже.
@@ -83,8 +87,13 @@ def signal(moves):
     x = sum(xs) / len(xs)
     return x, (1 if x >= THR else -1 if x <= -THR else 0)
 
-def say(text, live=False):
-    mm.tg(("💰🇰🇷→🇺🇸 ЭСТАФЕТА · ЖИВОЙ: " if live else "🧪🇰🇷→🇺🇸 ЭСТАФЕТА · бумага: ") + text)
+def say(text, live=False, now_=False):
+    msg = ("💰🇰🇷→🇺🇸 ЭСТАФЕТА · ЖИВОЙ: " if live else "🧪🇰🇷→🇺🇸 ЭСТАФЕТА · бумага: ") + text
+    return mm.tg_now(msg) if now_ else mm.tg(msg)
+
+def signal_text(key, x, side):
+    return (f"{key}: SK hynix+Samsung за сессию KRX {x * 100:+.2f}% → {'ЛОНГ' if side > 0 else 'ШОРТ'} "
+            f"{', '.join(c[:-5] for c in US)} (А — с 15:00 KST, Б — с открытия NYSE), закрою в 16:00 NY")
 
 def live_open(key, side, ex):
     """(04.12) Живой вход А: по каждой бумаге рыночная позиция на USD, выход в 16:00 NY (live_manage)."""
@@ -157,14 +166,22 @@ def vols():
         return {}
 
 def step(now):
-    d = dt.datetime.fromtimestamp(now, SEOUL).date(); key = d.isoformat()
+    d = dt.datetime.fromtimestamp(now, SEOUL).date(); key = d.isoformat(); retry = False
     if d.weekday() < 5 and now >= kst(d, 15) + 180 and key not in L["days"]:
         moves = []
         for c in KR:
             a, b = candle(c, kst(d, 9)), candle(c, kst(d, 15))
             moves.append(b[0] / a[0] - 1 if a and b else None)
         x, side = signal(moves)
-        L["days"][key] = {"x": x, "side": side, "trades": []}
+        retry = x is None and now < kst(d, 15) + 2400   # свечей нет — повторю через 5 мин (раньше день терялся молча)
+        if retry:
+            L["miss"] = L.get("miss", 0) + 1; side = 0
+    if d.weekday() < 5 and now >= kst(d, 15) + 180 and key not in L["days"] and not retry:
+        L["days"][key] = {"x": x, "side": side, "trades": [], **({"why": "нет свечей SK hynix/Samsung до 15:40 KST"} if x is None else {})}
+        if x is None:
+            say(f"{key}: нет свечей SK hynix/Samsung на Gate до 15:40 KST — день пропущен, проверьте /relay", LIVE)
+        elif not side and DAILY:
+            say(f"{key}: сигнала нет — KRX за сессию {x * 100:+.2f}% (порог ±{THR * 100:g}%)")
         if side:
             v = vols(); ex = nyt(d, 16)
             for c in US:
@@ -172,10 +189,17 @@ def step(now):
                 if p:
                     L["open"].append({"day": key, "c": c, "side": side, "var": "А", "p0": p[0], "t0": kst(d, 15), "exit": ex, "vol": v.get(c, 0)})
                 L["open"].append({"day": key, "c": c, "side": side, "var": "Б", "p0": None, "t0": nyt(d, 9, 30), "exit": ex, "vol": v.get(c, 0)})
-            say(f"{key}: SK hynix+Samsung за сессию KRX {x * 100:+.2f}% → {'ЛОНГ' if side > 0 else 'ШОРТ'} "
-                f"{', '.join(c[:-5] for c in US)} (А — с 15:00 KST, Б — с открытия NYSE), закрою в 16:00 NY")
-            if LIVE and now - kst(d, 15) < 1800 and (LIVE_SIDE == 0 or side == LIVE_SIDE):          # после перезапуска сервера поздно не входим
-                live_open(key, side, ex)
+            say(signal_text(key, x, side))
+            if LIVE and (LIVE_SIDE == 0 or side == LIVE_SIDE):
+                late = now - kst(d, 15)
+                if late < 1800:
+                    live_open(key, side, ex)
+                else:                                       # после перезапуска сервера поздно не входим — но говорим об этом
+                    say(f"{key}: живой вход ПРОПУЩЕН — сигнал увиден через {late / 60:.0f} мин после 15:00 KST "
+                        f"(сервер перезапускался?), окно входа 30 мин", True)
+            elif LIVE and DAILY:
+                say(f"{key}: сигнал {'ЛОНГ' if side > 0 else 'ШОРТ'} — живой вход не делаю (живой режим только "
+                    f"{'шорт' if LIVE_SIDE < 0 else 'лонг'})", True)
     if LIVE or L.get("live"):
         live_manage(now)
     keep, closed = [], 0
@@ -246,6 +270,23 @@ def relay_page():
     with LOCK:
         return jsonify({"версия": VERSION, "порог_%": THR * 100, "итог": stats(), "открыто": L.get("open", []),
                         "дни": dict(sorted(L.get("days", {}).items())[-40:])})
+
+@mm.app.route("/relay/test")
+def relay_test():
+    """Полный цикл без сделок: искусственные ходы KRX → signal() → тот же текст алерта → Telegram → message_id.
+    &x=-0.031 — задать ход (по умолчанию −3,1%). Только STATS_TOKEN (ключ чтения сюда не пускается)."""
+    if not ok(): return "forbidden", 403
+    try:
+        x0 = float(request.args.get("x", "-0.031"))
+    except ValueError:
+        x0 = -0.031
+    x, side = signal([x0, x0])
+    if not side:
+        return jsonify({"сигнал": None, "ход": x, "порог": THR, "доставка": "не проверялась — ход ниже порога"})
+    res = say("ТЕСТ, НЕ СДЕЛКА · " + signal_text(time.strftime("%Y-%m-%d"), x, side), now_=True)
+    return jsonify({"сигнал": "ЛОНГ" if side > 0 else "ШОРТ", "ход_%": round(x * 100, 2),
+                    "доставлено": all(r[0] for r in res), "telegram_message_id": [r[1] for r in res],
+                    "ошибка": [r[2] for r in res if r[2]], "живой_режим": LIVE, "пропусков_данных_15_03": L.get("miss", 0)})
 
 @mm.app.route("/relay/brief")
 def relay_brief():
