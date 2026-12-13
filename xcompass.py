@@ -248,6 +248,7 @@ def forecast(c, d, now, px_fund, xf_up):
             "historical_skill": "; ".join(a["skill"] for a in A if a["status"] == "проверено" and H in a.get("h", ())) or None,
             "expected_value_after_costs": chosen["ev"] if chosen else None,
             "funding_8h_%": round(fund * 100, 4), "price": px, "vol_scale": round(sc, 2), "psychology": psy,
+            "early_warning": (mod("xwarn").active_for(c) if mod("xwarn") and hasattr(mod("xwarn"), "active_for") else None),
             "_clim": {"up": round(cm["up"], 3), "down": round(cm["down"], 3)}}
     return res
 

@@ -129,6 +129,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xpsy не загрузился")
 try:
+    import xwarn  # 🚨 раннее обнаружение: предупреждение → подтверждение → сигнал → отмена, сверка опережения; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xwarn не загрузился")
+try:
     import xann  # бумага «вход на анонсе листинга»: лонг Gate по анонсам Upbit/Bithumb/Binance/OKX/Bitget, сетка тейков; ничего не торгует
 except Exception:
     logging.getLogger("tm").exception("xann не загрузился")
