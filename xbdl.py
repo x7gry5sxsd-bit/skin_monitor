@@ -29,6 +29,12 @@
 #   остаётся ли что-то при нашей задержке. XBD_LST=0 — выкл.
 #   Живой режим (v1.3): стоп ставится на бирже (срабатывает и без сервера); закрытие проверяется по позиции на бирже и повторяется
 #   раз в минуту до успеха (с алертом ⚠️); если биржа закрыла по стопу сама — это видно в итогах.
+#   v1.6 (13.12): ВТОРАЯ СДЕЛКА «ЗА 24 Ч ДО ДЕЛИСТИНГА» (DL-2, E24) — БУМАГА + АЛЕРТ, живых ордеров нет. История 2022–2026 (114 монет,
+#   5-мин спот Binance, research/job_delist.py): шорт за 24 ч до времени делистинга, держать до делистинга → +24,6% против +0,4% у
+#   случайных альткоинов в те же часы, 89% в плюсе, t 11, каждый год 2023–2026. Со стопом 25%: +15,9%, 75% в плюсе. Здесь: при анонсе
+#   записываю план (дата из заголовка, время 03:00 UTC — как у Binance обычно), в D−24 ч открываю бумажный шорт перпа Gate по bid,
+#   стоп +25%, закрытие в момент делистинга (D) по последней цене; издержки 0,25% + фандинг-оценка 0,15% за сутки. Окно входа 1 ч
+#   (после перезапуска поздно — пропуск с причиной). XBD_E24=0 — выкл.
 #   Страницы (?t=STATS_TOKEN): /bdl — всё (JSON), /bdl/brief — коротко. XBD_ON=0 — выкл.
 import os, re, time, json, threading, logging
 import datetime
@@ -40,7 +46,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xbdl v1.5 · 06.12"
+VERSION = "xbdl v1.6 · 13.12"
 ON = env("XBD_ON", "1") == "1"
 LIVE = env("XBD_LIVE", "0") == "1"
 USD = float(env("XBD_USD", "20")); LEV = int(env("XBD_LEV", "2"))
@@ -50,6 +56,8 @@ CH = env("XBD_TG_CH", "binance_announcements")
 MARKS = {"1ч": 3600, "2ч": 7200, "4ч": 14400, "8ч": 28800, "24ч": 86400}
 COST = 0.0025
 TXT = "t-bdl"
+E24 = env("XBD_E24", "1") == "1"
+E24_SL = 0.25; E24_FUND = 0.0015                       # стоп +25%; оценка фандинга шорта за сутки
 API = "https://api.gateio.ws/api/v4/futures/usdt"
 PAT = re.compile(r"Binance Will Delist (.+?) on (\d{4}-\d{2}-\d{2})", re.I)
 OKX = env("XBD_OKX", "1") == "1"
@@ -361,6 +369,8 @@ def on_post(pid, text, now, src="telegram", ts=None):
     if MT and MT_PAT.search(text.replace("\n", " ")):
         on_mt(src, text, now)                     # делистинг в том же посте (если есть) разбирается ниже как обычно
     cs, dday = coins_of(text)
+    if E24 and cs and dday:
+        e24_plan(cs, dday, now, pid)
     todo = []
     for c in cs:
         if any(o["c"] == c and not o.get("src") for o in L["open"]): continue   # бумага OKX/тега не мешает доказанному шорту делистинга
@@ -399,6 +409,56 @@ def on_post(pid, text, now, src="telegram", ts=None):
         say(f"Binance делистит {c} ({dday}). ШОРТ перпа Gate по {bid:g}, держать {HOLD_H:g} ч — закрою {lt(now + HOLD_H * 3600)} по Франкфурту; "
             f"стоп {p['sl']:g} (+{SL * 100:.0f}%). История 2023–2026 (111): вход через 2 мин +17%, через 15 мин +12%, через 60 мин +4,7% за 4 ч."
             + (f" Живой: {p.get('live_n', 0)} конт. на ~${USD:g}" + (f" — ошибка: {p['live_err']}" if p.get("live_err") else "") if LIVE else ""), live=LIVE and not p.get("live_err"))
+
+def e24_time(dday):
+    """Время делистинга: дата из заголовка, 03:00 UTC (у Binance так почти всегда; точное время из текста не всегда доступно)."""
+    return int(datetime.datetime.strptime(dday + " 03:00", "%Y-%m-%d %H:%M").replace(tzinfo=datetime.timezone.utc).timestamp())
+
+def e24_plan(cs, dday, now, pid):
+    P = L.setdefault("e24", [])
+    try:
+        D = e24_time(dday)
+    except ValueError:
+        return
+    for c in cs:
+        if any(x["c"] == c and x["dday"] == dday for x in P): continue
+        P.append({"c": c, "dday": dday, "D": D, "t_plan": D - 86400, "state": "ждёт", "pid": str(pid), "t_ann": int(now)})
+    L["e24"] = P[-300:]
+
+def e24_step(now):
+    """Бумажная вторая сделка: вход в D−24 ч, стоп +25%, выход в D. Алерты на вход и выход."""
+    if not L.get("e24_seeded"):                         # объявления до v1.6 (например MOVR, GLMR — 22.12) тоже получают план
+        for p in L.get("open", []) + L.get("done", []):
+            if p.get("dday") and not p.get("src") and now - p.get("t", 0) < 30 * 86400:
+                e24_plan([p["c"]], p["dday"], now, p.get("pid", "старт"))
+        L["e24_seeded"] = 1
+    for x in L.get("e24") or []:
+        try:
+            if x["state"] == "ждёт" and now >= x["t_plan"]:
+                if now > x["t_plan"] + 3600 or now >= x["D"]:
+                    x["state"] = "пропуск"; x["why"] = f"поздно: увидел через {(now - x['t_plan']) / 3600:.1f} ч после D−24 ч"; continue
+                d = contract(x["c"])
+                if not d:
+                    x["state"] = "пропуск"; x["why"] = "нет перпа на Gate"; continue
+                if d.get("in_delisting"):
+                    x["state"] = "пропуск"; x["why"] = "Gate уже делистит перп"; continue
+                bid, ask = bid_ask(x["c"])
+                x.update(state="открыт", px=bid, t_in=int(now), hi=bid, sl=bid * (1 + E24_SL))
+                say(f"ЗА 24 Ч ДО ДЕЛИСТИНГА {x['c']} ({x['dday']}): ШОРТ перпа Gate по {bid:g} (бумага), стоп {x['sl']:g} (+25%), "
+                    f"закрою в момент делистинга {lt(x['D'])} по Франкфурту. История 2022–2026 (114): +24,6% против +0,4% у случайных "
+                    f"альтов, 89% в плюсе; со стопом 25% — +15,9%.")
+            elif x["state"] == "открыт":
+                px = last(x["c"])
+                if px is None: continue
+                x["hi"] = max(x.get("hi", px), px)
+                why = "стоп +25%" if px >= x["sl"] else "делистинг" if now >= x["D"] else None
+                if not why: continue
+                fill = x["sl"] if why.startswith("стоп") else px
+                r = 1 - fill / x["px"] - COST - E24_FUND * (now - x["t_in"]) / 86400
+                x.update(state="закрыт", out=fill, t_out=int(now), why=why, итог=round(r, 4))
+                say(f"ЗА 24 Ч ДО ДЕЛИСТИНГА {x['c']}: закрыт ({why}) {r * 100:+.2f}% после издержек (бумага).")
+        except Exception as e:
+            x["err"] = str(e)[:100]
 
 def manage(now):
     keep = []
@@ -532,6 +592,12 @@ def brief():
         v4 = [p["m"].get("4ч") for p in ok_ if p["m"].get("4ч") is not None]
         t += (f"\nOKX (тихая бумага, 24 ч): сделок {len(ok_)}, в среднем {sum(p['итог'] for p in ok_) / len(ok_) * 100:+.2f}%"
               + (f", отметка 4 ч {sum(v4) / len(v4) * 100:+.2f}% до издержек" if v4 else ""))
+    if E24:
+        e = L.get("e24") or []; z = [x for x in e if "итог" in x]
+        t += (f"\nЗА 24 Ч ДО ДЕЛИСТИНГА (бумага, стоп 25%): закрыто {len(z)}"
+              + (f", в среднем {sum(x['итог'] for x in z) / len(z) * 100:+.2f}%, в плюсе {round(100 * sum(x['итог'] > 0 for x in z) / len(z))}%" if z else "")
+              + f"; открыто {sum(x['state'] == 'открыт' for x in e)}; ждут {sum(x['state'] == 'ждёт' for x in e)}"
+              + "".join(f" · {x['c']} вход {lt(x['t_plan'])}" for x in e if x["state"] == "ждёт")[:300])
     for p in L.get("open", []):
         if "итог" in p: continue
         t += f"\nоткрыт{' (OKX)' if p.get('src') == 'okx' else ' (тег)' if p.get('src') == 'mt' else ' (фьючерс)' if p.get('src') == 'fdl' else ''} {p['c']} с {lt(p['t'])} по {p['px']:g}, сейчас макс. против {(p['hi'] / p['px'] - 1) * 100:+.1f}%"
@@ -550,6 +616,7 @@ def loop():
                 now = time.time()
                 k0 = len(L["open"]) + len(L["done"])
                 step(now); manage(now)
+                if E24: e24_step(now)
                 if LST: lst_marks(now)
                 prefetch_contracts()
                 if now - last_save >= 60 or len(L["open"]) + len(L["done"]) != k0:
