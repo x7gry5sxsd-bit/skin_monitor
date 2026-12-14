@@ -133,6 +133,14 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xwarn не загрузился")
 try:
+    import xcore  # 🧠 ядро: прогноз по всем монетам из всех модулей (лонг и шорт), сценарии, бумага и обучение весов; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xcore не загрузился")
+try:
+    import xdaily  # 📋 ежедневная сводка всей системы в 09:00 Мск (Telegram) и /daily; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xdaily не загрузился")
+try:
     import xann  # бумага «вход на анонсе листинга»: лонг Gate по анонсам Upbit/Bithumb/Binance/OKX/Bitget, сетка тейков; ничего не торгует
 except Exception:
     logging.getLogger("tm").exception("xann не загрузился")
@@ -500,7 +508,7 @@ def myip():
 _ALL_SKIP_LAST = {"close", "pause", "resume", "test", "ask", "keys", "dump", "myip", "config", "all", "report",
                   "onchain"}                                   # /onchain без параметров честно отвечает 400 — не ошибка
 _ALL_TEXT = ["/itog", "/health", "/xarb", "/balance", "/hunt", "/radar", "/onchain", "/shopp",
-             "/tga/status", "/tok/status", "/model/free", "/stats"]   # модули без /brief
+             "/tga/status", "/tok/status", "/model/free", "/stats", "/sys"]   # модули без /brief (/sys — перезапуски, 14.12)
 
 @mm.app.route("/all")
 def all_report():

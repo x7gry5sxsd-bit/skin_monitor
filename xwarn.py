@@ -23,6 +23,7 @@ def env(k, d=""):
 VERSION = "xwarn v1 · 13.12"
 ON = env("XW_ON", "1") == "1"
 PMIN = float(env("XW_PMIN", "0.5"))
+PSY_OK = {x for x in env("XW_PSY_OK", "").split(",") if x}   # 14.12: ПС3з оказался ошибкой времени данных — пока ни одна ПС не доказана
 EVENT, CONFIRM, AGAINST, HOURS = 0.10, 0.03, 0.05, 24
 log = logging.getLogger("xwarn")
 L = {}
@@ -52,8 +53,9 @@ def families(c, now, xf_row, psy_view, psy_flags, kr_pump, kr_prem):
         if (psy_view.get("panic") or 0) >= 85: out.append(("толпа", 1, f"паника {psy_view['panic']}"))
         if psy_view.get("перегруз") == "лонги": out.append(("толпа", -1, "перегруз лонгов"))
         if psy_view.get("перегруз") == "шорты": out.append(("толпа", 1, "перегруз шортов"))
-    for f in psy_flags or []:
-        out.append(("психология", f["dir"], f"{f['code']} {f['name']}"))
+    for f in psy_flags or []:                     # (14.12) только гипотезы ПС, прошедшие честную проверку на истории (XW_PSY_OK)
+        if f["code"] in PSY_OK:
+            out.append(("психология", f["dir"], f"{f['code']} {f['name']}"))
     return out
 
 def side_of(fams):

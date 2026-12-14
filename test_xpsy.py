@@ -31,14 +31,15 @@ def set_last(d, o=None, h=None, l=None, c=None, v=None):
         if x is not None: d[key][-1] = x
 
 
-def crow(n=170, lsr_last=1.0, lsr_hist=1.0, oi_now=1.06e6, oi_before=1e6, taker=1.0, end=NOW_H):
+def crow(n=170, lsr_last=1.0, lsr_hist=1.0, oi_now=1.06e6, oi_before=1e6, taker=1.0, end=NOW_H - 3600):
+    """14.12: строка time=T — час [T, T+1 ч); последний закрытый час к NOW_H — T = NOW_H − 1 ч."""
     rows = []
     for k in range(n):
         t = end - (n - 1 - k) * 3600
         rows.append({"time": t, "lsr_account": lsr_hist + 0.001 * (k % 7), "open_interest_usd": oi_before,
                      "lsr_taker": 1.0, "long_liq_usd": 0, "short_liq_usd": 0})
     rows[-1].update(lsr_account=lsr_last, open_interest_usd=oi_now, lsr_taker=taker)
-    rows.append({"time": end + 3600, "lsr_account": 99, "open_interest_usd": 1, "lsr_taker": 9})   # будущая строка — должна отсечься
+    rows.append({"time": end + 3600, "lsr_account": 99, "open_interest_usd": 1, "lsr_taker": 9})   # текущий незакрытый час — должен отсечься
     return rows
 
 

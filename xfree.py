@@ -33,6 +33,7 @@ FR = ZoneInfo("Europe/Berlin")
 log = logging.getLogger("xfree")
 S = requests.Session(); S.headers["User-Agent"] = "Mozilla/5.0"
 MODEL = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "xfree_model.json")))
+LAST_VOL = {}
 CACHE = {}                    # монета → {"t","o","h","l","c","v"}: часовые свечи Gate (array), последние KEEP закрытых
 L = {"last": [], "t": 0, "sent": {}, "ai_day": {}, "cool": {}, "err": None, "stat": {}}
 LOCK = threading.RLock()
@@ -55,8 +56,14 @@ def merge(coin, rows):
     last = d["t"][-1] if len(d["t"]) else 0
     for t, o, h, l, c, v in rows:
         if t <= last: continue
-        if last and t - last > 3600:                       # дыра — начинаем заново
-            for k in "tohlcv": del d[k][:]
+        if last and t - last > 3600:
+            gap = (t - last) // 3600 - 1
+            if gap <= 6 and len(d["c"]):                   # (14.12) короткая дыра Gate (обслуживание) — плоские свечи без оборота,
+                pc = d["c"][-1]                            # а не сброс истории: из-за сброса крупные монеты (XRP) выпадали из расчёта
+                for k in range(1, gap + 1):
+                    d["t"].append(last + 3600 * k); d["o"].append(pc); d["h"].append(pc); d["l"].append(pc); d["c"].append(pc); d["v"].append(0.0)
+            else:                                          # длинная дыра — начинаем заново
+                for k in "tohlcv": del d[k][:]
         d["t"].append(t); d["o"].append(o); d["h"].append(h); d["l"].append(l); d["c"].append(c); d["v"].append(v); last = t
     if len(d["t"]) > KEEP:
         cut = len(d["t"]) - KEEP
@@ -65,6 +72,8 @@ def merge(coin, rows):
 def refresh():
     tk = S.get(f"{GATE}/tickers", timeout=20).json()
     vol = {t["contract"][:-5]: float(t.get("volume_24h_quote") or 0) for t in tk if t["contract"].endswith("_USDT")}
+    global LAST_VOL
+    LAST_VOL = vol                                         # (14.12) для охвата ядра xcore
     want = {c for c, v in vol.items() if v >= VMIN} | {"BTC"}
     for c in list(CACHE):
         if c not in want and vol.get(c, 0) < VMIN / 3: CACHE.pop(c, None)

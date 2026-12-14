@@ -39,8 +39,13 @@ class Families(unittest.TestCase):
         f = W.families("X", 0, {"up": 0.6, "dn": 0.3}, {"fomo": 90, "panic": 10, "перегруз": "лонги"},
                        [{"dir": -1, "code": "ПС3", "name": "лонги в ловушке"}], None, 3.5)
         fams = [x[0] for x in f]
-        self.assertEqual(fams, ["модель", "корея", "толпа", "толпа", "психология"])
+        self.assertEqual(fams, ["модель", "корея", "толпа", "толпа"])        # 14.12: непроверенные ПС не участвуют
         self.assertEqual(W.side_of(f), -1)
+        W.PSY_OK = {"ПС3"}
+        f = W.families("X", 0, {"up": 0.6, "dn": 0.3}, {"fomo": 90, "panic": 10, "перегруз": "лонги"},
+                       [{"dir": -1, "code": "ПС3", "name": "лонги в ловушке"}], None, 3.5)
+        self.assertEqual([x[0] for x in f], ["модель", "корея", "толпа", "толпа", "психология"])
+        W.PSY_OK = set()
         self.assertEqual(W.families("X", 0, {"up": 0.2, "dn": 0.1}, None, [], None, None), [])
 
 
