@@ -1,6 +1,6 @@
 # xdaily.py — 📋 ЕЖЕДНЕВНАЯ СВОДКА ВСЕЙ СИСТЕМЫ (14.12). Раз в сутки в XDY_HOUR (по умолчанию 09:00 Москвы) — в Telegram,
 #   и всегда на странице /daily (?t=STATS_TOKEN). 8 разделов: здоровье, деньги, модули, психология, гипотезы, новое,
-#   что упускаем, риски. Правило: если данных нет — пишу «нет данных» и почему, ничего не додумываю. Ничего не торгует.
+#   что упускаем, риски; 6а — «Прогноз роста» (тренд-лонг, CoinGecko-лонг, лонги ядра) и строка о прикрытии шортов. Правило: если данных нет — пишу «нет данных» и почему, ничего не додумываю. Ничего не торгует.
 #   XDY_ON=0 — выключить.
 import os, sys, time, json, threading, logging
 import mm_scanner as mm
@@ -9,7 +9,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xdaily v1 · 14.12"
+VERSION = "xdaily v1.1 · 14.12"
 ON = env("XDY_ON", "1") == "1"
 HOUR = int(env("XDY_HOUR", "9"))
 LIVE_MODS = ("xupbit", "xshortlive", "xbdl")
@@ -157,6 +157,81 @@ def new_things():
         out += [f"{nm}: " + xc.line(f) for f in xc.top(sd, 3)]
     return out or ["сильных ситуаций сейчас нет"]
 
+def growth(S):
+    """«Прогноз роста» (14.12): только источники «проверено» и «кандидат» + лонги ядра. По монете: вероятность, срок,
+    ожидание после издержек, как часто такие прогнозы сбывались; без проверки на новых данных — «рано доверять»."""
+    out = []
+    # 1) тренд-лонг (проверено на истории 2020–2026; A16 — решение компаса на 72 ч)
+    try:
+        xc = mod("xcompass"); V = mL("xcompass").get("view") or {}
+        ts = xc.trend_stats() if xc and hasattr(xc, "trend_stats") else {"n": 0}
+        hit = (f"сбывалось: {ts['n']} сверок, в плюсе {ts['в_плюсе_%']}%, ср {ts['ср_%']:+.2f}%" if ts.get("n")
+               else "сверок на новых данных ещё нет")
+        early = "" if ts.get("n", 0) >= 30 else " — рано доверять"
+        rows = [(c, v["72h"]) for c, v in V.items() if (v.get("72h") or {}).get("decision_kind") == "тренд"]
+        if rows:
+            for c, f in rows:
+                out.append(f"📈 {c} — тренд-лонг (проверено на истории): P(доходность > 0) 51,8% за 72 ч, ожидание после издержек "
+                           f"{(f.get('expected_value_after_costs') or 0) * 100:+.2f}%; {hit}{early}")
+        else:
+            st = (mL("xtrend").get("state") or {})
+            on = [c for c, x in st.items() if x.get("выше_средней") and (x.get("доходность_30д_%") or 0) > 0]
+            out.append("📈 Тренд-лонг (проверено на истории): сейчас ни одна из 8 крупных монет не в тренде" if not on
+                       else f"📈 Тренд-лонг: в тренде {', '.join(on)}, но компас ещё не пересчитал 72 ч")
+        dn = mL("xtrend").get("done") or []
+        if dn:
+            r = [x.get("r_%", 0) for x in dn]
+            out.append(f"   бумага TR50 (держать до выхода из тренда): сделок {len(r)}, в плюсе {round(100 * sum(x > 0 for x in r) / len(r))}%, "
+                       f"ср {sum(r) / len(r):+.2f}%" + ("" if len(r) >= 30 else " — рано доверять"))
+    except Exception as e:
+        out.append("Тренд-лонг: " + nodata(e))
+    # 2) CoinGecko-лонг (кандидат)
+    try:
+        xc = mod("xcore")
+        if xc:
+            cs = xc.paper_stats("cg_лонг")
+            hit = (f"на новых данных: {cs['n']} сделок, в плюсе {cs['в_плюсе_%']}%, ср {cs['ср_%']:+.2f}%" if cs else "на новых данных закрытых сделок ещё нет")
+            op = [p for p in xc.L.get("open") or [] if p.get("kind") == "cg_лонг"]
+            if op:
+                for p in op[-6:]:
+                    out.append(f"🦎 {p['c']} — CoinGecko-лонг (кандидат): вход {msk(p['t0'])}, держать до {msk(p['t0'] + 7 * 86400)}; "
+                               f"на старых данных 70% в плюс, +9,5% после издержек; {hit} — рано доверять")
+            else:
+                out.append(f"🦎 CoinGecko-лонг (кандидат): новых входов в топ-15 нет; {hit}; ступень — {xc.cg_ladder()}"
+                           + (f" ({xc.L['cg_note']})" if xc.L.get("cg_note") else ""))
+    except Exception as e:
+        out.append("CoinGecko-лонг: " + nodata(e))
+    # 3) лонги ядра (не проверены — учатся вперёд)
+    try:
+        xc = mod("xcore")
+        if xc and xc.L.get("t_run"):
+            ps = xc.paper_stats("ядро", 1)
+            hit = (f"лонги ядра сбывались: {ps['n']} сделок, в плюсе {ps['в_плюсе_%']}%, ср {ps['ср_%']:+.2f}%" if ps else "сверок лонгов ядра ещё нет")
+            ev = f"{ps['ср_%']:+.2f}%" if ps and ps["n"] >= 30 else "нет данных"
+            for f in xc.top(1, 5):
+                a = f["сценарии"]["А"]
+                pd = f"{a['P_направления_24ч']:.0%}" if a.get("P_направления_24ч") is not None else "—"
+                out.append(f"🧠 {f['coin']} — лонг ядра (оценка {f['оценка']:+.2f}): P(рост > 2% за 24 ч) {pd}, срок 24 ч, "
+                           f"цель {a['цель_%']:+.1f}%, стоп {a['стоп_%']:.1f}%, ожидание после издержек {ev}; {hit} — рано доверять")
+    except Exception as e:
+        out.append("Лонги ядра: " + nodata(e))
+    # 4) прикрытие шортов
+    try:
+        sh = []
+        for p in (mL("xupbit").get("pos") or {}).values():
+            if p.get("mode") == "live": sh.append(float(p.get("n") or 0) * float(p.get("cs") or 0) * float(p.get("px") or 0))
+        for p in (mL("xshortlive").get("pos") or {}).values():
+            if p.get("mode") == "live": sh.append(float(p.get("n") or 0) * float(p.get("cs") or 0) * float(p.get("px") or 0))
+        if sh:
+            out.append(f"🛡 Прикрытие: живых шортов {len(sh)} на ~${sum(sh):.0f}; живых лонгов нет — все лонги выше только на бумаге, "
+                       "поэтому сейчас ничего не прикрывают. При резком росте рынка теряют все шорты сразу. Прикрытие даст только живой "
+                       "лонг (первым — тренд-лонг: он зарабатывает как раз на росте) — включается только с вашего «да».")
+        else:
+            out.append("🛡 Прикрытие: живых шортов сейчас нет — прикрывать нечего.")
+    except Exception as e:
+        out.append("Прикрытие: " + nodata(e))
+    return out
+
 def missed(S):
     out = []
     try:
@@ -199,6 +274,7 @@ def build():
     now = time.time(); S = {}
     secs = [("1. Здоровье", health(now, S)), ("2. Деньги за сутки", money(now, S)), ("3. Модули", modules()),
             ("4. Психология толпы", psychology()), ("5. Гипотезы", hypotheses(S)), ("6. Новое (лучшие ситуации ядра)", new_things()),
+            ("6а. Прогноз роста (только «проверено» и «кандидат»; без проверки на новых данных — «рано доверять»)", growth(S)),
             ("7. Что мы могли упустить", missed(S)), ("8. Риски", risks())]
     live_err = [e for e in S.get("errs", []) if e.split(":")[0] in LIVE_MODS]
     chg = S.get("cap_chg")

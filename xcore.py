@@ -17,6 +17,8 @@
 #   вес из своей проверки (t/3, от −1 до 1,5; минус — работает наоборот). 2) БУМАГА ЯДРА: каждый час 3 лучших лонга и
 #   3 лучших шорта (|S| ≥ XCO_SMIN) + 1 случайная сделка-контроль, стоп/цель сценария А, 24 ч, издержки 0,4%.
 #   Ступень ядра: «алерты (ждут вашего да)» — когда ≥ 50 сделок, лучше контроля, t по дням ≥ 2,5 и плюс в обеих половинах.
+#   v1.1 (14.12): статус «кандидат» (вес 0,5): охота за стопами шортов (ТОЛПА-1 v2) и CoinGecko-тренд; бумага «cg_лонг» —
+#   каждый новый вход в топ-15 трендов CoinGecko → лонг 7 дней без стопа (как в кандидате xbase), до 30+ сделок на новых данных.
 #   Страницы (?t=STATS_TOKEN): /core, /core/brief, /core/coin?c=XRP, /core/votes. XCO_ON=0 — выключить.
 import os, sys, time, json, math, random, threading, logging, statistics
 from flask import jsonify, request
@@ -26,13 +28,14 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xcore v1 · 14.12"
+VERSION = "xcore v1.1 · 14.12"
 ON = env("XCO_ON", "1") == "1"
 SMIN = float(env("XCO_SMIN", "0.5"))
 TOPN = int(env("XCO_TOP", "3"))
 COST = 0.004
 HV = (4, 24)
-W0 = {"проверено": 1.0, "довод": 0.25}
+W0 = {"проверено": 1.0, "кандидат": 0.5, "довод": 0.25}
+CG_H = 168                                   # CoinGecko-лонг: держать 7 дней, как в кандидате xbase
 log = logging.getLogger("xcore")
 L = {}
 LOCK = threading.RLock()
@@ -80,9 +83,13 @@ def votes(c, now, ctx):
     if (pv.get("panic") or 0) >= 80: add("паника", 1, (pv["panic"] - 70) / 30, "довод", f"паника {pv['panic']}: продают на дне")
     if pv.get("перегруз") == "лонги": add("перегруз_лонгов", -1, 0.6, "довод", "толпа в лонге выше 90% своей недели")
     if pv.get("перегруз") == "шорты": add("перегруз_шортов", 1, 0.6, "довод", "толпа в шорте сильнее 90% своей недели")
+    cg = ctx["cg"].get(c)
+    if cg:
+        add("coingecko_тренд", 1, 0.7, "кандидат", f"вошла в топ-15 трендов CoinGecko {(now - cg) / 3600:.0f} ч назад "
+            "(на старых данных +9,5% за 7 дн после издержек, 70% — на новых данных копим бумагу)")
     k0 = ctx["candle"].get(c)
     if k0 and (pv.get("лик_шорт_к_неделе") or 0) >= 3 and k0["sweep_hi"]:   # ТОЛПА-1 v2 (14.12): кандидат, проверка 24 ч +0,79%, 56% в плюсе
-        add("охота_за_стопами_шортов", -1, 0.7, "довод", f"прокол максимума суток с ликвидациями шортов ×{pv['лик_шорт_к_неделе']:.0f} и возврат")
+        add("охота_за_стопами_шортов", -1, 0.7, "кандидат", f"прокол максимума суток с ликвидациями шортов ×{pv['лик_шорт_к_неделе']:.0f} и возврат")
     if (pv.get("лик_лонг_к_неделе") or 0) >= 8 and (pv.get("лик_лонг_к_ОИ") or 0) >= 0.002 and (pv.get("r1_%") or 0) <= -3 \
             and (pv.get("оборот_часа_к_норме") or 0) >= 2:                  # ТОЛПА-1 v2: проверка +4,1% сверх рынка за 24 ч, но подбор минус
         add("капитуляция_лонгов", 1, 0.7, "довод", f"слив лонгов ×{pv['лик_лонг_к_неделе']:.0f} к неделе, свеча {pv['r1_%']:+.1f}%")
@@ -114,7 +121,7 @@ def weight(code, st):
         return 0.0 if s and s["n"] >= 60 and s["t"] <= -2.5 else 1.0
     if s and s["n"] >= 60 and s["дней"] >= 10:
         return max(-1.0, min(1.5, s["t"] / 3))
-    return W0["довод"]
+    return W0.get(st, W0["довод"])
 
 # ───────────── данные часа ─────────────
 def candle_feats(d):
@@ -127,7 +134,8 @@ def candle_feats(d):
 
 def context(now, C):
     ctx = {"kr_pump": {}, "kr_prem": {}, "kr_pos": {}, "delist": set(), "trend": {}, "compass": {}, "xfree": {}, "psy": {},
-           "psy_flags": {}, "warn": {}, "news": {}, "fund": {}, "regime": None, "candle": {}}
+           "psy_flags": {}, "warn": {}, "news": {}, "fund": {}, "regime": None, "candle": {},
+           "cg": {c: t for c, t in (L.get("cg_seen") or {}).items() if now - t <= 7 * 86400}}
     U = mL("xupbit")
     for s in U.get("pump_sig") or []:
         if now - s.get("t", 0) < 24 * 3600 and "пропуск" not in str(s.get("state", "")):
@@ -217,7 +225,7 @@ def coin_forecast(c, d, now, ctx):
           "коридор_из": co["src"] if co else None,
           "за": [v["why"] for v in V if side and v["dir"] == side and v["w"] > 0],
           "против": [v["why"] for v in V if side and v["dir"] == -side and v["w"] > 0],
-          "проверенных_за": sum(1 for v in V if v["st"] == "проверено" and v["dir"] == side)}
+          "проверенных_за": sum(1 for v in V if v["st"] == "проверено" and v["dir"] == side), "_fund": ctx["fund"].get(c)}
     if co and side: fc["сценарии"] = scenario(k["px"], side, co)
     return fc
 
@@ -283,6 +291,26 @@ def record_votes(now, F):
         L["snap"].append({"t0": t0, "H": H, "c": rows})
     L["vcool"] = {k: v for k, v in cool.items() if now - v < 26 * 3600}
 
+# ───────────── CoinGecko-лонг (кандидат, бумага) ─────────────
+def cg_step(now, F):
+    """Новые входы в топ-15 трендов CoinGecko (список ведёт xbase, раз в 30 мин) → бумажный лонг на 7 дней без стопа,
+    вход — открытие следующего часа, если на Gate есть перп (монета в кеше). Пауза 72 ч на монету — как в xbase."""
+    cur = list((getattr(mod("xbase"), "ST", {}) or {}).get("trend") or [])
+    if not cur: L["cg_note"] = "список трендов пуст — сбор xbase ещё не опрашивал CoinGecko (или выключен XB_OFF)"; return
+    prev = L.get("cg_prev")
+    L["cg_prev"] = cur; L["cg_t"] = int(now); L["cg_note"] = None
+    if prev is None: return                                   # первый опрос — точка отсчёта, без входов
+    seen = L.setdefault("cg_seen", {}); t0 = int(now) // 3600 * 3600 + 3600
+    for sym in cur:
+        if sym in prev or now - seen.get(sym, 0) < 72 * 3600: continue
+        seen[sym] = int(now)
+        if sym not in F:
+            L.setdefault("cg_skip", []).append({"c": sym, "t": int(now), "почему": "нет перпа Gate / нет свечей"}); continue
+        fu = (F[sym].get("_fund") or 0.0)
+        L["open"].append({"c": sym, "t0": t0, "side": 1, "tp": None, "sl": None, "H": CG_H, "S": 0, "kind": "cg_лонг", "fund": fu})
+    L["cg_seen"] = {k: v for k, v in seen.items() if now - v < 8 * 86400}
+    L["cg_skip"] = (L.get("cg_skip") or [])[-50:]
+
 # ───────────── бумага ядра ─────────────
 def paper_open(now, F):
     t0 = int(now) // 3600 * 3600 + 3600
@@ -293,32 +321,37 @@ def paper_open(now, F):
     for fc in picks:
         a = fc["сценарии"]["А"]; side = 1 if a["сторона"] == "лонг" else -1
         L["open"].append({"c": fc["coin"], "t0": t0, "side": side, "tp": a["цель_%"] / 100, "sl": a["стоп_%"] / 100,
-                          "S": fc["оценка"], "kind": "ядро", "top": max(fc["голоса"], key=lambda v: v["w"] * v["s"])["code"] if fc["голоса"] else None})
+                          "S": fc["оценка"], "kind": "ядро", "fund": fc.get("_fund") or 0.0, "top": max(fc["голоса"], key=lambda v: v["w"] * v["s"])["code"] if fc["голоса"] else None})
     pool = [fc for fc in F.values() if fc.get("коридор_24ч_%") and fc["coin"] not in busy]
     if pool:                                                  # контроль: случайная монета, случайная сторона, те же правила
         rnd = random.Random(int(now // 3600)); fc = rnd.choice(pool); side = rnd.choice((1, -1))
         q = fc["коридор_24ч_%"]
         tp = max(0.015, (q["q75"] if side > 0 else -q["q25"]) / 100); sl = min(0.15, max(0.03, (-q["q05"] if side > 0 else q["q95"]) / 100))
-        L["open"].append({"c": fc["coin"], "t0": t0, "side": side, "tp": tp, "sl": sl, "S": 0, "kind": "контроль"})
+        L["open"].append({"c": fc["coin"], "t0": t0, "side": side, "tp": tp, "sl": sl, "S": 0, "kind": "контроль", "fund": fc.get("_fund") or 0.0})
 
 def paper_close(now):
     still = []
     for p in L["open"]:
-        if now < p["t0"] + 24 * 3600 + 600:
+        H = p.get("H", 24)
+        if now < p["t0"] + H * 3600 + 600:
             still.append(p); continue
-        pp = path(p["c"], p["t0"], 24)
+        pp = path(p["c"], p["t0"], H)
         if not pp:
             if now - p["t0"] > 4 * 86400: p["итог"] = None; p["why"] = "нет свечей"; L["done"].append(p)
             else: still.append(p)
             continue
         e = pp[0][0]; side = p["side"]; r = None; why = "время"
+        worst = 0.0
         for o, h, l, c in pp:
+            worst = min(worst, side * ((l if side > 0 else h) / e - 1))
+            if p.get("sl") is None: continue                                 # CoinGecko-лонг: без стопа и цели, как в кандидате
             hit_sl = (l <= e * (1 - p["sl"])) if side > 0 else (h >= e * (1 + p["sl"]))
             hit_tp = (h >= e * (1 + p["tp"])) if side > 0 else (l <= e * (1 - p["tp"]))
             if hit_sl: r, why = -p["sl"] - 0.002, "стоп"; break           # в одной свече и стоп, и цель — считаю стоп
             if hit_tp: r, why = p["tp"], "цель"; break
         if r is None: r = side * (pp[-1][3] / e - 1)
-        p["итог"] = round(r - COST, 4); p["why"] = why; p["day"] = p["t0"] // 86400
+        fund = side * (p.get("fund") or 0.0) * H / 8                       # фандинг по ставке на входе (оценка)
+        p["итог"] = round(r - COST - fund, 4); p["why"] = why; p["day"] = p["t0"] // 86400; p["худшее_%"] = round(worst * 100, 1)
         L["done"].append(p)
     L["open"] = still; L["done"] = L["done"][-2000:]
 
@@ -343,6 +376,12 @@ def ladder():
     if not s or s["n"] < 50: return f"бумага (сделок {s['n'] if s else 0} из 50 для вывода)"
     ok = c and s["ср_%"] > c["ср_%"] and s["t"] >= 2.5 and all((x or 0) > 0 for x in s["половины_%"])
     return "алерты — ждёт вашего «да»" if ok else "бумага (пока не лучше контроля)"
+
+def cg_ladder():
+    s = paper_stats("cg_лонг")
+    if not s or s["n"] < 30: return f"бумага (сделок {s['n'] if s else 0} из 30 на новых данных) — рано доверять"
+    ok = s["ср_%"] > 0 and s["t"] >= 2.0 and all((x or 0) > 0 for x in s["половины_%"])
+    return "кандидат подтверждается на новых данных — алерты только с вашего «да»" if ok else "на новых данных не подтверждается"
 
 # ───────────── цикл ─────────────
 def coverage(C, F):
@@ -370,7 +409,7 @@ def step():
         except Exception as e:
             L["err"] = f"{c}: {str(e)[:120]}"
     with LOCK:
-        mature(now); record_votes(now, F); paper_close(now); paper_open(now, F)
+        mature(now); record_votes(now, F); paper_close(now); paper_open(now, F); cg_step(now, F)
         L["view"] = F; L["t_run"] = int(now); L["cov"] = coverage(C, F); L["regime"] = ctx["regime"]
         if (L.get("err") or "").startswith("кеш"): L["err"] = None
     save()
@@ -437,6 +476,9 @@ def brief():
     if vs:
         t += "\nГолоса на проверке вперёд (24 ч, сверх средней монеты): " + "; ".join(
             f"{k} n{v['n']} {v['сверх_рынка_%']:+.2f}% t{v['t']:+.1f}" for k, v in vs[:8])
+    cs = paper_stats("cg_лонг")
+    t += (f"\nCoinGecko-лонг (7 дн, бумага): " + (f"сделок {cs['n']}, в плюсе {cs['в_плюсе_%']}%, ср {cs['ср_%']:+.2f}%" if cs else "закрытых пока нет")
+          + f", открыто {sum(1 for p in L.get('open') or [] if p.get('kind') == 'cg_лонг')} · {cg_ladder()}" + (f" · {L['cg_note']}" if L.get("cg_note") else ""))
     if cv.get("крупные_без_прогноза"): t += "\nКрупные без прогноза: " + "; ".join(cv["крупные_без_прогноза"][:6])
     if L.get("err"): t += f"\nОшибка: {L['err']}"
     return t
@@ -448,6 +490,9 @@ def core_page():
         return jsonify({"версия": VERSION, "расчёт": lt(L.get("t_run") or 0), "лонг": top(1, 10), "шорт": top(-1, 10),
                         "бумага": {"ядро": paper_stats("ядро"), "ядро_лонг": paper_stats("ядро", 1), "ядро_шорт": paper_stats("ядро", -1),
                                    "контроль": paper_stats("контроль"), "ступень": ladder(), "открыто": len(L.get("open") or [])},
+                        "coingecko_лонг": {"бумага": paper_stats("cg_лонг"), "ступень": cg_ladder(), "заметка": L.get("cg_note"),
+                                           "открыто": [p for p in L.get("open") or [] if p.get("kind") == "cg_лонг"],
+                                           "пропущено": (L.get("cg_skip") or [])[-10:]},
                         "охват": L.get("cov"), "ошибка": L.get("err")})
 
 @mm.app.route("/core/brief")

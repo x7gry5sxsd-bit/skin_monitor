@@ -837,7 +837,9 @@ SRC = [("kr", src_kr, 30), ("cb", src_cb, 60), ("deribit", src_deribit, 300), ("
        ("macro", src_macro, 6 * 3600), ("dex_cex", src_dex_cex, 86400), ("odds", src_odds, 300),
        ("newmkt", src_newmkt, 300), ("ann", src_ann, 60), ("stable", src_stable, 3600), ("fng", src_fng, 3600),
        ("trend", src_trend, 1800), ("wiki", src_wiki, 86400), ("tga", src_tga, 6 * 3600)]
-OFF = {x.strip() for x in env("XB_OFF", "trend,odds").split(",") if x.strip()}   # (04.12) CoinGecko trending — плюса нет (шорт = падение рынка); odds — спорт выкл.
+OFF = {x.strip() for x in env("XB_OFF", "odds").split(",") if x.strip()}   # (04.12) odds — спорт выкл.; (14.12) CoinGecko trending снова
+#   включён: шорт плюса не дал (04.12), но лонг на 7 дней — кандидат (+9,5% после издержек, n=149, 70% в одну сторону на старых
+#   данных) → бумага ядра xcore «cg_лонг» до 30+ сделок на новых данных. Без ключа COINGECKO_KEY — публичный API (раз в 30 мин).
 SRC = [x for x in SRC if x[0] not in OFF]
 
 def loop():

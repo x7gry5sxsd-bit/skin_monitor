@@ -33,6 +33,8 @@
 #   продолжается и не «проверено»; Корея — своя доля для 24 ч и 72 ч, сигнал «проверено» только первые 3 ч); зерно путей
 #   своё у каждой монеты; общий генератор random процесса не трогаю; монеты с < 600 свечей — как в проверке — не считаю.
 #   Проверено на истории только 24 ч (вероятности величины, смесь с климатологией); 72 ч и сдвиги аналитиков в движке — нет.
+#   A16 (14.12): тренд-лонг решается по своей мерке — P(доходность > 0 за 72 ч) ≥ 0,5 и среднее после издержек и фандинга > 0,
+#   держать 72 ч без тейка/стопа (так он и проверялся); сверка такого решения — тоже «держать до конца срока».
 #   РЕШЕНИЕ: LONG/SHORT только если ожидание сделки после издержек (тейк/стоп по первому касанию в путях, 0,25% + фандинг) > 0
 #   и вероятность выбранного направления ≥ XCP_PMIN (0,55). Иначе NO TRADE с причиной.
 #   СВЕРКА: каждое решение LONG/SHORT и выборка NO TRADE сверяются по часовым свечам кеша: исход 3 классов (Брайер, logloss
@@ -49,7 +51,7 @@ import xscen
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xcompass v2.2 · 12.12"
+VERSION = "xcompass v2.3 · 14.12"
 ON = env("XCP_ON", "1") == "1"
 N_PATHS = int(env("XCP_PATHS", "1000"))
 PMIN = float(env("XCP_PMIN", "0.55"))
@@ -123,7 +125,8 @@ def analysts(c, now, cache_d):
         on = st.get("выше_средней") and st.get("доходность_30д_%", 0) > 0
         if on:
             out.append({"name": "тренд", "family": "тренд", "status": "проверено", "dir": 1, "h": (72,),
-                        "tilt": ("m", 0.0149, 72), "evidence": f"выше средней 50 дней, рост за 30 дней {st.get('доходность_30д_%')}%",
+                        "tilt": ("m", 0.0149, 72), "mean": {72: 0.0149}, "p_pos": {72: 0.518},
+                        "evidence": f"выше средней 50 дней, рост за 30 дней {st.get('доходность_30д_%')}%",
                         "skill": "дневные 2020–2026, 8 монет: +1,49% за 72 ч против +0,02% вне тренда"})
     xm = mod("xmodel")
     try:
@@ -213,8 +216,25 @@ def forecast(c, d, now, px_fund, xf_up):
         for a in A:
             if a["status"] != "проверено" and a.get("dir") and dirs and a["dir"] not in dirs:
                 counter.append(f"{a['name']} против: {a['evidence']}")
-        decision = "NO TRADE"; reason = "нет проверенного преимущества по направлению"
-        if not veto and len(dirs) == 1:
+        decision = "NO TRADE"; reason = "нет проверенного преимущества по направлению"; kind = None; ev_trend = None
+        trend_only = bool(ver) and all(a["family"] == "тренд" for a in ver)
+        if not veto and len(dirs) == 1 and trend_only:
+            # (14.12, A16) тренд-лонг проверялся как «держать 72 ч»: его мерка — P(доходность > 0) и среднее после издержек,
+            # а не P(рост > 3%) с тейком/стопом (порог 0,55 он структурно не проходил: эффект +1,49% за 72 ч).
+            dirs.pop(); tv = ver[0]; pp, mu = (tv.get("p_pos") or {}).get(H), (tv.get("mean") or {}).get(H)
+            if pp is None or mu is None:
+                reason = "тренд проверен только на 72 ч"
+            else:
+                ev_trend = mu - COST - fund * H / 8               # лонг платит плюсовой фандинг и получает минусовой
+                if ev_trend <= 0:
+                    reason = f"тренд: после издержек не окупается ({ev_trend * 100:+.2f}% за {H} ч)"
+                elif pp < 0.5:
+                    reason = f"тренд: P(доходность > 0) {pp:.3f} < 0,5"
+                else:
+                    decision, kind = "LONG", "тренд"
+                    reason = (f"тренд: P(доходность > 0 за {H} ч) = {pp:.3f}, ожидание после издержек и фандинга "
+                              f"{ev_trend * 100:+.2f}% — держать {H} ч без тейка и стопа, как в проверке (запас тонкий: почти монетка, плюс — за счёт среднего хода)")
+        elif not veto and len(dirs) == 1:
             dd = dirs.pop(); ev = evL if dd > 0 else evS; pdir = up if dd > 0 else dn
             if ev["ev"] <= 0:
                 reason = f"ожидание после издержек {ev['ev'] * 100:+.2f}% ≤ 0"
@@ -224,9 +244,9 @@ def forecast(c, d, now, px_fund, xf_up):
                 decision = "LONG" if dd > 0 else "SHORT"; reason = f"{why_drift}: ожидание {ev['ev'] * 100:+.2f}%, P = {pdir:.2f}"
         elif veto:
             reason = "красная команда: " + veto
-        chosen = evL if decision == "LONG" else evS if decision == "SHORT" else None
+        chosen = ({"ev": round(ev_trend, 4)} if kind == "тренд" else evL if decision == "LONG" else evS if decision == "SHORT" else None)
         res[f"{H}h"] = {
-            "coin": c, "timestamp": iso(now), "horizon": f"{H}h", "decision": decision, "reason": reason,
+            "coin": c, "timestamp": iso(now), "horizon": f"{H}h", "decision": decision, "reason": reason, "decision_kind": kind,
             "market_regime": ((mod("xregime").current() if mod("xregime") else {}) or {}).get("режим"),
             "probabilities": {"up": round(up, 3), "down": round(dn, 3), "sideways": round(1 - up - dn, 3)},
             "expected_return": s["mean"], "median_return": s["median"],
@@ -298,12 +318,19 @@ def verify(now):
             if now - f["t"] > (f["H"] + 48) * 3600: f["y"] = None
             continue
         r, tr = rr
+        if f.get("kind") == "тренд": tr = r * (1 if f["dec"] == "LONG" else -1)     # A16: тренд держится до конца срока
         f["y"] = "up" if r > cfg["band"] else "down" if r < -cfg["band"] else "side"; f["r"] = round(r, 4)
         if f["dec"] != "NO TRADE": f["trade"] = round(tr - COST, 4)
 
 def brier3(p, y):
     t = {"up": 0, "down": 0, "side": 0}; t[y] = 1
     return (p[0] - t["up"]) ** 2 + (p[1] - t["down"]) ** 2 + (1 - p[0] - p[1] - t["side"]) ** 2
+
+def trend_stats():
+    """Сверка решений тренд-лонга (A16): сколько, в плюсе %, среднее после издержек — для «Прогноза роста» в сводке."""
+    xs = [f["trade"] for f in L.get("fc") or [] if f.get("kind") == "тренд" and "trade" in f]
+    if not xs: return {"n": 0}
+    return {"n": len(xs), "в_плюсе_%": round(100 * sum(x > 0 for x in xs) / len(xs)), "ср_%": round(statistics.mean(xs) * 100, 2)}
 
 def skill():
     F = [f for f in L.get("fc") or [] if f.get("y")]
@@ -339,7 +366,7 @@ def step():
         if not fc: continue
         view[c] = fc
         for hk, f in fc.items():
-            rec = {"c": c, "t": now, "t0": t_h + 3600, "H": int(hk[:-1]), "dec": f["decision"],
+            rec = {"c": c, "t": now, "t0": t_h + 3600, "H": int(hk[:-1]), "dec": f["decision"], "kind": f.get("decision_kind"),
                    "p": [f["probabilities"]["up"], f["probabilities"]["down"]], "pc": [f["_clim"]["up"], f["_clim"]["down"]]}
             ps = f.get("psychology")
             if ps: rec["psy"] = [ps.get("fomo"), ps.get("panic"), ps.get("толпа_к_неделе")]   # для разбора промахов (ПС5)
