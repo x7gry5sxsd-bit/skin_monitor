@@ -74,6 +74,15 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual(j["упавшие_потоки"][-1]["поток"], "xmodule-loop")
         self.assertIn("память_МБ", j)
 
+    def test_trim_returns_memory_and_page(self):
+        X, mm = load({})
+        junk = [bytearray(1000) for _ in range(20000)]; del junk          # ~20 МБ мелких объектов
+        b, a = X.trim("тест")
+        self.assertEqual(X.L["trim"][-1][3], "тест")
+        if b and a: self.assertLessEqual(a, b + 1)
+        j = mm.app.test_client().get("/sys?t=S").get_json()
+        self.assertEqual(j["возврат_памяти"]["последние"][-1][3], "тест")
+
 
 if __name__ == "__main__":
     unittest.main()

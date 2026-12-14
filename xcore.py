@@ -28,7 +28,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xcore v1.1 · 14.12"
+VERSION = "xcore v1.2 · 14.12"
 ON = env("XCO_ON", "1") == "1"
 SMIN = float(env("XCO_SMIN", "0.5"))
 TOPN = int(env("XCO_TOP", "3"))
@@ -399,7 +399,7 @@ def coverage(C, F):
 def step():
     now = time.time()
     C = getattr(mod("xfree"), "CACHE", {}) or {}
-    if not C: L["err"] = "кеш xfree пуст — жду"; return
+    if not C: L["err"] = "кеш xfree пуст — жду"; return False
     ctx = context(now, C)
     F = {}
     for c, d in list(C.items()):
@@ -413,6 +413,7 @@ def step():
         L["view"] = F; L["t_run"] = int(now); L["cov"] = coverage(C, F); L["regime"] = ctx["regime"]
         if (L.get("err") or "").startswith("кеш"): L["err"] = None
     save()
+    return bool(F)
 
 def load():
     r = xpaper.q("SELECT js FROM paper_xarb WHERE id = 'core_v1'", fetch=True)
@@ -438,8 +439,10 @@ def loop():
     while True:
         try:
             h = int(time.time()) // 3600
-            if h != last_h and time.time() % 3600 >= 25 * 60:      # после свечей xfree, компаса и психологии этого часа
-                step(); last_h = h
+            # после свечей xfree, компаса и психологии этого часа; (14.12) после перезапуска — сразу, как только есть свечи,
+            # а если свечей ещё нет — повтор через минуту, а не через час
+            if h != last_h and (time.time() % 3600 >= 25 * 60 or not L.get("view")):
+                if step(): last_h = h
         except Exception as e:
             L["err"] = str(e)[:150]; log.exception("xcore step")
         time.sleep(60)
@@ -462,6 +465,7 @@ def line(f):
 def brief():
     if not ON: return "выключен (XCO_ON=0)"
     if not L.get("t_run"): return f"{VERSION}: первый расчёт через ~25 мин после начала часа" + (f" · {L['err']}" if L.get("err") else "")
+    if not L.get("view"): return f"{VERSION}: после перезапуска пересчитываю прогноз (жду свечи xfree)" + (f" · {L['err']}" if L.get("err") else "")
     F = L.get("view") or {}; cv = L.get("cov") or {}
     t = (f"🧠 {VERSION}. Расчёт {lt(L['t_run'])} (Мск): монет {len(F)} (в кеше {cv.get('в_кеше')}), режим {L.get('regime') or '—'}.\n"
          "Сценарий А: вход сейчас, цель/стоп — из коридора 24 ч; «за/против» — голоса модулей (проверенные весят больше).\n")

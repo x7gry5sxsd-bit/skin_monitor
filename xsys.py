@@ -9,7 +9,7 @@
 #   состояния модулей (L/ST/P/CACHE), чтобы видеть, кто растёт. Ловит необработанные исключения в потоках
 #   (поток модуля, умерший молча, = модуль перестал работать). Хранение — paper_xarb id='sys_v1'.
 #   Страница (?t=STATS_TOKEN или READ_TOKEN): /sys. XSYS_ON=0 — выключить; XSYS_MEM_MB — лимит памяти тарифа (512).
-import os, sys, time, json, gc, signal, threading, logging, traceback
+import os, sys, time, json, gc, signal, threading, logging, traceback, ctypes, statistics
 from flask import jsonify, request
 import psycopg2
 import mm_scanner as mm
@@ -18,7 +18,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xsys v1 · 12.12"
+VERSION = "xsys v1.1 · 14.12"
 ON = env("XSYS_ON", "1") == "1"
 LIMIT_MB = float(env("XSYS_MEM_MB", "512"))
 COMMIT = (env("RENDER_GIT_COMMIT") or "?")[:10]
@@ -146,11 +146,33 @@ def beat():
         L["beat"] = {"t": int(now), "rss": r, "cg": cg, "rss_max10": max(last10) if last10 else None,
                      "threads": threading.active_count(), "commit": COMMIT, "gc": gc.get_count()}
 
+TRIM_MIN = int(env("XSYS_TRIM_MIN", "10"))
+
+def trim(why="по расписанию"):
+    """(14.12) Вернуть системе освобождённую память. Python держит у себя кучу после больших расчётов (компас, ядро,
+    сохранения в базу) — из-за этого память росла за сутки с ~400 до ~490 МБ из 512 и сервер перезапускался.
+    gc.collect() + malloc_trim(0) отдают пустые страницы обратно; ничего не удаляют из данных модулей."""
+    before = rss_mb()
+    gc.collect()
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except Exception:
+        pass
+    after = rss_mb()
+    with LOCK:
+        L["trim"] = ((L.get("trim") or []) + [[int(time.time()), before, after, why]])[-60:]
+    return before, after
+
 def loop():
     k = 0
     while True:
         try:
             beat()
+            r = (L.get("beat") or {}).get("rss")
+            if k % max(1, TRIM_MIN) == 2:
+                trim()
+            elif r and r >= 0.85 * LIMIT_MB:
+                trim("память выше 85% лимита")
             if k % 30 == 5:
                 s = sizes()
                 with LOCK: L["sizes"] = {"t": int(time.time()), "МБ": s}
@@ -180,6 +202,10 @@ def sys_page():
                         "потоков": threading.active_count(), "перезапуски_за_7_дней_по_причинам": kinds,
                         "перезапуски": list(reversed(bt)), "упавшие_потоки": L["texc"][-20:],
                         "крупные_состояния_модулей_МБ": L.get("sizes"),
+                        "возврат_памяти": {"раз_в_мин": TRIM_MIN, "последние": [[time.strftime("%d.%m %H:%M", time.gmtime(x[0] + 3 * 3600)), x[1], x[2], x[3]]
+                                                                                for x in (L.get("trim") or [])[-10:]],
+                                           "в_среднем_освобождено_МБ": round(statistics.mean([x[1] - x[2] for x in (L.get("trim") or []) if x[1] and x[2]]), 1)
+                                           if any(x[1] and x[2] for x in (L.get("trim") or [])) else None},
                         "память_по_часам": [[time.strftime("%d.%m %H:%M", time.gmtime(x[0] + 3 * 3600)), x[1], x[2], x[3]]
                                             for x in day[::60]]})
 
