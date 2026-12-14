@@ -110,7 +110,10 @@ def news_feats(news, now):
 
 def crowd_feats(rows, now_h):
     """contract_stats Gate (1 ч) → доля счетов в лонге к своей неделе, ОИ за 6 ч, тейкеры и ликвидации последнего часа."""
-    rows = [x for x in rows or [] if int(x.get("time", 0)) <= now_h]
+    # (14.12) строка contract_stats с time=T описывает час [T, T+1 ч) (по mark_price, все 119 монет на истории). Последний
+    # ЗАКРЫТЫЙ час — T = now_h − 1 ч; строка T = now_h — текущий, почти пустой час (раньше брал её: ликвидации и тейкеры
+    # «последнего часа» были за первые минуты нового часа).
+    rows = [x for x in rows or [] if int(x.get("time", 0)) <= now_h - 3600]
     if len(rows) < 48:
         return None
     try:
@@ -124,7 +127,11 @@ def crowd_feats(rows, now_h):
     if lsr[-1] <= 0:
         return None
     pct = sum(1 for x in lsr[:-1] if x < lsr[-1]) / (len(lsr) - 1)
+    lq = lambda k: [float(x.get(k) or 0) for x in rows[-169:-1]]
+    mL_, mS_ = (sum(lq("long_liq_usd")) / max(1, len(lq("long_liq_usd")))), (sum(lq("short_liq_usd")) / max(1, len(lq("short_liq_usd"))))
     return {"lsr": round(lsr[-1], 3), "lsr_pct": round(pct, 3),
+            "liqL_n": round(ll / max(mL_, 1.0), 2), "liqS_n": round(sl / max(mS_, 1.0), 2),
+            "liqL_oi": round(ll / oi[-1], 5) if oi[-1] > 0 else None,
             "oi6": oi[-1] / oi[-7] - 1 if len(oi) > 7 and oi[-7] > 0 else None,
             "taker": tk if tk > 0 else None, "liq_long": ll, "liq_short": sl, "oi": oi[-1]}
 
@@ -311,6 +318,8 @@ def step():
                    "внимание": (x.get("news") or {}).get("attention"),
                    "толпа_лонг_к_шорту": cr.get("lsr"), "толпа_к_неделе": cr.get("lsr_pct"),
                    "перегруз": ("лонги" if cr.get("lsr_pct", 0.5) >= 0.9 else "шорты" if cr.get("lsr_pct", 0.5) <= 0.1 else None) if cr else None,
+                   "лик_лонг_к_неделе": cr.get("liqL_n"), "лик_шорт_к_неделе": cr.get("liqS_n"), "лик_лонг_к_ОИ": cr.get("liqL_oi"),
+                   "r1_%": round(x["candle"]["r1"] * 100, 2) if x["candle"].get("r1") is not None else None, "оборот_часа_к_норме": round(x["candle"]["vol1"], 2) if x["candle"].get("vol1") else None,
                    "фандинг_8ч_%": round(x["fund"] * 100, 4) if x.get("fund") is not None else None}
     with LOCK:
         L["view"] = view; L["t_run"] = int(now)
@@ -341,7 +350,7 @@ def load():
 
 def save():
     if L.get("loaded"):
-        keep = {k: v for k, v in L.items() if k != "view"}
+        keep = dict(L)                       # (14.12) и разбор по монетам — иначе после каждого деплоя «монет 0» до нового расчёта
         xpaper.q("""INSERT INTO paper_xarb(id, js) VALUES ('psy_v1', %s) ON CONFLICT (id) DO UPDATE SET js = EXCLUDED.js""",
                  (json.dumps(keep, ensure_ascii=False),))
 

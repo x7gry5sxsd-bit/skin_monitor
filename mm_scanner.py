@@ -1,5 +1,5 @@
 # mm_scanner.py — v2: спред «заявка → продажа» на MC + спрос и стабильность по Skinport (только данные)
-import os, time, threading, logging
+import os, sys, time, threading, logging
 import requests
 import psycopg2
 from psycopg2.extras import execute_values
@@ -103,8 +103,25 @@ def _tg_worker():
             log.exception("tg worker")
         time.sleep(0.05)
 
+# (14.12) Чистка Telegram: в чат идут только модули с живыми деньгами и здоровьем системы (TG_ALLOW, «*» — все).
+#   Остальное (бумага, исследования) не теряется: журнал TG_HIDDEN на /alerts, итоги — в ежедневной сводке /daily.
+#   Сообщения, где нужно решение человека (пауза, стоп не сработал, закрыто вручную?, ошибка), получают метку 👉.
+TG_ALLOW = {x.strip() for x in env("TG_ALLOW", "mm_scanner,tm_bot,xupbit,xshortlive,xbdl,xhedge,xhealth,xsys,xdaily,xexec_api,xbal").split(",") if x.strip()}
+TG_HIDDEN = collections.deque(maxlen=300)
+TG_ACT = ("пауза", "⛔", "не сработал", "закрыл сам", "ошибк", "вручную")
+
 def tg(text):
     """Поставить сообщение в очередь на отправку (не блокирует)."""
+    try:
+        src = sys._getframe(1).f_globals.get("__name__", "?")
+    except Exception:
+        src = "?"
+    if "*" not in TG_ALLOW and src not in TG_ALLOW:
+        TG_STAT["скрыто"] = TG_STAT.get("скрыто", 0) + 1
+        TG_HIDDEN.append({"t": int(time.time()), "модуль": src, "текст": str(text)[:200]})
+        return
+    if any(w in str(text).lower() for w in TG_ACT) and not str(text).startswith("👉"):
+        text = "👉 НУЖНО ВАШЕ РЕШЕНИЕ\n" + str(text)
     if not (TG_TOKEN and TG_CHAT):
         TG_STAT["нет_настроек"] += 1
         TG_LOG.append({"t": int(time.time()), "ok": False, "ошибка": "нет TG_BOT_TOKEN или TG_CHAT_ID", "текст": str(text)[:80]})
@@ -295,7 +312,8 @@ def alerts_page():
     bad = [x for x in TG_LOG if not x["ok"]]
     return jsonify({"настроено": bool(TG_TOKEN and TG_CHAT), "счётчики": TG_STAT, "в_очереди_сейчас": TG_Q.qsize(),
                     "поток_отправки_жив": bool(_TG_THREAD["t"] and _TG_THREAD["t"].is_alive()),
-                    "не_доставлено_последние": bad[-30:], "последние": list(TG_LOG)[-30:]})
+                    "не_доставлено_последние": bad[-30:], "последние": list(TG_LOG)[-30:],
+                    "скрыто_из_telegram": {"пускаю_модули": sorted(TG_ALLOW), "последние": list(TG_HIDDEN)[-40:]}})
 
 @app.route("/alerts/test")
 def alerts_test():

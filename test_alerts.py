@@ -29,6 +29,7 @@ def load_mm():
         m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
     finally:
         psycopg2.connect = real
+    m.TG_ALLOW = {"*"}            # 14.12: в тестах доставки сообщения идут из тестового модуля — пускаю все
     return m
 
 
