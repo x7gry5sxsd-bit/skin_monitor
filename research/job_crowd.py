@@ -1,4 +1,4 @@
-"""ТОЛПА-1 (13.12): поведение толпы в ключевой точке цены → ход дальше. Формулы ПРЕДРЕГИСТРИРОВАНЫ 13.12 до данных
+"""ТОЛПА-1 v2 (13.12, исправлено время contract_stats — см. align_offset): поведение толпы в ключевой точке цены → ход дальше. Формулы ПРЕДРЕГИСТРИРОВАНЫ 13.12 до данных
 (пороги ниже не подбирались; перебора нет). Данные: Gate перпы (120 самых ликвидных сейчас — ошибка выжившего
 записывается), 1 ч свечи, contract_stats (ОИ, ликвидации лонгов/шортов, доля счетов в лонге, тейкеры, крупные счета),
 история фандинга, ~180 дней.
@@ -84,6 +84,21 @@ def fetch_funding(c, t0, t1):
         a = b; time.sleep(0.1)
     return out
 
+def align_offset(cd, stt):
+    """Сдвиг времени строк contract_stats по цене: строка time=T описывает состояние в момент T+off, где off выбирается
+    так, чтобы mark_price строки совпал с ценой закрытия свечи, закрывшейся в T+off. (13.12: первая версия считала off=0,
+    а по всем 117 монетам mark совпал с закрытием на час позже — признаки «видели» следующий час → заглядывание вперёд.)"""
+    best = None
+    for off in (-3600, 0, 3600, 7200):
+        errs = []
+        for T, x in stt.items():
+            cnd = cd.get(T + off - 3600); mk = fnum(x, "mark_price")
+            if cnd and mk > 0 and cnd[3] > 0: errs.append(abs(mk / cnd[3] - 1))
+        if len(errs) > 100:
+            e = float(np.median(errs))
+            if best is None or e < best[1]: best = (off, e)
+    return best
+
 # ───────────── признаки (всё — только по данным до конца свечи i) ─────────────
 def fnum(x, k):
     try:
@@ -136,15 +151,15 @@ def round_dn(x):
         if r < x * (1 - 1e-9): return r
     return 5 * 10 ** (k - 1)
 
-def build(cd, stt, fund, t0, t1):
-    """Сетка часов t0…t1 → массивы. Статистика с time = конец свечи i (= t[i]+3600) считается известной на конце свечи
-    (так же читает сервер); вариант «вход на час позже» проверяет, не заглядываем ли вперёд."""
+def build(cd, stt, fund, t0, t1, off=0):
+    """Сетка часов t0…t1 → массивы. Свече i (закрытие в t[i]+3600) соответствует строка статистики, описывающая состояние
+    в момент t[i]+3600: её time = t[i]+3600−off (off — из align_offset). Вариант «вход на час позже» — проверка устойчивости."""
     t = np.arange(t0, t1 + 1, 3600); N = len(t)
     A = {k: np.full(N, np.nan) for k in ("o", "h", "l", "c", "v", "oi", "liqL", "liqS", "lsr", "tk", "top", "mark")}
     for j, ts in enumerate(t):
         x = cd.get(int(ts))
         if x: A["o"][j], A["h"][j], A["l"][j], A["c"][j], A["v"][j] = x
-        s = stt.get(int(ts) + 3600)
+        s = stt.get(int(ts) + 3600 - off)
         if s:
             A["oi"][j] = fnum(s, "open_interest_usd"); A["liqL"][j] = fnum(s, "long_liq_usd"); A["liqS"][j] = fnum(s, "short_liq_usd")
             A["lsr"][j] = fnum(s, "lsr_account"); A["tk"][j] = fnum(s, "lsr_taker"); A["top"][j] = fnum(s, "top_lsr_size")
@@ -292,7 +307,10 @@ def main(out):
         cd = fetch_candles(c, t0, now); stt = fetch_stats(c, t0, now); fund = fetch_funding(c, t0, now)
         if len(cd) < 24 * 60 or len(stt) < 24 * 30: diag["пропущены"][c] = f"свечей {len(cd)}, статистики {len(stt)}"; continue
         if diag["поля_статистики"] is None: diag["поля_статистики"] = sorted(next(iter(stt.values())).keys())
-        A, F = build(cd, stt, fund, t0, now)
+        al = align_offset(cd, stt)
+        if not al or al[1] > 0.003: diag["пропущены"][c] = f"не удалось совместить статистику со свечами: {al}"; continue
+        diag.setdefault("сдвиги", {})[c] = al
+        A, F = build(cd, stt, fund, t0, now, al[0])
         ok = np.isfinite(A["mark"]) & np.isfinite(A["o"]) & np.isfinite(A["c"])
         if ok.sum() > 100:        # с чем совпадает mark_price строки «конец свечи»: с закрытием свечи (норма) или позже
             diag["сдвиг_mark"].append([float(np.median(np.abs(A["mark"][ok] / A["c"][ok] - 1))),

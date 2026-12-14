@@ -1,4 +1,4 @@
-"""ПС на истории (13.12): гипотезы психологии xpsy, которые считаются без новостей — ПС3/ПС3з (ловушки толпы), ПС6/ПС6з
+"""ПС на истории v2 (13.12, исправлено время contract_stats): гипотезы психологии xpsy, которые считаются без новостей — ПС3/ПС3з (ловушки толпы), ПС6/ПС6з
 (поглощение), ПС8в/ПС8н (проколы суток), ПС10 (истощение). ТЕ ЖЕ функции xpsy.candle_feats / crowd_feats / detect, что на сервере
 (формулы предрегистрированы 12.12 до данных). Gate перпы (120 самых ликвидных сейчас — ошибка выжившего записывается), 1 ч свечи и
 contract_stats за ~180 дней. Вход — открытие следующего часа; итог в ожидаемую сторону за 4/24/72 ч, сверх BTC, минус 0,4%.
@@ -69,12 +69,22 @@ def main(out):
              if x["contract"].endswith("_USDT") and x["contract"] not in ("BTC_USDT",)][:120]
     b = candles("BTC_USDT", t0 - 10 * 86400, now)
     btc = dict(zip(b["t"], b["o"]))
-    res = []; ctrl = []; rnd = random.Random(5); done = 0
+    res = []; ctrl = []; rnd = random.Random(5); done = 0; offs = {}
     for c in coins:
         if time.time() - t_start > 4.8 * 3600: break
         d = candles(c, t0 - 10 * 86400, now)
         rows = cstats(c, t0 - 10 * 86400, now)
         if len(d["t"]) < 24 * 30 or len(rows) < 24 * 20: continue
+        # v2 (13.12): время строки contract_stats → момент, который она описывает (по mark_price к закрытию свечи).
+        # v1 считала строку time=T состоянием в T, а по всем монетам это состояние в T+1 ч → заглядывание на час вперёд.
+        cl = {t + 3600: x for t, x in zip(d["t"], d["c"])}; best = None
+        for off in (-3600, 0, 3600, 7200):
+            er = sorted(abs(float(x["mark_price"]) / cl[int(x["time"]) + off] - 1) for x in rows
+                        if x.get("mark_price") and float(x["mark_price"]) > 0 and int(x["time"]) + off in cl)
+            if len(er) > 100 and (best is None or er[len(er) // 2] < best[1]): best = (off, er[len(er) // 2])
+        if not best or best[1] > 0.003: continue
+        offs[c] = best
+        rows = [dict(x, time=int(x["time"]) + best[0]) for x in rows]
         done += 1
         ri = 0; cool = {}
         for i in range(24 * 9, len(d["t"]) - 1):
@@ -124,6 +134,6 @@ def main(out):
             if p and (x["подбор"] or {}).get("ср_%", -1) > 0 and p["ср_%"] > 0 and (p["t"] or 0) >= 2.5 and (not cc or p["ср_%"] > cc["ср_%"]):
                 passed.append(f"{k} {h}")
     json.dump({"монет": done, "дней": DAYS, "граница_подбор_проверка": time.strftime("%Y-%m-%d", time.gmtime(cut)),
-               "событий": len(res), "прошли": passed, "итог": summ, "сек": int(time.time() - t_start),
+               "событий": len(res), "прошли": passed, "сдвиги_статистики": offs, "версия": "v2: время contract_stats исправлено", "итог": summ, "сек": int(time.time() - t_start),
                "ограничение": "только перпы, торгуемые сейчас; новостные ПС1/ПС2/ПС4 здесь не проверяются (нет истории ленты)"},
               open(f"{out}/01_summary.json", "w"), ensure_ascii=False, indent=1)
