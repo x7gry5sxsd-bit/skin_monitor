@@ -118,6 +118,32 @@ class Core(unittest.TestCase):
         self.assertIn("охота_за_стопами_шортов", [v["code"] for v in X.L["view"]["C6"]["голоса"]])
         self.assertIn("капитуляция_лонгов", [v["code"] for v in X.L["view"]["C7"]["голоса"]])
 
+    def test_coingecko_long_paper(self):
+        X = self.X
+        xb = types.ModuleType("xbase"); xb.ST = {"trend": ["C1", "C2"]}; sys.modules["xbase"] = xb
+        try:
+            X.step()                                                     # первый опрос — точка отсчёта, входов нет
+            self.assertFalse([p for p in X.L["open"] if p["kind"] == "cg_лонг"])
+            xb.ST["trend"] = ["C1", "C2", "C8", "NOPERP"]
+            X.cg_step(time.time(), X.L["view"])
+            cg = [p for p in X.L["open"] if p["kind"] == "cg_лонг"]
+            self.assertEqual([p["c"] for p in cg], ["C8"]); self.assertEqual(cg[0]["H"], 168)
+            self.assertEqual(X.L["cg_skip"][-1]["c"], "NOPERP")
+            X.cg_step(time.time(), X.L["view"])                          # повтор — без дублей (пауза 72 ч)
+            self.assertEqual(len([p for p in X.L["open"] if p["kind"] == "cg_лонг"]), 1)
+            X.step()
+            self.assertIn("coingecko_тренд", [v["code"] for v in X.L["view"]["C8"]["голоса"]])
+            t0 = cg[0]["t0"]; d = self.C["C8"]; px = d["c"][-1]
+            for k in range(1, 172):                                      # +0,1% в час неделю → лонг в плюсе, без стопа
+                o = px; px *= 1.001
+                for key, v in zip("tohlcv", (d["t"][-1] + 3600, o, px * 1.001, o * 0.999, px, 1e5)): d[key].append(v)
+            X.paper_close(t0 + 169 * 3600 + 700)
+            done = [p for p in X.L["done"] if p["kind"] == "cg_лонг"][0]
+            self.assertEqual(done["why"], "время"); self.assertGreater(done["итог"], 0.1)
+            self.assertIn("рано доверять", X.cg_ladder())
+        finally:
+            sys.modules.pop("xbase", None)
+
     def test_weights_learned(self):
         X = self.X
         X.L["vs"]["модель|24"] = {"n": 80, "sx": -0.8, "sr": -1.0, "np": 20, "d": {str(d): [-0.06 + 0.01 * (d % 3), 6] for d in range(14)}}
@@ -166,10 +192,33 @@ class Daily(unittest.TestCase):
     def test_builds_with_nothing(self):
         D, mm = load("xdaily", {"XDY_ON": "0"})
         txt = D.build()
-        for k in ("1. Здоровье", "2. Деньги", "3. Модули", "4. Психология", "5. Гипотезы", "6. Новое", "7. Что мы могли упустить", "8. Риски"):
+        for k in ("1. Здоровье", "2. Деньги", "3. Модули", "4. Психология", "5. Гипотезы", "6. Новое", "6а. Прогноз роста", "Прикрытие",
+                  "7. Что мы могли упустить", "8. Риски"):
             self.assertIn(k, txt)
         self.assertIn("нет данных", txt)
         self.assertIn("Состояние", txt)
+
+
+class DailyGrowth(unittest.TestCase):
+    def test_growth_lines(self):
+        D, _ = load("xdaily", {"XDY_ON": "0"})
+        xc = types.ModuleType("xcompass"); xc.L = {"view": {"BTC": {"72h": {"decision_kind": "тренд", "decision": "LONG", "expected_value_after_costs": 0.0115}}}}
+        xc.trend_stats = lambda: {"n": 4, "в_плюсе_%": 75, "ср_%": 1.2}
+        core = types.ModuleType("xcore"); core.L = {"t_run": 1, "open": [{"kind": "cg_лонг", "c": "PEPE", "t0": 1797000000}]}
+        core.paper_stats = lambda kind, side=None: None; core.cg_ladder = lambda: "бумага (0 из 30)"
+        core.top = lambda side, n=10: [{"coin": "SOL", "оценка": 0.9, "сценарии": {"А": {"P_направления_24ч": 0.41, "цель_%": 3.2, "стоп_%": 5.0}}}]
+        xu = types.ModuleType("xupbit"); xu.L = {"pos": {"ZETA": {"mode": "live", "n": 10, "cs": 10, "px": 0.6}}}
+        old = {k: sys.modules.get(k) for k in ("xcompass", "xcore", "xupbit")}
+        sys.modules.update({"xcompass": xc, "xcore": core, "xupbit": xu})
+        try:
+            g = "\n".join(D.growth({}))
+        finally:
+            for k, v in old.items():
+                if v is None: sys.modules.pop(k, None)
+                else: sys.modules[k] = v
+        self.assertIn("BTC — тренд-лонг", g); self.assertIn("+1.15%", g); self.assertIn("рано доверять", g)
+        self.assertIn("PEPE — CoinGecko-лонг", g); self.assertIn("SOL — лонг ядра", g)
+        self.assertIn("живых шортов 1 на ~$60", g)
 
 
 class TgFilter(unittest.TestCase):

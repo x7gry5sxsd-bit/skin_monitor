@@ -93,6 +93,26 @@ class Forecast(Base):
         self.assertEqual(res["72h"]["decision"], "NO TRADE")
         self.assertNotEqual(res["24h"]["reason"], "")
 
+    def test_trend_long_a16(self):
+        """A16: тренд даёт LONG на 72 ч по P(доходность > 0) и ожиданию после издержек; при дорогом фандинге — честный отказ."""
+        now = time.time()
+        set_module("xtrend", L={"state": {"BTC": {"выше_средней": True, "доходность_30д_%": 12.0}}})
+        res = X.forecast("BTC", candles(seed=6), now, {"BTC": (100.0, 0.0001)}, {})
+        self.assertEqual(res["72h"]["decision"], "LONG"); self.assertEqual(res["72h"]["decision_kind"], "тренд")
+        self.assertAlmostEqual(res["72h"]["expected_value_after_costs"], 0.0149 - X.COST - 0.0001 * 9, places=4)
+        self.assertEqual(res["24h"]["decision"], "NO TRADE")                  # на 24 ч тренд не проверялся
+        res = X.forecast("BTC", candles(seed=6), now, {"BTC": (100.0, 0.002)}, {})   # фандинг 0,2%/8 ч съедает ход
+        self.assertEqual(res["72h"]["decision"], "NO TRADE"); self.assertIn("не окупается", res["72h"]["reason"])
+
+    def test_trend_verification_holds_to_end(self):
+        d = candles(seed=7); t0 = d["t"][-100]
+        X.L["fc"] = [{"c": "BTC", "t": t0 - 600, "t0": t0, "H": 72, "dec": "LONG", "kind": "тренд", "p": [0.3, 0.3], "pc": [0.3, 0.3]}]
+        set_module("xfree", CACHE={"BTC": d})
+        X.verify(time.time())
+        i = d["t"].index(t0); r = d["o"][i + 72] / d["o"][i] - 1
+        self.assertAlmostEqual(X.L["fc"][0]["trade"], round(r - X.COST, 4), places=4)
+        self.assertEqual(X.trend_stats()["n"], 1)
+
     def test_coins_get_different_paths(self):
         now = time.time(); d = candles(seed=4)
         a = X.forecast("AAA", d, now, {}, {}); b = X.forecast("ZZZ", d, now, {}, {})
