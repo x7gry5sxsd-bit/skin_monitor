@@ -144,6 +144,12 @@ class Core(unittest.TestCase):
         finally:
             sys.modules.pop("xbase", None)
 
+    def test_empty_cache_retries(self):
+        X = self.X; sys.modules["xfree"].CACHE = {}
+        self.assertFalse(X.step()); self.assertIn("кеш xfree пуст", X.L["err"])
+        sys.modules["xfree"].CACHE = self.C
+        self.assertTrue(X.step()); self.assertIsNone(X.L["err"])
+
     def test_weights_learned(self):
         X = self.X
         X.L["vs"]["модель|24"] = {"n": 80, "sx": -0.8, "sr": -1.0, "np": 20, "d": {str(d): [-0.06 + 0.01 * (d % 3), 6] for d in range(14)}}
