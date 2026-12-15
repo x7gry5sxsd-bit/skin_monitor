@@ -28,7 +28,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xcore v1.2 · 14.12"
+VERSION = "xcore v1.3 · 14.12"
 ON = env("XCO_ON", "1") == "1"
 SMIN = float(env("XCO_SMIN", "0.5"))
 TOPN = int(env("XCO_TOP", "3"))
@@ -39,6 +39,7 @@ CG_H = 168                                   # CoinGecko-лонг: держат�
 log = logging.getLogger("xcore")
 L = {}
 LOCK = threading.RLock()
+T0 = time.time()
 
 def lt(t, f="%d.%m %H:%M"):
     return time.strftime(f, time.gmtime(t + 3 * 3600))          # Москва
@@ -108,7 +109,9 @@ def votes(c, now, ctx):
     if rg in ("рост", "падение"): add("режим", 1 if rg == "рост" else -1, 0.3, "довод", f"режим рынка: {rg}")
     k = ctx["candle"].get(c)
     if k:
-        if abs(k["r24"]) >= 0.05: add("моментум", 1 if k["r24"] > 0 else -1, abs(k["r24"]) / 0.2, "довод", f"за 24 ч {k['r24'] * 100:+.1f}%")
+        # (14.12) после хода ≥ 15% за сутки направление по журналу не известно: лонг вдогонку ❌ (H7), шорт после пампа ❌ (H2) —
+        # голос не даю, чтобы ядро не «покупало вершину» пампа
+        if 0.05 <= abs(k["r24"]) < 0.15: add("моментум", 1 if k["r24"] > 0 else -1, abs(k["r24"]) / 0.2, "довод", f"за 24 ч {k['r24'] * 100:+.1f}%")
         if k["to_lo"] <= 0.03: add("у_дна_недели", 1, 0.4, "довод", f"в {k['to_lo'] * 100:.1f}% от минимума 7 дн")
         if k["to_hi"] <= 0.03: add("у_вершины_недели", -1, 0.4, "довод", f"в {k['to_hi'] * 100:.1f}% от максимума 7 дн")
     return V
@@ -400,6 +403,8 @@ def step():
     now = time.time()
     C = getattr(mod("xfree"), "CACHE", {}) or {}
     if not C: L["err"] = "кеш xfree пуст — жду"; return False
+    if (getattr(mod("xfree"), "L", {}) or {}).get("t", 0) < T0:      # (14.12) после перезапуска — ждать первого полного прохода
+        L["err"] = f"кеш xfree загружается ({len(C)} монет) — жду полного прохода"; return False
     ctx = context(now, C)
     F = {}
     for c, d in list(C.items()):
@@ -458,8 +463,9 @@ def top(side, n=10):
 
 def line(f):
     a = f["сценарии"]["А"]
+    weak = "" if abs(f["оценка"]) >= SMIN else " (слабо — в бумагу не идёт)"
     pd = f" · P {a['P_направления_24ч']:.0%}" if a.get("P_направления_24ч") is not None else ""
-    return (f"{f['coin']} {a['сторона']} {f['оценка']:+.2f}: вход {a['вход']:.6g}, цель {a['цель_%']:+.1f}%, стоп {a['стоп_%']:.1f}%{pd}"
+    return (f"{f['coin']} {a['сторона']} {f['оценка']:+.2f}{weak}: вход {a['вход']:.6g}, цель {a['цель_%']:+.1f}%, стоп {a['стоп_%']:.1f}%{pd}"
             f" — {'; '.join(f['за'][:3])}" + (f" | против: {'; '.join(f['против'][:2])}" if f["против"] else ""))
 
 def brief():
@@ -468,7 +474,8 @@ def brief():
     if not L.get("view"): return f"{VERSION}: после перезапуска пересчитываю прогноз (жду свечи xfree)" + (f" · {L['err']}" if L.get("err") else "")
     F = L.get("view") or {}; cv = L.get("cov") or {}
     t = (f"🧠 {VERSION}. Расчёт {lt(L['t_run'])} (Мск): монет {len(F)} (в кеше {cv.get('в_кеше')}), режим {L.get('regime') or '—'}.\n"
-         "Сценарий А: вход сейчас, цель/стоп — из коридора 24 ч; «за/против» — голоса модулей (проверенные весят больше).\n")
+         "Сценарий А: вход сейчас, цель/стоп — из коридора 24 ч; «за/против» — голоса модулей (проверенные весят больше).\n"
+         f"В бумагу ядра идут только ситуации с |оценкой| ≥ {SMIN} (P — вероятность хода > 2% в эту сторону за 24 ч).\n")
     for nm, sd in (("ЛОНГ", 1), ("ШОРТ", -1)):
         xs = top(sd, 5)
         t += f"\n{nm} — лучшие:\n" + ("\n".join("  " + line(f) for f in xs) if xs else "  нет") + "\n"

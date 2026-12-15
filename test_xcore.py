@@ -49,7 +49,7 @@ class Core(unittest.TestCase):
         self.X.save = lambda: None; self.X.ON = True
         self.X.L.update({"snap": [], "vs": {}, "vcool": {}, "open": [], "done": [], "view": {}, "loaded": 1})
         self.C = cache()
-        xf = types.ModuleType("xfree"); xf.CACHE = self.C; xf.L = {"last": [{"coin": "C1", "up": 0.6, "dn": 0.1}]}
+        xf = types.ModuleType("xfree"); xf.CACHE = self.C; xf.L = {"last": [{"coin": "C1", "up": 0.6, "dn": 0.1}], "t": time.time() + 5}
         xf.LAST_VOL = {c: 1e6 for c in self.C}; xf.LAST_VOL["XRP"] = 5e8
         now = time.time()
         xu = types.ModuleType("xupbit"); xu.L = {"pump_sig": [{"coin": "C2", "t": now - 3600, "src": "upbit", "state": "шорт"}],
@@ -147,8 +147,17 @@ class Core(unittest.TestCase):
     def test_empty_cache_retries(self):
         X = self.X; sys.modules["xfree"].CACHE = {}
         self.assertFalse(X.step()); self.assertIn("кеш xfree пуст", X.L["err"])
+        sys.modules["xfree"].CACHE = self.C; t = sys.modules["xfree"].L["t"]; sys.modules["xfree"].L["t"] = X.T0 - 1
+        self.assertFalse(X.step()); self.assertIn("загружается", X.L["err"])       # после перезапуска — ждать полного прохода
+        sys.modules["xfree"].L["t"] = t
         sys.modules["xfree"].CACHE = self.C
         self.assertTrue(X.step()); self.assertIsNone(X.L["err"])
+
+    def test_no_momentum_vote_after_big_pump(self):
+        X = self.X; d = self.C["C9"]
+        for k in range(1, 25): d["c"][-k] = d["c"][-25] * (1 + 0.5 * (25 - k) / 24)          # +50% за сутки
+        X.step()
+        self.assertNotIn("моментум", [v["code"] for v in X.L["view"]["C9"]["голоса"]])
 
     def test_weights_learned(self):
         X = self.X

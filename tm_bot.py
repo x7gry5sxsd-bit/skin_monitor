@@ -141,6 +141,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xdaily не загрузился")
 try:
+    import xlab  # 🔬 лаборатория: перебор событий xbase без гипотез (граница 70/30 заморожена) + сбор вперёд новых источников
+except Exception:
+    logging.getLogger("tm").exception("xlab не загрузился")
+try:
     import xann  # бумага «вход на анонсе листинга»: лонг Gate по анонсам Upbit/Bithumb/Binance/OKX/Bitget, сетка тейков; ничего не торгует
 except Exception:
     logging.getLogger("tm").exception("xann не загрузился")
