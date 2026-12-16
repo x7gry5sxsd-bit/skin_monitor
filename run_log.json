@@ -1,13 +1,17 @@
 {
- "t": 1797443444,
+ "t": 1797446691,
  "jobs": {
+  "scalp_probe": {
+   "ok": true,
+   "sec": 30
+  },
   "hunt": {
    "ok": true,
-   "sec": 171
+   "sec": 194
   },
   "bazaar": {
    "ok": true,
-   "sec": 2958
+   "sec": 3007
   }
  }
 }
