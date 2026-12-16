@@ -254,15 +254,17 @@ def ann_okx():
     return out
 
 def ann_upbit():
-    d = requests.get("https://api-manager.upbit.com/api/v1/announcements", timeout=15,
-                     params={"os": "web", "page": 1, "per_page": 20, "category": "trade"}, headers={"User-Agent": "Mozilla/5.0"}).json()
-    data = d.get("data") or {}; out = []
-    for x in data.get("notices") or data.get("list") or []:
-        ts = x.get("first_listed_at") or x.get("listed_at") or x.get("created_at")
-        try:
-            import datetime as _dt
-            out.append(("upbit", _dt.datetime.fromisoformat(str(ts).replace("Z", "+00:00")).timestamp(), "upbit", x.get("title") or ""))
-        except Exception: continue
+    """(16.12) API объявлений Upbit закрыт для сервера защитой (не JSON) — беру тот же путь, что xdelist: API, а если закрыт —
+    официальный Telegram-канал Upbit (t.me/s/upbit_news). Время — время поста."""
+    D = mod("xdelist")
+    if D is None or not hasattr(D, "fetch"): raise RuntimeError("xdelist не загружен — читать Upbit нечем")
+    items, st = D.fetch()
+    if items is None: raise RuntimeError(f"Upbit: {st}")
+    L["upbit_via"] = st
+    out = []
+    for x in items:
+        t = D.ts_of(x)
+        if t: out.append(("upbit", t, "upbit", x.get("title") or ""))
     return out
 
 def watch(now):
@@ -545,7 +547,7 @@ def map_html():
     ev = L.get("events") or []; day = [e for e in ev if now - e["t"] <= 86400]
     wok = L.get("watch_ok") or {}
     o.append(f"<p>Слежка за объявлениями (каждые {WATCH_S // 60} мин): "
-             + ", ".join(f"{k} — опрос {lt(v, '%H:%M')}" for k, v in wok.items()) + (f"; ⚠️ {esc(L['watch_err'])}" if L.get("watch_err") else "")
+             + ", ".join(f"{k} — опрос {lt(v, '%H:%M')}" + (f" ({esc(str(L.get('upbit_via'))[:40])})" if k == "upbit" and L.get("upbit_via") else "") for k, v in wok.items()) + (f"; ⚠️ {esc(L['watch_err'])}" if L.get("watch_err") else "")
              + f". Событий за сутки: {len(day)}.</p>")
     if ev:
         o.append("<table><tr><th>Когда</th><th>Ситуация</th><th>Монета</th><th>Объявление</th></tr>" + "".join(

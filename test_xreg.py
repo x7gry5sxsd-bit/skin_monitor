@@ -133,10 +133,16 @@ class Reg(unittest.TestCase):
             if "registry.json" in url: return Resp(HUNT)
             raise OSError(url)
         R.requests = types.SimpleNamespace(get=get)
+        xd = types.ModuleType("xdelist")                                                   # Upbit — через xdelist (API или Telegram)
+        xd.fetch = lambda: ([{"title": "[거래] 거래지원 종료 안내 (AAA)", "listed_at": "2020-01-01T00:00:00+09:00"},
+                             {"title": "[거래] 유의 종목 지정 안내 (C7)", "listed_at": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(now - 300))}], "ок (Telegram)")
+        xd.ts_of = lambda x: __import__("datetime").datetime.fromisoformat(x["listed_at"]).timestamp()
+        self.old.setdefault("xdelist", sys.modules.get("xdelist")); sys.modules["xdelist"] = xd
         R.watch(now)
-        self.assertEqual([(e["h"], e["c"]) for e in R.L["events"]], [("F02", "AAA")])      # ZZZ без перпа, старое Upbit — мимо
-        R.watch(now + 10); self.assertEqual(len(R.L["events"]), 1)                       # опрос не чаще раза в 3 мин
-        R.L["watch_t"] = 0; R.watch(now + 400); self.assertEqual(len(R.L["events"]), 1)  # без дублей
+        self.assertEqual(R.L["upbit_via"], "ок (Telegram)")
+        self.assertEqual(sorted((e["h"], e["c"]) for e in R.L["events"]), [("F02", "AAA"), ("F06", "C7")])  # ZZZ без перпа, старое — мимо
+        R.watch(now + 10); self.assertEqual(len(R.L["events"]), 2)                       # опрос не чаще раза в 3 мин
+        R.L["watch_t"] = 0; R.watch(now + 400); self.assertEqual(len(R.L["events"]), 2)  # без дублей
         R.hunt_fetch(now); R.hunt_paper(now)
         p = [x for x in R.L["paper"] if x["c"] == "AAA"]
         self.assertEqual(len(p), 1)                                                      # событие из слежки и из ночного — одна сделка
