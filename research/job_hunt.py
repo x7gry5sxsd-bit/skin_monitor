@@ -85,6 +85,30 @@ def okx_ann():
             time.sleep(0.25)
     return out
 
+def upbit_tg():
+    """(16.12) Запасной путь: официальный Telegram-канал Upbit t.me/s/upbit_news — листаю назад до HIST_FROM. Время — время поста."""
+    out, before = [], None
+    for _ in range(600):
+        try:
+            r = S.get("https://t.me/s/upbit_news", params={"before": before} if before else None, timeout=30)
+        except Exception:
+            time.sleep(3); continue
+        if r.status_code != 200: break
+        ids, old = [], False
+        for blk in re.split(r'<div class="tgme_widget_message_wrap', r.text)[1:]:
+            pid = re.search(r'data-post="[^"/]+/(\d+)"', blk)
+            txt = re.search(r'<div class="tgme_widget_message_text[^>]*>(.*?)</div>', blk, re.S)
+            tm = re.search(r'<time[^>]*datetime="([^"]+)"', blk)
+            if not pid: continue
+            ids.append(int(pid.group(1)))
+            if txt and tm:
+                t = dt.datetime.fromisoformat(tm.group(1).replace("Z", "+00:00")).timestamp()
+                body = re.sub(r"<[^>]+>", " ", re.sub(r"<br\s*/?>", "\n", txt.group(1))).replace("&amp;", "&")
+                out.append((t, "upbit", body[:300])); old |= t < HIST_FROM
+        if not ids or old: break
+        before = min(ids); time.sleep(0.4)
+    return out or None
+
 def upbit_ann():
     out = []
     for page in range(1, 400):
@@ -199,7 +223,10 @@ def main(out):
     log("перпов Gate:", len(gc))
     src = {}
     ok_ = okx_ann(); src["okx"] = f"{len(ok_)} объявлений" if ok_ is not None else "не отвечает серверам GitHub"
-    up_ = upbit_ann(); src["upbit"] = f"{len(up_)} объявлений" if up_ is not None else "не отвечает серверам GitHub"
+    up_ = upbit_ann(); src["upbit"] = f"{len(up_)} объявлений (API)" if up_ is not None else None
+    if up_ is None:
+        up_ = upbit_tg()
+        src["upbit"] = f"{len(up_)} постов (API закрыт — Telegram-канал Upbit)" if up_ is not None else "не отвечает ни API, ни Telegram"
     log("источники:", src)
     raw = [("okx", *x) for x in ok_ or []] + [("upbit", *x) for x in up_ or []]
     ev = collections.defaultdict(list); seen = {}
