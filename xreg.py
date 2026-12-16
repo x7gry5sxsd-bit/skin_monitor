@@ -9,6 +9,10 @@
 #   Размер «было бы так» (правила 16.12, включает только владелец): доказан и живое не хуже половины истории — риск 1% капитала
 #   на сделку; доказан, живых < 20 — 0,5%; кандидат — 0,25%; бумага / провален — 0. После 20 живых со средним < 0 — вдвое
 #   меньше; живой t ≤ −2 — обратно на бумагу. Дневной убыток ≤ 3% капитала. Шорты − лонги ≤ 150% капитала (при страхе < 15 — 100%).
+#   v1.1 (16.12, решение владельца «постоянно»): СЛЕЖКА ЗА ОБЪЯВЛЕНИЯМИ OKX и Upbit каждые XRG_WATCH_S (180) с — те же правила
+#   отбора, что в ночной охоте (classify/tickers ниже — копия job_hunt.py). Каждое событие копится вперёд; если его гипотеза
+#   «✅ прошла» — бумажная сделка сразу, по тем же правилам, что на истории (вход — закрытие часа, начавшегося ≥ 1 ч после
+#   объявления; выход через H). Ночью на GitHub — только тяжёлая проверка на истории.
 #   Страницы (?t=STATS_TOKEN или READ_TOKEN): /map (HTML, главная), /reg (JSON), /reg/brief (текст). XRG_ON=0 — выключить.
 import os, sys, time, json, math, html, threading, logging, statistics, urllib.parse
 import requests
@@ -16,9 +20,13 @@ from flask import request, jsonify, Response
 import mm_scanner as mm
 import xpaper
 
-VERSION = "xreg v1 · 16.12"
+VERSION = "xreg v1.1 · 16.12"
 ON = os.environ.get("XRG_ON", "1") == "1"
 HUNT_URL = os.environ.get("XRG_HUNT_URL", "https://raw.githubusercontent.com/x7gry5sxsd-bit/skin_monitor/research-results/hunt/registry.json")
+WATCH_S = int(os.environ.get("XRG_WATCH_S", "180"))
+HUNT_NAMES = {"F01": "OKX: делистинг спота", "F02": "OKX: делистинг фьючерса или свопа", "F03": "OKX: снижение плеча, маржи или залога",
+              "F04": "OKX: раздача (Jumpstart, airdrop)", "F05": "Upbit: окончание торгов", "F06": "Upbit: метка предупреждения",
+              "F07": "Upbit: приостановка ввода/вывода (описание)", "F08": "Upbit: новый листинг (контроль)"}
 log = logging.getLogger("xreg")
 L = {}
 LOCK = threading.RLock()
@@ -166,22 +174,128 @@ def path(c, t0, H):
     return X.path(c, t0, H) if X else None
 
 def hunt_paper(now):
-    """Свежие события гипотез, прошедших проверку → бумажная сделка: вход — открытие следующего часа, выход через H."""
-    P = L.setdefault("paper", []); seen = {(p["id"], p["c"], int(p["ev_t"])) for p in P}
+    """События гипотез, прошедших проверку (слежка каждые 3 мин + свежие из ночного итога) → бумажная сделка по правилам
+    истории: вход — закрытие часа, начавшегося ≥ 1 ч после объявления (= открытие следующего часа), выход через H часов."""
+    P = L.setdefault("paper", []); PS = passed()
+    evs = [{"h": e["h"], "c": e["c"], "t": e["t"], "title": e.get("title", "")} for e in L.get("events") or []]
     for h in (L.get("hunt") or {}).get("гипотезы") or []:
-        for Hk, v in (h.get("вердикты") or {}).items():
-            if not str(v).startswith("✅"): continue
-            for e in h.get("свежие") or []:
-                k = (f"{h['id']}/{Hk}", e["c"], int(e["t"]))
-                if k in seen: continue
-                P.append({"id": k[0], "c": e["c"], "ev_t": int(e["t"]), "t0": int(now) // 3600 * 3600 + 3600, "H": int(Hk),
-                          "side": h.get("сторона", -1), "title": e.get("title", "")[:80]}); seen.add(k)
+        evs += [{"h": h["id"], "c": e["c"], "t": int(e["t"]), "title": e.get("title", "")} for e in h.get("свежие") or []]
+    for e in sorted(evs, key=lambda x: x["t"]):
+        if e["h"] not in PS: continue
+        hs, side, _ = PS[e["h"]]
+        for H in hs:
+            pid = f"{e['h']}/{H}"
+            if any(p["id"] == pid and p["c"] == e["c"] and abs(p["ev_t"] - e["t"]) < 7 * 86400 for p in P): continue
+            e0 = (int(e["t"]) + 3600) // 3600 * 3600
+            P.append({"id": pid, "c": e["c"], "ev_t": int(e["t"]), "t0": e0 + 3600, "H": int(H), "side": side,
+                      "title": e.get("title", "")[:80], "открыта": int(now)})
     for p in P:
         if "итог" in p or now < p["t0"] + p["H"] * 3600 + 600: continue
         pp = path(p["c"], p["t0"], p["H"])
         if pp and pp[0][0] > 0: p["итог"] = round(p["side"] * (pp[-1][3] / pp[0][0] - 1) - 0.004, 4)
         elif now - p["t0"] > p["H"] * 3600 + 4 * 86400: p["итог"] = None; p["why"] = "нет свечей в кеше"
     L["paper"] = P[-500:]
+
+# ───────────── слежка за объявлениями (каждые 3 мин) ─────────────
+import re
+STOP = {"OKX", "USDT", "USD", "USDC", "SPOT", "API", "UTC", "KRW", "NFT", "DEX", "CEX", "AND", "THE", "FOR", "ETF", "VIP", "P2P",
+        "WEB", "APP", "EU", "US", "UK", "OTC", "TRY", "EUR", "BRL", "AED", "SGD", "AUD"}
+
+def classify(src, at, title):
+    """Копия job_hunt.classify (16.12) — правила отбора не менять без новой предрегистрации."""
+    T = title.lower()
+    if src == "okx":
+        if "delist" in at or "delist" in T:
+            return "F02" if re.search(r"perpetual|futures|swap|expiry", T) else ("F01" if not re.search(r"margin|convert|earn|loan", T) else None)
+        if ("trading-update" in at or "adjust" in T) and re.search(r"leverage|tier|margin|collateral|position limit", T) \
+                and re.search(r"adjust|reduc|lower|decreas|updat|change", T):
+            return "F03"
+        if "jumpstart" in at or re.search(r"airdrop|jumpstart|distribut", T):
+            return "F04"
+        return None
+    if "거래지원 종료" in title: return "F05"
+    if "유의 종목" in title and "해제" not in title and "지정" in title: return "F06"
+    if "입출금" in title and "중단" in title: return "F07"
+    if "신규 거래지원" in title and "KRW" in title: return "F08"
+    return None
+
+def tickers(src, title, gc):
+    c = re.findall(r"\(([A-Z0-9]{2,12})\)", title) if src == "upbit" else \
+        re.findall(r"(?<![A-Za-z0-9])([A-Z][A-Z0-9]{1,11})(?![A-Za-z0-9])", title)
+    out = []
+    for x in c:
+        x = x.replace("USDT", "") if x.endswith("USDT") and len(x) > 5 else x
+        if x in STOP or x not in gc or x in out: continue
+        out.append(x)
+    return out
+
+def gate_contracts(now):
+    if now - L.get("gc_t", 0) > 6 * 3600 or not L.get("gc"):
+        try:
+            d = requests.get("https://api.gateio.ws/api/v4/futures/usdt/contracts", timeout=20).json()
+            gc = sorted({x["name"][:-5] for x in d if x.get("name", "").endswith("_USDT")})
+            if len(gc) > 100: L["gc"], L["gc_t"] = gc, int(now)
+        except Exception as e:
+            L["watch_err"] = f"список перпов Gate: {str(e)[:60]}"
+    return set(L.get("gc") or [])
+
+def ann_okx():
+    out = []
+    types = L.get("okx_types")
+    if not types:
+        d = requests.get("https://www.okx.com/api/v5/support/announcement-types", timeout=15).json()
+        types = [x["annType"] for x in d.get("data") or [] if re.search(r"delist|trading-update|jumpstart|airdrop", x.get("annType", ""))]
+        L["okx_types"] = types
+    for at in types:
+        d = requests.get("https://www.okx.com/api/v5/support/announcements", params={"annType": at, "page": 1}, timeout=15).json()
+        for x in ((d.get("data") or [{}])[0].get("details") or []):
+            out.append(("okx", int(x.get("pTime") or 0) / 1000, at, x.get("title") or ""))
+        time.sleep(0.3)
+    return out
+
+def ann_upbit():
+    d = requests.get("https://api-manager.upbit.com/api/v1/announcements", timeout=15,
+                     params={"os": "web", "page": 1, "per_page": 20, "category": "trade"}, headers={"User-Agent": "Mozilla/5.0"}).json()
+    data = d.get("data") or {}; out = []
+    for x in data.get("notices") or data.get("list") or []:
+        ts = x.get("first_listed_at") or x.get("listed_at") or x.get("created_at")
+        try:
+            import datetime as _dt
+            out.append(("upbit", _dt.datetime.fromisoformat(str(ts).replace("Z", "+00:00")).timestamp(), "upbit", x.get("title") or ""))
+        except Exception: continue
+    return out
+
+def watch(now):
+    """Раз в WATCH_S: новые объявления → события гипотез охоты (копятся вперёд) → бумага, если гипотеза прошла проверку."""
+    if now - L.get("watch_t", 0) < WATCH_S: return
+    L["watch_t"] = int(now)
+    gc = gate_contracts(now)
+    if not gc: return
+    got, errs = [], []
+    for name, fn in (("okx", ann_okx), ("upbit", ann_upbit)):
+        try: got += fn(); L.setdefault("watch_ok", {})[name] = int(now)
+        except Exception as e: errs.append(f"{name}: {str(e)[:60]}")
+    L["watch_err"] = "; ".join(errs) or None
+    E = L.setdefault("events", []); last = {(e["h"], e["c"]): e["t"] for e in E}
+    first = not L.get("watch_init")
+    for src, t, at, title in sorted(got, key=lambda x: x[1]):
+        h = classify(src, at, title)
+        if not h or now - t > 7 * 86400: continue
+        for c in tickers(src, title, gc):
+            if t - last.get((h, c), -1e18) < 7 * 86400: continue
+            last[(h, c)] = t
+            E.append({"h": h, "c": c, "t": int(t), "seen": int(now), "src": src, "title": title[:120], "до_нас_мин": round((now - t) / 60, 1),
+                      "первый_опрос": first})
+    L["watch_init"] = 1
+    L["events"] = E[-500:]
+
+def passed():
+    """{id гипотезы: [горизонты в часах с вердиктом ✅]} — из последнего итога ночной проверки."""
+    out = {}
+    for h in (L.get("hunt") or {}).get("гипотезы") or []:
+        hs = [int(k) for k, v in (h.get("вердикты") or {}).items() if str(v).startswith("✅")]
+        if hs: out[h["id"]] = (hs, h.get("сторона", -1), h.get("если"))
+    return out
 
 # ───────────── размер «было бы так» ─────────────
 def risk_pct(sig, lv):
@@ -336,11 +450,16 @@ def loop():
         try:
             now = time.time()
             with LOCK:
-                hunt_fetch(now); hunt_paper(now)
-            save(); L["err"] = None
+                hunt_fetch(now)
+            watch(now)
+            with LOCK:
+                hunt_paper(now)
+            if now - L.get("save_t", 0) >= 600:
+                save(); L["save_t"] = int(now)
+            L["err"] = None
         except Exception as e:
             L["err"] = str(e)[:150]; log.exception("xreg")
-        time.sleep(600)
+        time.sleep(30)
 
 # ───────────── страницы ─────────────
 def ok(): return request.args.get("t") == mm.STATS_TOKEN
@@ -423,6 +542,15 @@ def map_html():
                  + (f"<p>На тихой бумаге: {esc('; '.join(rp.get('на_бумагу') or []))}</p>" if rp.get("на_бумагу") else "<p>Новых перевесов нет.</p>"))
     else:
         o.append(f"<p class=wip>В работе: {esc(L.get('hunt_err') or 'первая ночная проверка ещё не прошла')}.</p>")
+    ev = L.get("events") or []; day = [e for e in ev if now - e["t"] <= 86400]
+    wok = L.get("watch_ok") or {}
+    o.append(f"<p>Слежка за объявлениями (каждые {WATCH_S // 60} мин): "
+             + ", ".join(f"{k} — опрос {lt(v, '%H:%M')}" for k, v in wok.items()) + (f"; ⚠️ {esc(L['watch_err'])}" if L.get("watch_err") else "")
+             + f". Событий за сутки: {len(day)}.</p>")
+    if ev:
+        o.append("<table><tr><th>Когда</th><th>Ситуация</th><th>Монета</th><th>Объявление</th></tr>" + "".join(
+            f"<tr><td>{lt(e['t'])}</td><td>{esc(e['h'])} {esc(HUNT_NAMES.get(e['h'], ''))}</td><td>{esc(e['c'])}</td><td class=muted>{esc(e['title'][:90])}</td></tr>"
+            for e in ev[-8:][::-1]) + "</table>")
     o.append("</div>")
     idle = idle_modules()
     o.append("<h2>Модули без сигнала в реестре</h2><div class=card>" + (esc(", ".join(idle)) + " — кандидаты на выключение (только список)." if idle else "нет") + "</div>")
@@ -445,7 +573,8 @@ def reg_page():
     with LOCK:
         now = time.time()
         return jsonify({"версия": VERSION, "реестр": table(), "охота": L.get("hunt"), "охота_ошибка": L.get("hunt_err"),
-                        "бумага_охоты": (L.get("paper") or [])[-100:], "размер": sizing(now), "без_сигнала": idle_modules(),
+                        "бумага_охоты": (L.get("paper") or [])[-100:], "события": (L.get("events") or [])[-100:],
+                        "слежка": {"опрос": L.get("watch_ok"), "ошибка": L.get("watch_err")}, "размер": sizing(now), "без_сигнала": idle_modules(),
                         "решения": decisions(table(), now), "ошибка": L.get("err")})
 
 @mm.app.route("/reg/brief")

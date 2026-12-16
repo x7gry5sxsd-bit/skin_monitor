@@ -14,7 +14,7 @@ import os, sys, time, html, urllib.parse
 from flask import request, Response
 import mm_scanner as mm
 
-VERSION = "xchart v1 · 16.12"
+VERSION = "xchart v1.1 · 16.12"
 ON = os.environ.get("XCH_ON", "1") == "1"
 MIN_HIST = 20
 _NOLOCK = __import__("contextlib").nullcontext()
@@ -80,11 +80,26 @@ def ranked(X, n=5):
 def word(d):
     return {1: "ВВЕРХ", -1: "ВНИЗ", 0: "ПРЕИМУЩЕСТВА НЕТ"}[d]
 
+BASE_UP, BASE_DN = 0.132, 0.104            # климатология касания +10% / −10% за 24 ч (журнал, блок F)
+
+def move_line(coin):
+    """(v1.1) «Где ход» — надёжная часть модели xfree: вероятность касания ±10% за 24 ч против обычной. Направление — не отсюда."""
+    r = next((x for x in (getattr(sys.modules.get("xfree"), "L", {}) or {}).get("last") or [] if x.get("coin") == coin), None)
+    if not r: return None
+    up, dn = float(r.get("up") or 0), float(r.get("dn") or 0)
+    k = max(up / BASE_UP, dn / BASE_DN)
+    if k < 1.5: return f"Сильного хода модель не ждёт: касание +10% за сутки {up:.0%}, −10% {dn:.0%} (обычно {BASE_UP:.0%} / {BASE_DN:.0%})."
+    return (f"⚡ Сильный ход вероятнее обычного в {k:.1f} раза: касание +10% за сутки {up:.0%}, −10% {dn:.0%} "
+            f"(обычно {BASE_UP:.0%} / {BASE_DN:.0%}). Это модель «где» — она проверена. «Куда» она не знает: "
+            "разница вверх/вниз у неё почти случайна, поэтому направление беру только из причины хода.")
+
 def explain(X, fc, a):
     """Простые слова: вероятность, срок, почему, как сбывались. → (заголовок, [строки])."""
     lines = []
+    ml = move_line(fc["coin"])
     if not a["dir"]:
         lines.append(f"Ядро не знает, куда пойдёт цена: {a['why_none']}. Не угадываю.")
+        if ml: lines.append(ml)
         if a["for"] or a["against"]:
             lines.append("Что сейчас говорят модули (для сведения): " + "; ".join(v["why"] for v in (a["for"] + a["against"])[:5]))
         return lines
@@ -106,6 +121,7 @@ def explain(X, fc, a):
     lines.append("Почему: " + "; ".join(why) + ".")
     if a["against"]:
         lines.append("Против: " + "; ".join(v["why"] for v in a["against"][:3]) + ".")
+    if ml: lines.append(ml)
     lines.append("Ядро пока на бумаге: его стрелки ещё не доказаны, это прогноз, а не сигнал к сделке. Решение о деньгах — ваше.")
     return lines
 

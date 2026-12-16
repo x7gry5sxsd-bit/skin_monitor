@@ -62,8 +62,9 @@ class Chart(unittest.TestCase):
         self.assertEqual(h["n"], 25); self.assertEqual(h["в_плюсе_%"], 72)
         txt = " ".join(H.explain(X, X.L["view"]["AAA"], H.arrow(X, X.L["view"]["AAA"])))
         self.assertIn("72%", txt); self.assertIn("24 час", txt); self.assertIn("проверен на истории", txt)
+        sys.modules["xfree"].L = {"last": [{"coin": "BBB", "up": 0.40, "dn": 0.35}]}
         txt2 = " ".join(H.explain(X, X.L["view"]["BBB"], H.arrow(X, X.L["view"]["BBB"])))
-        self.assertIn("Не угадываю", txt2)
+        self.assertIn("Не угадываю", txt2); self.assertIn("Сильный ход вероятнее обычного в 3.4 раза", txt2)
 
     def test_page_and_brief(self):
         cl = self.mm.app.test_client()

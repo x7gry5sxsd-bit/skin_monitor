@@ -119,6 +119,33 @@ class Reg(unittest.TestCase):
         for w in ("9. Отчёт открытий за сутки", "10. Реестр сигналов", "11. Живые сигналы", "Мои решения"):
             self.assertIn(w, txt)
 
+    def test_watch_events_and_instant_paper(self):
+        R = self.R; now = time.time(); t_ann = now - 600
+        class Resp:
+            def __init__(self, d): self.d = d; self.status_code = 200
+            def json(self): return self.d
+        def get(url, params=None, **k):
+            if "contracts" in url: return Resp([{"name": f"C{i}_USDT"} for i in range(120)] + [{"name": "AAA_USDT"}])
+            if "announcement-types" in url: return Resp({"data": [{"annType": "announcements-delistings"}]})
+            if "okx.com" in url: return Resp({"data": [{"details": [{"pTime": str(int(t_ann * 1000)), "title": "OKX to delist AAA perpetual swap"},
+                                                                    {"pTime": str(int(t_ann * 1000)), "title": "OKX to delist ZZZ perpetual swap"}]}]})
+            if "upbit" in url: return Resp({"data": {"notices": [{"listed_at": "2020-01-01T00:00:00+09:00", "title": "[거래] 거래지원 종료 안내 (AAA)"}]}})
+            if "registry.json" in url: return Resp(HUNT)
+            raise OSError(url)
+        R.requests = types.SimpleNamespace(get=get)
+        R.watch(now)
+        self.assertEqual([(e["h"], e["c"]) for e in R.L["events"]], [("F02", "AAA")])      # ZZZ без перпа, старое Upbit — мимо
+        R.watch(now + 10); self.assertEqual(len(R.L["events"]), 1)                       # опрос не чаще раза в 3 мин
+        R.L["watch_t"] = 0; R.watch(now + 400); self.assertEqual(len(R.L["events"]), 1)  # без дублей
+        R.hunt_fetch(now); R.hunt_paper(now)
+        p = [x for x in R.L["paper"] if x["c"] == "AAA"]
+        self.assertEqual(len(p), 1)                                                      # событие из слежки и из ночного — одна сделка
+        t_first = min(int(t_ann), int(HUNT["гипотезы"][0]["свежие"][0]["t"]))               # раннее из двух источников
+        e0 = (t_first + 3600) // 3600 * 3600
+        self.assertEqual(p[0]["t0"], e0 + 3600); self.assertEqual(p[0]["H"], 168)        # вход как на истории (≥ 1 ч после объявления)
+        b = self.mm.app.test_client().get("/map", query_string={"t": "S"}).get_data(as_text=True)
+        self.assertIn("Слежка за объявлениями", b); self.assertIn("AAA", b)
+
     def test_idle_modules_only_project(self):
         self.assertNotIn("xml", self.R.idle_modules())
 
