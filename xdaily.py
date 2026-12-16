@@ -1,6 +1,7 @@
 # xdaily.py — 📋 ЕЖЕДНЕВНАЯ СВОДКА ВСЕЙ СИСТЕМЫ (14.12). Раз в сутки в XDY_HOUR (по умолчанию 09:00 Москвы) — в Telegram,
 #   и всегда на странице /daily (?t=STATS_TOKEN). 8 разделов: здоровье, деньги, модули, психология, гипотезы, новое,
 #   что упускаем, риски; 6а — «Прогноз роста» (тренд-лонг, CoinGecko-лонг, лонги ядра) и строка о прикрытии шортов. Правило: если данных нет — пишу «нет данных» и почему, ничего не додумываю. Ничего не торгует.
+#   v1.2 (16.12): разделы 9–11 и «Мои решения» — отчёт ночной охоты, реестр сигналов, живое против истории (из xreg, /map).
 #   XDY_ON=0 — выключить.
 import os, sys, time, json, threading, logging
 import mm_scanner as mm
@@ -9,7 +10,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xdaily v1.1 · 14.12"
+VERSION = "xdaily v1.2 · 16.12"
 ON = env("XDY_ON", "1") == "1"
 HOUR = int(env("XDY_HOUR", "9"))
 LIVE_MODS = ("xupbit", "xshortlive", "xbdl")
@@ -270,12 +271,28 @@ def risks():
         if ln.startswith("Календарь"): out.append(ln.strip()[:160])
     return out
 
+def discovery():
+    """(v1.2, 16.12) Отчёт открытий за сутки и срез карты перевеса (xreg): реестр, живое против истории, решения."""
+    R = mod("xreg")
+    if not R: return [("9. Отчёт открытий за сутки", ["нет данных (xreg не загружен)"])]
+    try:
+        with R.LOCK:
+            R.hunt_fetch(time.time())
+            d = R.daily_sections()
+            disc = R.discovery_text()
+        return [("9. Отчёт открытий за сутки", disc),
+                ("10. Реестр сигналов (доказано / кандидат / провалено)", d["реестр"]),
+                ("11. Живые сигналы: сходится ли живое с историей", d["живое"]),
+                ("👉 Мои решения (да / нет) — подробно на /map", [f"{i + 1}. {x}" for i, x in enumerate(d["решения"])])]
+    except Exception as e:
+        return [("9. Отчёт открытий за сутки", [nodata(e)])]
+
 def build():
     now = time.time(); S = {}
     secs = [("1. Здоровье", health(now, S)), ("2. Деньги за сутки", money(now, S)), ("3. Модули", modules()),
             ("4. Психология толпы", psychology()), ("5. Гипотезы", hypotheses(S)), ("6. Новое (лучшие ситуации ядра)", new_things()),
             ("6а. Прогноз роста (только «проверено» и «кандидат»; без проверки на новых данных — «рано доверять»)", growth(S)),
-            ("7. Что мы могли упустить", missed(S)), ("8. Риски", risks())]
+            ("7. Что мы могли упустить", missed(S)), ("8. Риски", risks())] + discovery()
     live_err = [e for e in S.get("errs", []) if e.split(":")[0] in LIVE_MODS]
     chg = S.get("cap_chg")
     state = ("🔴 нужно вмешаться" if live_err or (chg is not None and S.get("cap") and chg <= -0.05 * S["cap"])

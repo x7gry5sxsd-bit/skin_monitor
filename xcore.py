@@ -2,7 +2,7 @@
 #   постоянная самопроверка на бумаге и обучение весов. НИЧЕГО НЕ ТОРГУЕТ и в Telegram не пишет (итоги — в /daily).
 #
 #   КАЖДЫЙ ЧАС по каждой монете кеша xfree (все перпы Gate с оборотом ≥ $0,3 млн) собираю «голоса» модулей:
-#     проверено (вес 1): Корея памп ≤24 ч, корейская переплата ≥2% ≤24 ч, открытый шорт листинга/пампа xupbit,
+#     проверено (вес 1): открытый листинговый шорт xupbit (памп и переплата — кандидаты, см. поправку 16.12),
 #                        делистинг Binance (xbdl), тренд (xtrend, лонг);
 #     довод (вес 0,25, пока не проверен вперёд): асимметрия компаса к климатологии, модель xfree (вверх/вниз),
 #                        FOMO/паника и перегруз толпы (xpsy), гипотезы ПС за 6 ч, раннее обнаружение (xwarn), новости,
@@ -19,6 +19,12 @@
 #   Ступень ядра: «алерты (ждут вашего да)» — когда ≥ 50 сделок, лучше контроля, t по дням ≥ 2,5 и плюс в обеих половинах.
 #   v1.1 (14.12): статус «кандидат» (вес 0,5): охота за стопами шортов (ТОЛПА-1 v2) и CoinGecko-тренд; бумага «cg_лонг» —
 #   каждый новый вход в топ-15 трендов CoinGecko → лонг 7 дней без стопа (как в кандидате xbase), до 30+ сделок на новых данных.
+#   v1.4 (16.12): ЧЕСТНАЯ ПРОВЕРКА БУМАГИ ЯДРА — СВЕРХ РЫНКА. Случайный контроль берёт случайную сторону, поэтому в падающем
+#   рынке ядро «обыгрывает» его просто тем, что шортит. Теперь у каждой сделки ядра и контроля считается и ход сверх средней
+#   монеты за то же окно (сторона × (итог − ход рынка)), а ступень требует: ≥ 50 сделок, лучше контроля, СВЕРХ РЫНКА > 0
+#   с t по дням ≥ 2,5 и в обеих половинах. Старые сделки досчитываются, пока их свечи есть в кеше xfree.
+#   Поправка 16.12: корейский памп и переплата — «кандидат» (вес 0,5), не «проверено»: на истории t 1,2–1,8 (research/README
+#   22.11). «Проверено» у Кореи остаётся только открытый листинговый шорт (t 4,2).
 #   Страницы (?t=STATS_TOKEN): /core, /core/brief, /core/coin?c=XRP, /core/votes. XCO_ON=0 — выключить.
 import os, sys, time, json, math, random, threading, logging, statistics
 from flask import jsonify, request
@@ -28,7 +34,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xcore v1.3 · 14.12"
+VERSION = "xcore v1.4 · 16.12"
 ON = env("XCO_ON", "1") == "1"
 SMIN = float(env("XCO_SMIN", "0.5"))
 TOPN = int(env("XCO_TOP", "3"))
@@ -57,13 +63,14 @@ def votes(c, now, ctx):
     add = lambda code, d, s, st, why: V.append({"code": code, "dir": d, "s": round(max(0.0, min(1.0, s)), 2), "st": st, "why": why})
     for sg in ctx["kr_pump"].get(c, []):
         age = (now - sg.get("t", 0)) / 3600
-        add("корея_памп", -1, 1.0 if age <= 3 else 0.5, "проверено", f"корейский памп {age:.0f} ч назад ({sg.get('src')})")
+        add("корея_памп", -1, 1.0 if age <= 3 else 0.5, "кандидат", f"корейский памп {age:.0f} ч назад ({sg.get('src')})")
         break
     pr = ctx["kr_prem"].get(c)
     if pr:
-        add("корея_переплата", -1, 1.0 if pr[1] <= 2 else 0.5, "проверено", f"в Корее дороже обычного на {pr[0]:.1f}% ({pr[1]:.0f} ч назад)")
+        add("корея_переплата", -1, 1.0 if pr[1] <= 2 else 0.5, "кандидат", f"в Корее дороже обычного на {pr[0]:.1f}% ({pr[1]:.0f} ч назад)")
     for p in ctx["kr_pos"].get(c, []):
-        add(f"корея_{p.get('kind')}", -1, 0.7, "проверено", f"открыт шорт xupbit ({p.get('kind')}, {p.get('mode')})")
+        add(f"корея_{p.get('kind')}", -1, 0.7, "проверено" if p.get("kind") == "listing" else "кандидат",
+            f"открыт шорт xupbit ({p.get('kind')}, {p.get('mode')})")
     if c in ctx["delist"]:
         add("делистинг", -1, 1.0, "проверено", "делистинг Binance: вынужденные продажи")
     st = ctx["trend"].get(c)
@@ -332,6 +339,25 @@ def paper_open(now, F):
         tp = max(0.015, (q["q75"] if side > 0 else -q["q25"]) / 100); sl = min(0.15, max(0.03, (-q["q05"] if side > 0 else q["q95"]) / 100))
         L["open"].append({"c": fc["coin"], "t0": t0, "side": side, "tp": tp, "sl": sl, "S": 0, "kind": "контроль", "fund": fc.get("_fund") or 0.0})
 
+def mkt_move(t0, H, memo):
+    """(v1.4) Ход средней монеты кеша xfree за окно [открытие часа t0, H свечей]; None — мало монет со свечами."""
+    k = (t0, H)
+    if k not in memo:
+        rets = []
+        for c in list((getattr(mod("xfree"), "CACHE", {}) or {}).keys()):
+            p = path(c, t0, H)
+            if p and p[0][0] > 0: rets.append(p[-1][3] / p[0][0] - 1)
+        memo[k] = statistics.mean(rets) if len(rets) >= 20 else None
+    return memo[k]
+
+def add_excess(now, memo):
+    """(v1.4) Ход сверх рынка для закрытых сделок ядра и контроля (и досчёт старых, пока их свечи в кеше)."""
+    for p in L.get("done") or []:
+        if p.get("kind") not in ("ядро", "контроль") or p.get("итог") is None or "сверх" in p: continue
+        m = mkt_move(p["t0"], p.get("H", 24), memo)
+        if m is not None: p["сверх"] = round(p["итог"] - p["side"] * m, 4)
+        elif now - p["t0"] > 10 * 86400: p["сверх"] = None
+
 def paper_close(now):
     still = []
     for p in L["open"]:
@@ -357,13 +383,15 @@ def paper_close(now):
         p["итог"] = round(r - COST - fund, 4); p["why"] = why; p["day"] = p["t0"] // 86400; p["худшее_%"] = round(worst * 100, 1)
         L["done"].append(p)
     L["open"] = still; L["done"] = L["done"][-2000:]
+    try: add_excess(now, {})
+    except Exception: log.exception("xcore excess")
 
-def paper_stats(kind, side=None):
-    xs = [p for p in L.get("done") or [] if p.get("kind") == kind and p.get("итог") is not None and (side is None or p["side"] == side)]
+def paper_stats(kind, side=None, key="итог"):
+    xs = [p for p in L.get("done") or [] if p.get("kind") == kind and p.get(key) is not None and (side is None or p["side"] == side)]
     if not xs: return None
-    r = [p["итог"] for p in xs]; m = statistics.mean(r)
+    r = [p[key] for p in xs]; m = statistics.mean(r)
     days = {}
-    for p in xs: days.setdefault(p["day"], []).append(p["итог"])
+    for p in xs: days.setdefault(p["day"], []).append(p[key])
     g = [sum(v) - m * len(v) for v in days.values()]
     se = math.sqrt(sum(x * x for x in g)) / len(r)
     ks = sorted(days); h = len(ks) // 2
@@ -375,10 +403,12 @@ def paper_stats(kind, side=None):
             "целей": sum(p["why"] == "цель" for p in xs), "стопов": sum(p["why"] == "стоп" for p in xs)}
 
 def ladder():
-    s, c = paper_stats("ядро"), paper_stats("контроль")
+    s, c, x = paper_stats("ядро"), paper_stats("контроль"), paper_stats("ядро", key="сверх")
     if not s or s["n"] < 50: return f"бумага (сделок {s['n'] if s else 0} из 50 для вывода)"
-    ok = c and s["ср_%"] > c["ср_%"] and s["t"] >= 2.5 and all((x or 0) > 0 for x in s["половины_%"])
-    return "алерты — ждёт вашего «да»" if ok else "бумага (пока не лучше контроля)"
+    if not x or x["n"] < 50: return f"бумага (сверх рынка посчитано {x['n'] if x else 0} из 50)"
+    ok = (c and s["ср_%"] > c["ср_%"] and x["ср_%"] > 0 and x["t"] >= 2.5
+          and all((v or 0) > 0 for v in x["половины_%"]))
+    return "алерты — ждёт вашего «да»" if ok else "бумага (пока не лучше рынка и контроля)"
 
 def cg_ladder():
     s = paper_stats("cg_лонг")
@@ -482,6 +512,9 @@ def brief():
     s, c = paper_stats("ядро"), paper_stats("контроль")
     t += (f"\nБумага ядра (24 ч, 0,4% издержек): " + (f"сделок {s['n']}, в плюсе {s['в_плюсе_%']}%, ср {s['ср_%']:+.2f}%, t {s['t']}" if s else "сделок пока нет")
           + (f" | контроль: {c['n']}, ср {c['ср_%']:+.2f}%" if c else "") + f" · ступень: {ladder()}")
+    x = paper_stats("ядро", key="сверх")
+    t += ("\nСверх рынка (главная проверка): " + (f"сделок {x['n']}, ср {x['ср_%']:+.2f}%, t {x['t']}, половины {x['половины_%']}"
+                                                  if x else "пока не посчитано"))
     vs = [(k[:-3], vote_stat(k[:-3], 24)) for k in (L.get("vs") or {}) if k.endswith("|24")]
     vs = sorted(((k, v) for k, v in vs if v), key=lambda x: -x[1]["t"])
     if vs:
@@ -500,7 +533,8 @@ def core_page():
     with LOCK:
         return jsonify({"версия": VERSION, "расчёт": lt(L.get("t_run") or 0), "лонг": top(1, 10), "шорт": top(-1, 10),
                         "бумага": {"ядро": paper_stats("ядро"), "ядро_лонг": paper_stats("ядро", 1), "ядро_шорт": paper_stats("ядро", -1),
-                                   "контроль": paper_stats("контроль"), "ступень": ladder(), "открыто": len(L.get("open") or [])},
+                                   "контроль": paper_stats("контроль"), "ядро_сверх_рынка": paper_stats("ядро", key="сверх"),
+                                   "контроль_сверх_рынка": paper_stats("контроль", key="сверх"), "ступень": ladder(), "открыто": len(L.get("open") or [])},
                         "coingecko_лонг": {"бумага": paper_stats("cg_лонг"), "ступень": cg_ladder(), "заметка": L.get("cg_note"),
                                            "открыто": [p for p in L.get("open") or [] if p.get("kind") == "cg_лонг"],
                                            "пропущено": (L.get("cg_skip") or [])[-10:]},

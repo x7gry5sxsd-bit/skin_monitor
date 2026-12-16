@@ -53,7 +53,8 @@ class Core(unittest.TestCase):
         xf.LAST_VOL = {c: 1e6 for c in self.C}; xf.LAST_VOL["XRP"] = 5e8
         now = time.time()
         xu = types.ModuleType("xupbit"); xu.L = {"pump_sig": [{"coin": "C2", "t": now - 3600, "src": "upbit", "state": "шорт"}],
-                                                   "prem": [{"coin": "C3", "t": now - 1800, "ex": 3.1}], "pos": {}}
+                                                   "prem": [{"coin": "C3", "t": now - 1800, "ex": 3.1}],
+                                                   "pos": {"C2": {"coin": "C2", "kind": "listing", "mode": "paper"}}}
         xpsy = types.ModuleType("xpsy"); xpsy.L = {"view": {"C4": {"fomo": 92, "panic": 10, "перегруз": "лонги", "фандинг_8ч_%": 0.08}},
                                                    "flags": [{"t": now - 600, "c": "C5", "code": "ПС3з", "dir": 1}]}
         xpsy.HYP = {"ПС3з": ("шорты в ловушке", 1, "")}
@@ -72,7 +73,9 @@ class Core(unittest.TestCase):
         F = X.L["view"]
         self.assertEqual(len(F), len(self.C))                        # каждая монета — в прогнозе (климатология без компаса)
         self.assertEqual(F["C2"]["сторона"], "шорт"); self.assertIn("корея_памп", [v["code"] for v in F["C2"]["голоса"]])
-        self.assertEqual(F["C3"]["сторона"], "шорт"); self.assertEqual(F["C3"]["проверенных_за"], 1)
+        self.assertEqual(F["C3"]["сторона"], "шорт"); self.assertEqual(F["C3"]["проверенных_за"], 0)   # (16.12) переплата — кандидат
+        self.assertEqual({v["code"]: v["st"] for v in F["C3"]["голоса"]}["корея_переплата"], "кандидат")
+        self.assertEqual({v["code"]: v["st"] for v in F["C2"]["голоса"]}["корея_listing"], "проверено")
         self.assertEqual(F["C1"]["сторона"], "лонг")                  # модель вверх (довод, вес 0,25)
         self.assertIn("FOMO", [v["code"] for v in F["C4"]["голоса"]])
         a = F["C2"]["сценарии"]["А"]
@@ -108,6 +111,21 @@ class Core(unittest.TestCase):
         self.assertEqual(X.L["snap"], [])
         s = X.paper_stats("ядро"); self.assertIsNotNone(s)
         self.assertTrue(X.ladder().startswith("бумага"))
+        self.assertIn("сверх", c2)                                   # (v1.4) ход сверх средней монеты посчитан
+        self.assertGreater(c2["сверх"], 0)                          # C2 упала сильнее рынка — шорт сверх рынка в плюсе
+        self.assertIsNotNone(X.paper_stats("ядро", key="сверх"))
+
+    def test_ladder_needs_excess_over_market(self):
+        X = self.X
+        # падающий рынок: ядро шортит и «обыгрывает» случайный контроль, но сверх рынка — ноль → ступень не растёт
+        for d in range(20):
+            for k in range(3):
+                X.L["done"].append({"kind": "ядро", "c": "A", "side": -1, "итог": 0.02, "сверх": 0.0005 * (-1) ** k, "day": d, "why": "время"})
+            X.L["done"].append({"kind": "контроль", "c": "B", "side": 1, "итог": -0.02, "сверх": 0.0, "day": d, "why": "время"})
+        self.assertIn("не лучше рынка", X.ladder())
+        for p in X.L["done"]:
+            if p["kind"] == "ядро": p["сверх"] = 0.01 + 0.001 * (p["day"] % 3)
+        self.assertTrue(X.ladder().startswith("алерты"))
 
     def test_crowd_votes(self):
         X = self.X; d = self.C["C6"]

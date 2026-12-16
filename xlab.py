@@ -14,6 +14,11 @@
 #     hl_ctx        Hyperliquid раз в час: фандинг, открытый интерес, премия к оракулу по 40 монетам;
 #     app_rank      раз в сутки: места приложений бирж в топ-100 бесплатных App Store (США и Корея);
 #     github        раз в неделю: коммиты за 52 недели по ~30 репозиториям крупных монет (ЛАБ-1 Л5 — кандидат, мало данных);
+#   v1.1 (16.12): ПРОВЕРКА ЗАКРЫТОЙ ЧАСТИ ЖДЁТ ДАННЫХ. В v1 она прошла в день заморозки, когда у событий закрытой части ещё
+#   не было отметок цены на горизонте находки (n = 0 → «нет данных»), и запиралась навсегда. Теперь: находки фиксируются один
+#   раз (первый поиск, где они есть), а вердикт по каждой выносится один раз — когда горизонт созрел для всей закрытой части
+#   (заморозка + горизонт + 1 сутки на отметки). Старый пустой итог v1 (все «нет данных») сбрасывается: закрытая часть тогда
+#   не была увидена, протокол не нарушен.
 #   Страницы (?t=STATS_TOKEN): /lab, /lab/brief. XLB_ON=0 — выключить.
 import os, sys, time, json, math, threading, logging, statistics, re, calendar
 import requests
@@ -24,7 +29,8 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xlab v1 · 14.12"
+VERSION = "xlab v1.1 · 16.12"
+HSEC = {"1h": 3600, "4h": 4 * 3600, "24h": 86400, "7d": 7 * 86400}
 ON = env("XLB_ON", "1") == "1"
 HZ = ("1h", "4h", "24h", "7d")
 PAIR_WIN = 24 * 3600
@@ -111,14 +117,29 @@ def search(ev, cut):
                   key=lambda f: -abs(f["поиск"]["t"]))[:10]
     return {"проверено_единиц": M, "порог_t": round(tcrit, 2), "находки": found[:20], "ближе_всего_к_порогу": near}
 
-def final_check(ev, cut, freeze_t, finds):
+WAIT = "⏳ ждёт отметок закрытой части"
+
+def ready_at(freeze_t, H):
+    """(v1.1) Когда у всех событий закрытой части (до заморозки) созреет отметка горизонта H (+ сутки запаса)."""
+    return freeze_t + HSEC[H] + 86400
+
+def final_check(ev, cut, freeze_t, finds, prev=None, now=None):
+    """(v1.1) Вердикт по каждой находке — один раз, когда её горизонт созрел; уже вынесенные вердикты не пересчитываются."""
+    now = now or time.time()
     closed = [e for e in ev if cut <= e["t"] < freeze_t]
     U = units(ev, closed); out = []
+    done = {(p["единица"], p["горизонт"]): p for p in (prev or []) if p.get("вердикт") != WAIT}
     for f in finds:
+        key = (f["единица"], f["горизонт"])
+        if key in done:
+            out.append(done[key]); continue
+        if now < ready_at(freeze_t, f["горизонт"]):
+            out.append(dict(f, закрытые_30=None, вердикт=WAIT, срок=lt(ready_at(freeze_t, f["горизонт"])))); continue
         s = unit_stat(U.get(f["единица"], []), f["горизонт"])
         same = bool(s and (s["ход_%"] > 0) == (f["поиск"]["ход_%"] > 0))
         ok = bool(s and same and s["после_издержек_%"] > 0 and abs(s["t"]) >= 2.0)
-        out.append(dict(f, закрытые_30=s, вердикт="✅ подтвердилась" if ok else "❌ не подтвердилась" if s else "нет данных в закрытой части"))
+        out.append(dict(f, закрытые_30=s, вердикт="✅ подтвердилась" if ok else "❌ не подтвердилась" if s else
+                        "нет данных: в закрытой части меньше 5 событий"))
     return out
 
 def forward(ev, freeze_t, finds):
@@ -136,12 +157,22 @@ def run_search():
             L["cut"] = ts_[int(0.7 * len(ts_))]; L["freeze_t"] = int(time.time())
             L["n_at_freeze"] = len(ev)
         cut, freeze_t = L["cut"], L["freeze_t"]
-    if not L.get("final_done"):            # закрытая часть смотрится ОДИН раз — когда на поиске появились находки
+    with LOCK:                             # (v1.1) пустой итог v1 (n = 0 у всех) — закрытая часть не была увидена: сбрасываю
+        fin = L.get("final") or []
+        if L.get("final_done") and fin and not L.get("finds") and all(
+                (x.get("вердикт") or "").startswith("нет данных") and not x.get("закрытые_30") for x in fin):
+            L["finds"] = [{k: x[k] for k in ("единица", "горизонт", "поиск")} for x in fin]
+            L["final_done"] = False; L["final"] = None; L["reset_v11"] = int(time.time())
+    if not L.get("finds"):                 # находки фиксируются ОДИН раз — первый поиск, где они есть
         sr = search(ev, cut)
         with LOCK:
             L["search"] = sr
-            if sr["находки"]:
-                L["final"] = final_check(ev, cut, freeze_t, sr["находки"]); L["final_t"] = int(time.time()); L["final_done"] = True
+            if sr["находки"]: L["finds"] = sr["находки"]
+    if L.get("finds") and not L.get("final_done"):   # вердикт по находке — один раз, когда созрел её горизонт
+        fin = final_check(ev, cut, freeze_t, L["finds"], L.get("final"))
+        with LOCK:
+            L["final"] = fin; L["final_t"] = int(time.time())
+            L["final_done"] = all(x["вердикт"] != WAIT for x in fin)
     with LOCK:
         L["fwd"] = forward(ev, freeze_t, [f for f in L.get("final") or []])
         L["n_events"] = len(ev); L["t_search"] = int(time.time()); L["err_search"] = None
@@ -313,7 +344,8 @@ def brief():
         for f in (L.get("final") or [])[:6]:
             z = f.get("закрытые_30") or {}
             t += (f"\n  {f['вердикт']}: {f['единица']} {f['горизонт']} — поиск {f['поиск']['ход_%']:+.2f}% (t {f['поиск']['t']}), "
-                  f"закрытые {z.get('ход_%', '—')}% (t {z.get('t', '—')}, n {z.get('n', 0)})")
+                  + (f"проверка после {f.get('срок')}" if f["вердикт"] == WAIT else
+                     f"закрытые {z.get('ход_%', '—')}% (t {z.get('t', '—')}, n {z.get('n', 0)})"))
         if not L.get("final"):
             near = sr.get("ближе_всего_к_порогу") or []
             t += "\n  Находок выше порога нет. Ближе всего: " + "; ".join(

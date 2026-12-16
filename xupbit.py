@@ -100,6 +100,11 @@
 #   v3.2 (06.12): КТО ЗАКРЫЛ. Все живые шорты с 18.11 закрылись «на бирже» без стопа бота (памп — на +8…11%).
 #   Теперь к записи добавляется метка Gate из истории закрытий (app/web/api…) и размер позиции на бирже, если он
 #   не совпал с нашим (позиции модулей на одной монете в одиночном режиме складываются).
+#   v3.3 (16.12, решение владельца): • КРУПНЫЕ МОНЕТЫ НЕ ШОРТИМ ПО ЛИСТИНГУ. Эффект листинга проверен на мелких новых монетах;
+#   у крупных (BNB, QNT 15.12) перевес не проверялся, а риск на сделку больше. Монета в топ-XUP_BIG_RANK (50) по капитализации
+#   CoinGecko (список раз в сутки) — новый листинговый шорт и добор на втором листинге не делаются, только бумага.
+#   Открытые позиции ведутся как раньше. Списка нет (CoinGecko не ответил ни разу) — запасной список крупнейших монет.
+#   • Позиция исчезла с биржи без тейка/стопа бота — «закрыта владельцем на Gate» (владелец подтвердил: это его закрытия).
 import os, time, json, threading, logging, statistics
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -107,11 +112,12 @@ from flask import jsonify, request
 import mm_scanner as mm
 import xpaper
 import xexec_api as api
+import requests
 
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xupbit v3.2 · 06.12"
+VERSION = "xupbit v3.3 · 16.12"
 MODE = env("XUP_MODE", "live").lower()                 # live | paper | off
 LIVE = MODE == "live"
 USD = float(env("XUP_USD", "300"))                     # размер позиции, $ (маржа = USD / плечо); v2.7: было 200
@@ -137,6 +143,9 @@ PAPER_SRC = {s for s in SOURCES if s in EXTRA}           # (v3.0) по этим 
 DELAY_H = float(env("XUP_DELAY_H", "1"))               # (v3.0) вход через столько часов после начала торгов в Корее
 SECOND = env("XUP_SECOND", "1") == "1"                 # (v3.0) листинг той же монеты на второй бирже — добор/вход
 ADD2_USD = float(env("XUP_ADD2_USD", "150"))           # (v3.0) добор к открытому шорту на втором листинге, $
+BIG_RANK = int(env("XUP_BIG_RANK", "50"))              # (v3.3) топ-N по капитализации — листинг не шортим (0 — выкл.)
+BIG_FALLBACK = {"BTC", "ETH", "BNB", "SOL", "XRP", "ADA", "DOGE", "TRX", "TON", "LINK", "AVAX", "DOT", "LTC", "BCH",
+                "SHIB", "XLM", "SUI", "HBAR", "UNI", "NEAR", "APT", "ICP", "ETC", "XMR", "HYPE", "POL", "ATOM"}
 AGAIN_D = 5                                            # одну монету — не чаще раза в 5 дней (листинг на двух биржах)
 PREM_ON = env("XUP_PREM", "1") == "1"                  # бумага «корейская переплата»
 PREM_MIN = float(env("XUP_PREM_MIN", "0.02"))          # переплата сверх обычной, доля
@@ -425,6 +434,24 @@ def new_event(market, src, t_start, now):
     L["ev"] = (L["ev"] + [e])[-200:]
     return e, q
 
+def big_caps(now=None):
+    """(v3.3) Символы топ-BIG_RANK по капитализации CoinGecko; обновляю раз в сутки, при сбое — прошлый или запасной список."""
+    now = now or time.time()
+    if L.get("big") and now - L.get("big_t", 0) < 86400:
+        return set(L["big"])
+    try:
+        d = requests.get("https://api.coingecko.com/api/v3/coins/markets", timeout=20, headers={"User-Agent": "Mozilla/5.0"},
+                         params={"vs_currency": "usd", "order": "market_cap_desc", "per_page": max(1, BIG_RANK), "page": 1}).json()
+        syms = [(x.get("symbol") or "").upper() for x in d if isinstance(x, dict)]
+        if len(syms) >= BIG_RANK * 0.8:
+            L["big"], L["big_t"], L["big_err"] = syms, int(now), None
+            return set(syms)
+        L["big_err"] = f"CoinGecko: {str(d)[:80]}"
+    except Exception as x:
+        L["big_err"] = f"CoinGecko: {str(x)[:80]}"
+    L["big_t"] = int(now) - 86400 + 3600                  # повтор через час
+    return set(L.get("big") or BIG_FALLBACK)
+
 def kind_of(p):
     return p.get("kind", "listing")
 
@@ -442,6 +469,8 @@ def try_open(e, q, now, kind="listing"):
         raise Skip(f"пауза: {paused}")
     if kind == "listing" and e["late_h"] > LATE_H:
         raise Skip(f"торги на {NAME[e['src']]} начались {e['late_h']:.0f} ч назад — поздно, только бумага")
+    if kind == "listing" and BIG_RANK > 0 and coin in big_caps(now):   # (v3.3) крупные — только бумага, и без добора
+        raise Skip(f"крупная монета (топ-{BIG_RANK} по капитализации): эффект листинга проверен на мелких — только бумага")
     if coin in L["pos"]:
         p0 = L["pos"][coin]
         if (kind == "listing" and SECOND and kind_of(p0) == "listing" and p0.get("src") != e.get("src")
@@ -1164,7 +1193,7 @@ def manage(p, q, x, now):
         pnl = info[1] if info else None
         nt = p["n"] * p["cs"] * p["px"]
         out = ("ликвидация" if (info and "liq" in info[2].lower()) or (pnl is not None and pnl <= -0.8 * nt / p["lev"])
-               else "стоп" if ex >= p["sl"] * 0.99 else "закрыта на бирже (вручную?)")
+               else "стоп" if ex >= p["sl"] * 0.99 else "закрыта владельцем на Gate")
         note = ""
         if info:                                       # (v2.9) метка Gate (app/web/api/…) и размер — видно, кто закрыл
             ms = abs(int(float(info[3] or 0))) if len(info) > 3 else 0

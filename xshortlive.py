@@ -47,6 +47,10 @@
 #   • ОБЩИЙ ЛИМИТ ШОРТОВ НА СЧЁТ: сумма всех шортов Gate (любой модуль) + новый не больше XSL_PORT_MAX $ (1900;
 #   0 — не проверять). • АВАРИЙНОЕ ЗАКРЫТИЕ: средняя монета Gate за 1 ч выросла на XSL_KILL_1H (3%) или за 4 ч на
 #   XSL_KILL_4H (5%) — закрыть все живые автошорты и не входить XSL_KILL_PAUSE_H (24) ч (0 — выключить).
+#   v2.9 (16.12, решение владельца): ТИПЫ ТОЛЬКО НА БУМАГЕ. XSL_PAPER_KINDS (по умолчанию «окно») — даже при
+#   XSL_MODE=live эти типы открываются только на бумаге (по ценам Gate, без ордеров и без денег): «окно» за 3 дня
+#   −$82 вживую, его бумажная копия в xitog ❌. Бумага копит дальше; открытые живые позиции ведутся как раньше.
+#   Пустое XSL_PAPER_KINDS= — вернуть «окно» вживую (только с разрешения владельца).
 import os, sys, time, json, threading, logging, statistics
 from decimal import Decimal
 from flask import jsonify, request
@@ -57,7 +61,7 @@ import xexec_api as api
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xshortlive v2.8 · 28.11 · Gate"
+VERSION = "xshortlive v2.9 · 16.12 · Gate"
 MODE = env("XSL_MODE", "paper").lower()                # off | paper | live
 LIVE = MODE == "live"
 MARGIN = float(env("XSL_MARGIN", "10"))                # маржа на сделку, $
@@ -115,6 +119,7 @@ MKT_MAX_BY = kv(env("XSL_MKT_MAX_BY", "окно:0"))       # тип берём, 
 OWN_DAY = words(env("XSL_OWN_DAY", "окно"))            # у этих типов свои дневные стопы — не тормозят остальных
 KIND_LOSS = kv(env("XSL_KIND_LOSS_BY", "окно:15"))     # тип потерял столько $ — выключить тип до resume?kind=
 QUIET = words(env("XSL_QUIET", "окно"))                # пропуски этих типов — без Telegram (их много)
+PAPER_KINDS = words(env("XSL_PAPER_KINDS", "окно"))   # (v2.9) эти типы при live — только бумага
 VAR_BY = kv(env("XSL_VAR_BY", ""), str)                # (v2.5) тип: вариант бумаги xshortp («кандидат:правило»)
 MAIN = "основные"                                      # группа дневных стопов для аллокатора и кандидатов
 
@@ -123,6 +128,10 @@ def tp_of(kind):
 
 def margin_of(kind):
     return MARGIN_BY.get(kind, MARGIN)
+
+def live_kind(kind):
+    """(v2.9) Идёт ли этот тип живыми деньгами: режим live и тип не в XSL_PAPER_KINDS."""
+    return LIVE and kind not in PAPER_KINDS
 
 def grp(kind):
     """Группа дневных стопов: окна — своя, остальные — общая."""
@@ -487,7 +496,7 @@ def check(e, now, SP, tk):
             return (f"не подходит под вариант «{code}»" if ok_v is False else
                     f"вариант «{code}» не проверить (нет признаков или xshortp старше v2.9)"), False
     kind = e["kind"]
-    r = pause_reason(kind)
+    r = pause_reason(kind) if live_kind(kind) or not LIVE else None   # (v2.9) бумажный тип при live — без живых пауз
     if r:
         return r, True
     if coin in L["pos"]:
@@ -501,7 +510,7 @@ def check(e, now, SP, tk):
         return f"«{kind}» уже {cap} поз. (лимит для типа {cap})", True
     if coin not in tk:
         return "на Gate нет фьючерса этой монеты", True
-    if LIVE and PORT_MAX > 0:
+    if live_kind(kind) and PORT_MAX > 0:
         tot_v = port_value()
         new_v = margin_of(kind) * LEV
         if tot_v is None:
@@ -595,7 +604,7 @@ def open_pos(e, now, tk):
     tpk, mg = tp_of(e["kind"]), margin_of(e["kind"])
     n, cs, lev, tick, mmr = size(coin, px, tk[coin].get("fair"), mg)
     p = {"coin": coin, "kind": e["kind"], "sig_t": e["t"], "sig_px": e["px"], "pre": e.get("pre"), "t": int(now),
-         "n": n, "cs": cs, "lev": lev, "tick": tick, "mode": "live" if LIVE else "paper", "px": px,
+         "n": n, "cs": cs, "lev": lev, "tick": tick, "mode": "live" if live_kind(e["kind"]) else "paper", "px": px,
          "tp": rnd(px * (1 - tpk), tick), "sl": rnd(px * (1 + SL), tick), "hi": px, "lo": px, "bk": 0,
          "mmr": mmr, "liq": liq_est(px, lev, mmr), "tp_pct": tpk, "margin": mg}
     try:                                               # (v2.5) прогноз по похожим ситуациям из бумаги
@@ -608,7 +617,7 @@ def open_pos(e, now, tk):
         p["fc"] = ""
     if p["tp"] > px * (1 - tpk / 2) or not px * (1 + SL / 2) < p["sl"] < px * (1 + SL * 1.5):
         raise Skip(f"шаг цены контракта {tick} слишком крупный для тейка {tpk * 100:g}% и стопа {SL * 100:g}%")
-    if not LIVE:
+    if p["mode"] != "live":
         L["pos"][coin], L["cool"][coin] = p, now
         trk_start(p)
         say(open_text(p), live=False)
@@ -670,7 +679,7 @@ def finish(p, outcome, ex, pnl, now, note=""):
         s["n"] += 1
         s[k] = s.get(k, 0) + 1
         s["pnl"] = round(s["pnl"] + pnl, 2)
-    cur = p["mode"] == ("live" if LIVE else "paper")
+    cur = p["mode"] == ("live" if live_kind(p["kind"]) else "paper")
     if cur:                                            # счётчик дня своей группы (у окон — свой)
         g = dgs(grp(p["kind"]))
         g["n"] += 1
@@ -709,7 +718,7 @@ def classify(p, ex, pnl, text=""):
         return "тейк"
     if ex >= p["sl"] * 0.997:
         return "стоп"
-    return "закрыта на бирже (вручную?)"
+    return "закрыта владельцем на Gate"            # (v2.9) владелец подтвердил: такие закрытия — его
 
 def close_now(p, outcome, now, note=""):
     """Закрыть по рынку (живую — на Gate, бумажную — по последней цене)."""
@@ -993,7 +1002,8 @@ def setup_line():
     vrs = ", ".join(f"{k} — «{v}»" for k, v in sorted(VAR_BY.items()))
     return (f"Маржа ${MARGIN:g}{' (' + mgs + ')' if mgs else ''} × х{LEV} · тейк: {tps} · стоп +{SL * 100:g}% · "
             f"≤{HOLD_H:g} ч · ≤{MAX_POS} поз. · {'только ✅' if RULE != 'pump' else 'всё, кроме пампов'}"
-            + (f" · варианты: {vrs}" if vrs else ""))
+            + (f" · варианты: {vrs}" if vrs else "")
+            + (f" · только бумага: {', '.join(sorted(PAPER_KINDS & KINDS))}" if LIVE and PAPER_KINDS & KINDS else ""))
 
 def brief():
     md = {"live": "ЖИВОЙ (Gate)", "paper": "БУМАГА (цены Gate)", "off": "ВЫКЛ"}.get(MODE, MODE)
@@ -1015,6 +1025,10 @@ def brief():
     ka = kind_stats("live" if LIVE else "paper")
     if ka:
         out.append("Всего по типам: " + kinds_line(ka))
+    if LIVE and PAPER_KINDS & KINDS:                   # (v2.9) типы, которые сейчас только на бумаге
+        kp = {k: v for k, v in kind_stats("paper").items() if k in PAPER_KINDS}
+        out.append(f"Только бумага ({', '.join(sorted(PAPER_KINDS & KINDS))}): "
+                   + (kinds_line(kp) if kp else "сделок пока нет"))
     for m in ("live", "paper"):
         t = (L.get("tot") or {}).get(m)
         if t and t["n"]:
@@ -1058,7 +1072,7 @@ def shortlive_page():
                                       "держим_ч": HOLD_H, "позиций": MAX_POS, "стопов_в_день": DAY_STOPS,
                                       "убыток_дня_$": DAY_LOSS, "общий_убыток_$": MAX_LOSS,
                                       "памп_сутки_%": MAX24 * 100, "стоп_линия_$": STOPLINE,
-                                      "сигналы": sorted(KINDS), "правило": RULE, "комиссия_%": FEE * 100,
+                                      "сигналы": sorted(KINDS), "только_бумага": sorted(PAPER_KINDS) if LIVE else [], "правило": RULE, "комиссия_%": FEE * 100,
                                       "фильтр_растущего_рынка": f"от {MKT_UP * 100:g}%" if MKT_FILTER else "выкл",
                                       "фандинг_не_хуже_%": MIN_FUND * 100,
                                       "ликвидация_дальше_стопа_до_входа_%": LIQ_GAP * 100,

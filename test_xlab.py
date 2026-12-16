@@ -51,12 +51,27 @@ class Search(unittest.TestCase):
         self.assertIn(("a/x", "24h"), found)
         self.assertTrue(all(abs(f["поиск"]["t"]) >= X.L["search"]["порог_t"] for f in X.L["search"]["находки"]))
         fin = {(f["единица"], f["горизонт"]): f["вердикт"] for f in X.L["final"]}
+        self.assertEqual(fin[("a/x", "24h")], X.WAIT)                  # (v1.1) горизонт ещё не созрел — не смотрим
+        self.assertFalse(X.L["final_done"])
+        X.L["freeze_t"] -= 3 * 86400                                   # прошло 3 дня: отметки 24 ч созрели
+        X.run_search()
+        fin = {(f["единица"], f["горизонт"]): f["вердикт"] for f in X.L["final"]}
         self.assertEqual(fin[("a/x", "24h")], "✅ подтвердилась")
         cut, ft = X.L["cut"], X.L["final_t"]
         X.run_search()                                             # второй раз граница и итог не меняются
         self.assertEqual(X.L["cut"], cut); self.assertEqual(X.L["final_t"], ft)
         self.assertIn("подтвердилась", X.brief())
         self.assertEqual(mm.app.test_client().get("/lab?t=S").status_code, 200)
+
+    def test_reset_empty_v1_final(self):
+        X, _ = load(events())
+        X.run_search(); X.L["freeze_t"] -= 3 * 86400
+        f0 = {"единица": "a/x", "горизонт": "24h", "поиск": {"ход_%": -4.0, "t": -9.0}}
+        X.L.update({"finds": None, "final_done": True, "final": [dict(f0, закрытые_30=None, вердикт="нет данных в закрытой части")]})
+        X.run_search()
+        self.assertTrue(X.L.get("reset_v11"))
+        self.assertEqual(X.L["final"][0]["вердикт"], "✅ подтвердилась")
+        self.assertEqual(len(X.L["finds"]), 1)                         # находки — те же, что были заморожены в v1
 
     def test_noise_finds_nothing(self):
         X, _ = load(events(seed=2, planted=False))

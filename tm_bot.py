@@ -137,6 +137,14 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xcore не загрузился")
 try:
+    import xchart  # 📈 /chart: график монеты за 7 дней и одна стрелка ядра (вверх / вниз / преимущества нет); ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xchart не загрузился")
+try:
+    import xreg  # 🗺 /map — карта перевеса: реестр сигналов, ночная охота за вынужденными участниками, размер «было бы так»
+except Exception:
+    logging.getLogger("tm").exception("xreg не загрузился")
+try:
     import xdaily  # 📋 ежедневная сводка всей системы в 09:00 Мск (Telegram) и /daily; ничего не торгует
 except Exception:
     logging.getLogger("tm").exception("xdaily не загрузился")

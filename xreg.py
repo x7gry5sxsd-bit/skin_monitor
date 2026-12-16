@@ -1,0 +1,457 @@
+# xreg.py — 🗺 КАРТА ПЕРЕВЕСА (16.12): реестр сигналов всех модулей, ночная охота за вынужденными участниками, размер
+#   сделок по силе перевеса («было бы так», ничего не включает) и одна главная страница /map для владельца.
+#   НИЧЕГО НЕ ТОРГУЕТ живыми деньгами. Тихая бумага — только для гипотез охоты, прошедших проверку (решение владельца 16.12).
+#
+#   Реестр: «если X → то Y», статус (доказан / кандидат / провален / описание), история (ожидание после комиссий, t, n),
+#   живой счёт (сделки модуля: сколько, сколько в плюсе, средний итог) и сходится ли живое с историей.
+#   Охота: каждую ночь GitHub (research/job_hunt.py по расписанию из main) пишет hunt/registry.json в ветку research-results;
+#   здесь он читается раз в час. Гипотеза «✅ прошла» → свежие события (≤ 48 ч) → бумажная сделка по свечам xfree.
+#   Размер «было бы так» (правила 16.12, включает только владелец): доказан и живое не хуже половины истории — риск 1% капитала
+#   на сделку; доказан, живых < 20 — 0,5%; кандидат — 0,25%; бумага / провален — 0. После 20 живых со средним < 0 — вдвое
+#   меньше; живой t ≤ −2 — обратно на бумагу. Дневной убыток ≤ 3% капитала. Шорты − лонги ≤ 150% капитала (при страхе < 15 — 100%).
+#   Страницы (?t=STATS_TOKEN или READ_TOKEN): /map (HTML, главная), /reg (JSON), /reg/brief (текст). XRG_ON=0 — выключить.
+import os, sys, time, json, math, html, threading, logging, statistics, urllib.parse
+import requests
+from flask import request, jsonify, Response
+import mm_scanner as mm
+import xpaper
+
+VERSION = "xreg v1 · 16.12"
+ON = os.environ.get("XRG_ON", "1") == "1"
+HUNT_URL = os.environ.get("XRG_HUNT_URL", "https://raw.githubusercontent.com/x7gry5sxsd-bit/skin_monitor/research-results/hunt/registry.json")
+log = logging.getLogger("xreg")
+L = {}
+LOCK = threading.RLock()
+
+def mod(n): return sys.modules.get(n)
+def mL(n): return getattr(mod(n), "L", None) or {}
+def lt(t, f="%d.%m %H:%M"): return time.strftime(f, time.gmtime(t + 3 * 3600))
+
+# ───────────── каталог сигналов (история — из журнала и research/README; живое — из модулей) ─────────────
+# st: доказан / кандидат / провален / описание. hist: (ожидание после комиссий %, t, n) или None. live: ключ живого счёта.
+CAT = [
+    dict(id="K-LIST", mods=["xupbit"], если="Upbit или Bithumb объявили листинг монеты", то="шорт перпа Gate, 7 дн, стоп 28%",
+         st="доказан", hist=(14.3, 4.2, 46), live="xupbit:listing", forced="корейская розница обязана купить на старте — перекупленность"),
+    dict(id="B-DL", mods=["xbdl"], если="Binance объявил делистинг спота", то="шорт перпа Gate сразу, 4 ч",
+         st="доказан", hist=(7.4, 4.9, 52), live="xbdl:dl", forced="держатели обязаны продать до даты"),
+    dict(id="B-E24", mods=["xbdl"], если="до делистинга Binance осталось 24 ч", то="шорт до момента делистинга, стоп 25%",
+         st="доказан", hist=(15.9, 6.2, 114), live="xbdl:e24", forced="последние продавцы перед закрытием"),
+    dict(id="B-MT", mods=["xbdl"], если="Binance повесил тег мониторинга", то="шорт 4 ч, вход за минуты",
+         st="доказан", hist=(1.85, 3.3, 79), live="xbdl:mt", forced="фонды и правила листинга вынуждают сокращать", note="слабеет, решает скорость"),
+    dict(id="TR50", mods=["xtrend"], если="крупная монета выше средней 50 дн и выросла за 30 дн", то="лонг, пока условие держится",
+         st="доказан", hist=None, live="xtrend", note="на истории лучше «держать» по просадке; торгуется только на бумаге"),
+    dict(id="K-PUMP", mods=["xupbit"], если="корейский памп (оборот ×5, цена +3% за час)", то="шорт перпа Gate 72 ч, стоп 20%",
+         st="кандидат", hist=(1.7, 1.2, 174), live="xupbit:pump", note="без фандинга +5,8% (t 3,7) — фандинг съедает; с фильтром фандинга t 1,6–2,0"),
+    dict(id="K-PREM", mods=["xupbit"], если="в Корее монета дороже мира на ≥ 2% сверх медианы", то="шорт перпа Gate 24 ч, стоп 15%",
+         st="кандидат", hist=(3.3, 1.8, 54), live="xupbit:prem", note="со стопом ≈ 0"),
+    dict(id="K-FLAG", mods=["xupbit", "xlab"], если="Upbit повесил метку предупреждения", то="шорт",
+         st="кандидат", hist=None, live="xupbit:flag", note="лаборатория нашла сама (3 из 79 проверок), закрытая часть — ждёт отметок"),
+    dict(id="K-ANN", mods=["xann"], если="анонс листинга Upbit (до старта торгов)", то="лонг перпа Gate до старта",
+         st="кандидат", hist=(23.3, 3.3, 23), live="brief:xann", note="n мало, вход за 2 ч возможен не всегда"),
+    dict(id="RELAY", mods=["xrelay"], если="корейская сессия закрылась", то="шорт в американскую сессию",
+         st="кандидат", hist=(1.17, None, 64), live="brief:xrelay", note="на день, ДИ +0,10…+2,24%"),
+    dict(id="YOUNG", mods=["xyoung"], если="молодой листинг на Gate", то="шорт", st="кандидат", hist=None, live="brief:xyoung"),
+    dict(id="CG", mods=["xbase", "xcore"], если="монета вошла в топ-15 трендов CoinGecko", то="лонг 7 дн без стопа",
+         st="кандидат", hist=(9.5, None, None), live="xcore:cg", note="старые данные; на новых — копим 30 сделок"),
+    dict(id="CORE", mods=["xcore", "xchart", "xcompass", "xfree", "xpsy", "xwarn", "xnews", "xregime", "xmodel", "xscen"],
+         если="сумма голосов всех модулей ≥ 0,5 и есть проверенная опора", то="лонг/шорт 24 ч по стрелке",
+         st="кандидат", hist=None, live="xcore:core", note="главная проверка — сверх рынка"),
+    dict(id="KDL", mods=["xdelist"], если="делистинг в Корее", то="шорт перпа Gate", st="кандидат", hist=None, live="brief:xdelist",
+         forced="корейские держатели обязаны продать"),
+    dict(id="OKX-DL", mods=["xbdl"], если="OKX объявил делистинг", то="шорт 24 ч", st="кандидат", hist=(4.3, None, 8), live="xbdl:okx",
+         note="8 событий, выбрано после просмотра — копим вперёд; ночная охота проверит историю (F01)"),
+    dict(id="KWAL", mods=["xkwallet", "xfer"], если="на Bithumb закрыли ввод/вывод монеты", то="переплата растёт (описание)",
+         st="кандидат", hist=None, live="brief:xkwallet", note="7–9 событий по типам, не доказано"),
+    dict(id="M1", mods=["xearly"], если="склонная к пампам монета + горячий рынок + разгон часа", то="лонг, тейк 10%, стоп 7%",
+         st="кандидат", hist=(0.93, None, 174), live="brief:xearly"),
+    dict(id="WHERE", mods=["xfree", "xwarn"], если="модель/раннее обнаружение дали сигнал", то="монета скоро сильно двинется (куда — неизвестно)",
+         st="описание", hist=None, live="brief:xwarn", note="надёжно «где», не «куда»; торговать нельзя"),
+    dict(id="MACRO", mods=["xmacro", "xnews"], если="ФРС / CPI / NFP", то="размах первого часа ×2–2,6 (направление случайно)",
+         st="описание", hist=None, live="brief:xmacro"),
+    dict(id="OKNO", mods=["xshortlive", "xshortp", "xitog"], если="автошорт «окно»", то="шорт, тейк 2% / стоп 7%",
+         st="провален", hist=(0.88, None, 44), live="xshortlive:окно", note="доход — схема и падающий рынок; случайные монеты не хуже. С 16.12 только бумага"),
+    dict(id="CROWD", mods=["xpsy", "xcrowd"], если="толпа перегружена / страх-жадность / ПС-флаги", то="разворот",
+         st="провален", hist=None, live=None, note="после исправления заглядывания перевеса нет; один кандидат С1в t 2,5"),
+    dict(id="COMPASS", mods=["xcompass"], если="компас: перекос вероятностей", то="направление 24 ч", st="провален", hist=None, live=None,
+         note="навык +2,5% к простой догадке — почти монетка"),
+    dict(id="FAIL-OLD", mods=["xcarry", "xrcarry", "xprem", "xfscalp", "xkrlag", "xk1", "xokxl", "xbook", "xflow"],
+         если="фандинг-керри, премия перпа, скальп фандинга, догонялка Кореи, стакан, потоки", то="разное",
+         st="провален", hist=None, live=None, note="H1–H7 и др. в журнале; модули копят бумагу или описание"),
+]
+INFRA = {"xpaper", "xexec_api", "xbal", "xhedge", "xhealth", "xsys", "xdaily", "xitog", "xlab", "xbase", "xreg", "xchart", "xdata",
+         "xregime", "xscen", "xfer"}
+
+# ───────────── живой счёт ─────────────
+def _kr(kind):
+    d = [x for x in mL("xupbit").get("done") or [] if x.get("kind") == kind and x.get("exit") and x.get("px")]
+    live = [x for x in d if x.get("mode") == "live"]
+    xs = live or d
+    if not xs: return None
+    r = [(x["px"] - x["exit"]) / x["px"] - 0.004 for x in xs]
+    return {"режим": "живой" if live else "бумага", "n": len(xs), "в_плюсе_%": round(100 * sum(v > 0 for v in r) / len(r)),
+            "ср_%": round(100 * statistics.mean(r), 2), "$": round(sum(float(x.get("pnl") or 0) for x in live), 2) if live else None}
+
+def _bdl(src):
+    B = mL("xbdl")
+    if src == "e24":
+        xs = [x["итог"] for x in B.get("e24") or [] if x.get("итог") is not None]
+    elif src == "okx":
+        xs = [(x.get("m") or {}).get("24ч") for x in (B.get("done") or []) + (B.get("open") or []) if x.get("src") == "okx"]
+        xs = [x for x in xs if x is not None]
+    else:
+        s = None if src == "dl" else src
+        xs = [x["итог"] for x in (B.get("done") or []) + (B.get("open") or []) if x.get("src") == s and x.get("итог") is not None]
+    live = any(x.get("live_n") for x in B.get("done") or [] if x.get("src") is None) if src == "dl" else False
+    if not xs: return None
+    return {"режим": "живой" if live else "бумага", "n": len(xs), "в_плюсе_%": round(100 * sum(v > 0 for v in xs) / len(xs)),
+            "ср_%": round(100 * statistics.mean(xs), 2)}
+
+def live_of(key):
+    try:
+        if not key: return None
+        if key.startswith("xupbit:"): return _kr(key.split(":")[1])
+        if key.startswith("xbdl:"): return _bdl(key.split(":")[1])
+        if key.startswith("xshortlive:"):
+            k = key.split(":")[1]; d = [x for x in mL("xshortlive").get("done") or [] if x.get("kind") == k and x.get("pnl") is not None]
+            if not d: return None
+            pn = [float(x["pnl"]) for x in d[-60:]]
+            return {"режим": "последние", "n": len(pn), "в_плюсе_%": round(100 * sum(v > 0 for v in pn) / len(pn)), "$": round(sum(pn), 2)}
+        if key == "xtrend":
+            d = [x for x in mL("xtrend").get("done") or [] if x.get("exit") and x.get("px")]
+            if not d: return None
+            r = [x["exit"] / x["px"] - 1 - 0.004 for x in d]
+            return {"режим": "бумага", "n": len(r), "в_плюсе_%": round(100 * sum(v > 0 for v in r) / len(r)), "ср_%": round(100 * statistics.mean(r), 2)}
+        if key.startswith("xcore:"):
+            X = mod("xcore")
+            if not X: return None
+            s = X.paper_stats("ядро", key="сверх") if key == "xcore:core" else X.paper_stats("cg_лонг")
+            if not s: return None
+            return {"режим": "бумага", "n": s["n"], "в_плюсе_%": s["в_плюсе_%"], "ср_%": s["ср_%"],
+                    "мера": "сверх рынка" if key == "xcore:core" else "итог"}
+        if key.startswith("brief:"):
+            m = mod(key[6:])
+            if not m or not hasattr(m, "brief"): return {"текст": "модуль не загружен"}
+            t = m.brief(); return {"текст": (str(t).splitlines() or [""])[0][:160]}
+    except Exception as e:
+        return {"текст": f"нет данных ({str(e)[:60]})"}
+    return None
+
+def agree(sig, lv):
+    """Сходится ли живое с историей: нужно ≥ 10 сделок и известное ожидание истории."""
+    if not lv or "ср_%" not in lv or not sig.get("hist") or sig["hist"][0] is None: return "—"
+    if lv["n"] < 10: return f"рано ({lv['n']} из 10 сделок)"
+    h = sig["hist"][0]
+    if lv["ср_%"] >= h / 2: return "✅ сходится"
+    if lv["ср_%"] > 0: return "🟡 в плюсе, но слабее истории"
+    return "🔴 живое в минусе при плюсе на истории"
+
+# ───────────── охота (результат ночной проверки GitHub) ─────────────
+def hunt_fetch(now):
+    if now - L.get("hunt_try", 0) < 3600: return
+    L["hunt_try"] = int(now)
+    try:
+        r = requests.get(HUNT_URL, timeout=20)
+        if r.status_code == 404:
+            L["hunt_err"] = "первая ночная охота ещё не прошла"; return
+        d = r.json()
+        if d.get("t") != (L.get("hunt") or {}).get("t"):
+            L["hunt"] = {k: v for k, v in d.items() if k != "журнал"}
+            for h in L["hunt"].get("гипотезы") or []: h.pop("события", None)
+        L["hunt_err"] = None
+    except Exception as e:
+        L["hunt_err"] = f"не прочитал итог охоты: {str(e)[:80]}"
+
+def path(c, t0, H):
+    X = mod("xcore")
+    return X.path(c, t0, H) if X else None
+
+def hunt_paper(now):
+    """Свежие события гипотез, прошедших проверку → бумажная сделка: вход — открытие следующего часа, выход через H."""
+    P = L.setdefault("paper", []); seen = {(p["id"], p["c"], int(p["ev_t"])) for p in P}
+    for h in (L.get("hunt") or {}).get("гипотезы") or []:
+        for Hk, v in (h.get("вердикты") or {}).items():
+            if not str(v).startswith("✅"): continue
+            for e in h.get("свежие") or []:
+                k = (f"{h['id']}/{Hk}", e["c"], int(e["t"]))
+                if k in seen: continue
+                P.append({"id": k[0], "c": e["c"], "ev_t": int(e["t"]), "t0": int(now) // 3600 * 3600 + 3600, "H": int(Hk),
+                          "side": h.get("сторона", -1), "title": e.get("title", "")[:80]}); seen.add(k)
+    for p in P:
+        if "итог" in p or now < p["t0"] + p["H"] * 3600 + 600: continue
+        pp = path(p["c"], p["t0"], p["H"])
+        if pp and pp[0][0] > 0: p["итог"] = round(p["side"] * (pp[-1][3] / pp[0][0] - 1) - 0.004, 4)
+        elif now - p["t0"] > p["H"] * 3600 + 4 * 86400: p["итог"] = None; p["why"] = "нет свечей в кеше"
+    L["paper"] = P[-500:]
+
+# ───────────── размер «было бы так» ─────────────
+def risk_pct(sig, lv):
+    """Риск на сделку, % капитала, по правилам 16.12 («было бы так»)."""
+    st = sig["st"]; live = bool(lv and lv.get("режим") == "живой")
+    if st == "кандидат": return 0.25 if live else 0.0
+    if st != "доказан": return 0.0
+    n, m = (lv.get("n", 0), lv.get("ср_%")) if live else (0, None)
+    if n < 20: return 0.5
+    h = (sig.get("hist") or (None,))[0]
+    base = 1.0 if (m is not None and h is not None and m >= h / 2) else 0.5
+    return base / 2 if (m is not None and m < 0) else base
+
+def capital():
+    try: return float(mL("xdaily").get("cap") or 0) or None
+    except Exception: return None
+
+def exposure():
+    sh = lo = 0.0
+    for n in ("xupbit", "xshortlive"):
+        for p in (mL(n).get("pos") or {}).values():
+            if p.get("mode") == "live":
+                sh += float(p.get("n") or 0) * float(p.get("cs") or 0) * float(p.get("px") or 0)
+    return sh, lo
+
+def today_live(now):
+    day0 = (int(now + 3 * 3600) // 86400) * 86400 - 3 * 3600
+    rows = []
+    for n in ("xupbit", "xshortlive"):
+        for d in mL(n).get("done") or []:
+            if d.get("mode") == "live" and (d.get("t_close") or 0) >= day0:
+                rows.append((d.get("coin"), d.get("kind"), float(d.get("pnl") or 0)))
+    return rows
+
+def sizing(now):
+    cap = capital(); sh, lo = exposure()
+    fng = None
+    try: fng = ((mL("xpsy").get("world") or [{}])[-1]).get("fng")
+    except Exception: pass
+    lim = 1.0 if (fng is not None and fng < 15) else 1.5
+    rows = today_live(now); pnl = sum(r[2] for r in rows)
+    return {"капитал": cap, "шорты_$": round(sh), "лонги_$": round(lo), "перекос_предел_%": int(lim * 100),
+            "перекос_сейчас_%": round(100 * (sh - lo) / cap) if cap else None,
+            "перекос_ок": (sh - lo) <= lim * cap if cap else None,
+            "день_$": round(pnl, 2), "день_предел_$": round(-0.03 * cap, 2) if cap else None,
+            "день_ок": pnl > -0.03 * cap if cap else None, "сделки_дня": rows[-10:], "страх_жадность": fng}
+
+# ───────────── сводка реестра ─────────────
+def table():
+    out = []
+    for s in CAT:
+        lv = live_of(s.get("live"))
+        rp = risk_pct(s, lv); cap = capital()
+        out.append({"id": s["id"], "если": s["если"], "то": s["то"], "статус": s["st"], "модули": s["mods"],
+                    "история": (None if not s.get("hist") else {"ожидание_%": s["hist"][0], "t": s["hist"][1], "n": s["hist"][2]}),
+                    "живое": lv, "сходится": agree(s, lv), "вынужденный": s.get("forced"), "заметка": s.get("note"),
+                    "риск_было_бы_%": rp, "риск_было_бы_$": round(rp / 100 * cap, 2) if cap else None})
+    for h in (L.get("hunt") or {}).get("гипотезы") or []:
+        pp = [p["итог"] for p in L.get("paper") or [] if p["id"].startswith(h["id"] + "/") and p.get("итог") is not None]
+        out.append({"id": h["id"], "если": h["если"], "то": h["то"], "статус": h.get("статус", "кандидат"), "модули": ["охота"],
+                    "история": h.get("поиск"), "вердикты": h.get("вердикты"),
+                    "живое": ({"режим": "бумага", "n": len(pp), "в_плюсе_%": round(100 * sum(x > 0 for x in pp) / len(pp)),
+                               "ср_%": round(100 * statistics.mean(pp), 2)} if pp else None),
+                    "сходится": "—", "вынужденный": "да (каталог охоты)", "заметка": None, "риск_было_бы_%": 0.0, "риск_было_бы_$": 0})
+    return out
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+def idle_modules():
+    """Загруженные модули проекта (x*.py рядом с этим файлом), которых нет ни в одном сигнале реестра и не служебные."""
+    used = {m for s in CAT for m in s["mods"]} | INFRA
+    out = []
+    for n, m in list(sys.modules.items()):
+        f = getattr(m, "__file__", None) or ""
+        if n.startswith("x") and "." not in n and f and os.path.dirname(os.path.abspath(f)) == HERE and n not in used:
+            out.append(n)
+    return sorted(out)
+
+def decisions(T, now):
+    out = []
+    for r in T:
+        if r["статус"] in ("доказан", "кандидат") and str(r["сходится"]).startswith("🔴"):
+            out.append(f"{r['id']} ({r['если']}): живое в минусе при плюсе на истории — перевести на бумагу?")
+    for h in (L.get("hunt") or {}).get("гипотезы") or []:
+        if any(str(v).startswith("✅") for v in (h.get("вердикты") or {}).values()):
+            pp = [p for p in L.get("paper") or [] if p["id"].startswith(h["id"] + "/") and p.get("итог") is not None]
+            if len(pp) >= 10: out.append(f"{h['id']} ({h['если']}): прошла ночную проверку и {len(pp)} бумажных сделок — поднять на алерты?")
+    idle = idle_modules()
+    if idle: out.append(f"Модули без сигнала в реестре ({', '.join(idle)}) — выключить?")
+    out.append("Правила размера по силе перевеса (сейчас «было бы так») — включить для живых сигналов?")
+    return out[:5]
+
+def brief():
+    if not ON: return "выключено (XRG_ON=0)"
+    T = table(); hd = L.get("hunt") or {}
+    by = {k: [r["id"] for r in T if r["статус"] == k] for k in ("доказан", "кандидат", "провален")}
+    t = (f"🗺 {VERSION}. Доказано: {', '.join(by['доказан']) or 'нет'} · кандидаты: {len(by['кандидат'])} · провалено: {len(by['провален'])}."
+         f"\nОхота: " + (f"последняя {lt(hd['t'])}, источники {hd.get('источники')}, порог t {hd.get('порог_t')}" if hd else (L.get("hunt_err") or "ещё не было")))
+    for r in T:
+        if r["статус"] in ("доказан", "кандидат") and r.get("живое") and "n" in r["живое"]:
+            t += f"\n  {r['id']}: {r['сходится']} · живое n {r['живое']['n']}" + (f", ср {r['живое']['ср_%']:+.2f}%" if "ср_%" in r["живое"] else "")
+    return t
+
+def discovery_text(now=None):
+    """«Отчёт открытий за сутки» для сводки 09:00."""
+    now = now or time.time(); hd = L.get("hunt") or {}
+    if not hd:
+        return ["Ночная охота: " + (L.get("hunt_err") or "итога ещё нет") + "."]
+    rp = hd.get("отчёт") or {}
+    fresh = now - hd.get("t", 0) <= 30 * 3600
+    out = [f"Ночная охота {lt(hd['t'])}{'' if fresh else ' (⚠️ старше суток — ночной запуск не прошёл)'}: гипотез {len(hd.get('гипотезы') or [])}, "
+           f"проверок в журнале всего {hd.get('проверок_всего')}, порог t {hd.get('порог_t')}; источники: "
+           + ", ".join(f"{k} — {v}" for k, v in (hd.get("источники") or {}).items())]
+    if rp.get("на_бумагу"): out.append("Прошли и легли на бумагу: " + "; ".join(rp["на_бумагу"]))
+    nv = [v for v in rp.get("новые_вердикты") or [] if not v.split(": ", 1)[-1].startswith("✅")]
+    if nv: out.append("Провалены этой ночью: " + "; ".join(nv[:6]))
+    if not rp.get("на_бумагу"): out.append("Новых перевесов нет.")
+    if rp.get("в_копилке"): out.append("Копим данные: " + "; ".join(rp["в_копилке"][:4]))
+    return out
+
+def daily_sections(now=None):
+    """Срез для сводки: реестр, живое против истории, решения."""
+    now = now or time.time(); T = table()
+    reg = []
+    for k in ("доказан", "кандидат", "провален"):
+        xs = [r for r in T if r["статус"] == k]
+        reg.append(f"{k.upper()} ({len(xs)}): " + "; ".join(f"{r['id']} — {r['если']} → {r['то']}" for r in xs[:8]))
+    live = []
+    for r in T:
+        lv = r.get("живое") or {}
+        if lv.get("режим") == "живой":
+            h = r.get("история") or {}
+            live.append(f"{r['id']}: живое {lv['n']} сд., в плюсе {lv.get('в_плюсе_%')}%, ср {lv.get('ср_%', 0):+.2f}%"
+                        + (f" против истории {h.get('ожидание_%'):+.1f}%" if h.get("ожидание_%") is not None else "") + f" → {r['сходится']}")
+    return {"реестр": reg, "живое": live or ["живых сигналов с закрытыми сделками нет"], "решения": decisions(T, now)}
+
+# ───────────── цикл ─────────────
+def load():
+    r = xpaper.q("SELECT js FROM paper_xarb WHERE id = 'reg_v1'", fetch=True)
+    L.update(json.loads(r[0][0]) if r else {}); L["loaded"] = 1
+
+def save():
+    if L.get("loaded"):
+        with LOCK: js = json.dumps(L, ensure_ascii=False)
+        xpaper.q("""INSERT INTO paper_xarb(id, js) VALUES ('reg_v1', %s) ON CONFLICT (id) DO UPDATE SET js = EXCLUDED.js""", (js,))
+
+def loop():
+    time.sleep(200)
+    try: load()
+    except Exception as e: L["err"] = f"загрузка: {e}"; log.exception("xreg load")
+    while True:
+        try:
+            now = time.time()
+            with LOCK:
+                hunt_fetch(now); hunt_paper(now)
+            save(); L["err"] = None
+        except Exception as e:
+            L["err"] = str(e)[:150]; log.exception("xreg")
+        time.sleep(600)
+
+# ───────────── страницы ─────────────
+def ok(): return request.args.get("t") == mm.STATS_TOKEN
+
+def orig_token():
+    return (urllib.parse.parse_qs(request.environ.get("QUERY_STRING", "")).get("t") or [""])[0]
+
+CSS = """body{font:15px/1.45 -apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#fafaf8;color:#1d1d1f}
+main{max-width:1000px;margin:0 auto;padding:16px}h1{font-size:21px;margin:4px 0 14px}h2{font-size:17px;margin:20px 0 8px}
+.card{background:#fff;border:1px solid #e3e3e3;border-radius:10px;padding:12px 16px;margin-bottom:12px}
+.row{display:flex;gap:12px;flex-wrap:wrap}.kpi{flex:1;min-width:180px}.kpi b{display:block;font-size:22px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid #eee;padding:6px 6px;text-align:left;vertical-align:top}
+th{color:#666;font-weight:500}.cu{color:#0a7d38}.cd{color:#b3261e}.cn{color:#666}.muted{color:#777;font-size:13px}
+.tag{display:inline-block;padding:1px 7px;border-radius:6px;font-size:12px;background:#eee}.t-d{background:#dff3e5}.t-k{background:#fff3d6}
+.t-p{background:#f6dcdc}.t-o{background:#e8eaf3}a{color:#2c4f9e}ol{padding-left:20px}li{margin:5px 0}.wip{color:#9a6700}"""
+
+def map_html():
+    now = time.time(); esc = html.escape; tok = urllib.parse.quote(orig_token())
+    with LOCK:
+        T = table(); sz = sizing(now); dec = decisions(T, now); hd = L.get("hunt") or {}
+    X = mod("xcore"); C = mod("xchart"); arrows = []; n_arrow = nF = 0
+    if X and C and X.L.get("view"):
+        with X.LOCK:
+            F = X.L.get("view") or {}; nF = len(F)
+            arrows = C.ranked(X, 12)
+            n_arrow = sum(1 for fc in F.values() if C.arrow(X, fc)["dir"])
+            arrows = [(fc, a, C.history(X, a["dir"], a["S"])) for fc, a in arrows]
+    o = [f"<!doctype html><html lang=ru><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
+         f"<title>Карта перевеса</title><style>{CSS}</style><main><h1>🗺 Карта перевеса · {lt(now)} (Мск)</h1>"]
+    cap = sz["капитал"]
+    o.append("<div class='row'>"
+             f"<div class='card kpi'>Деньги за день (живые закрытые)<b class={'cu' if sz['день_$'] >= 0 else 'cd'}>{sz['день_$']:+.2f}$</b>"
+             f"<span class=muted>капитал на утро {('$%.0f' % cap) if cap else 'нет данных'}; предел дня «было бы» {sz['день_предел_$'] if cap else '—'}$</span></div>"
+             f"<div class='card kpi'>Перекос шорт − лонг<b>{sz['перекос_сейчас_%'] if sz['перекос_сейчас_%'] is not None else '—'}%</b>"
+             f"<span class=muted>шорты ${sz['шорты_$']}, лонги ${sz['лонги_$']}; предел «было бы» {sz['перекос_предел_%']}%"
+             f"{' — ⚠️ превышен' if sz['перекос_ок'] is False else ''}</span></div>"
+             f"<div class='card kpi'>Стрелки ядра<b>{n_arrow} из {nF}</b><span class=muted>по остальным монетам преимущества нет</span></div></div>")
+    o.append("<h2>Ваши решения</h2><div class=card><ol>" + "".join(f"<li>{esc(d)} <span class=muted>(да / нет)</span></li>" for d in dec) + "</ol>"
+             "<div class=muted>Ничего из этого не включается без вашего «да».</div></div>")
+    o.append(f"<h2>Стрелки по монетам</h2><div class=card>")
+    if arrows:
+        o.append("<table><tr><th>Монета</th><th>Стрелка</th><th>Вероятность / сбывалось</th><th>Опора</th></tr>")
+        for fc, a, h in arrows:
+            p = (fc.get("сценарии") or {}).get("А", {}).get("P_направления_24ч")
+            hs = (f"раньше сбывались {h['в_плюсе_%']}% (n {h['n']})" if h and h["n"] >= C.MIN_HIST else f"истории мало (n {h['n'] if h else 0})")
+            o.append(f"<tr><td><a href='/chart?c={urllib.parse.quote(fc['coin'])}&t={tok}'>{esc(fc['coin'])}</a></td>"
+                     f"<td class={'cu' if a['dir'] > 0 else 'cd'}><b>{'⬆ ВВЕРХ' if a['dir'] > 0 else '⬇ ВНИЗ'}</b> {a['S']:+.1f}, 24 ч</td>"
+                     f"<td>{('фон ' + format(p, '.0%') + '; ') if p is not None else ''}{hs}</td>"
+                     f"<td>{esc(', '.join(sorted({v['code'] for v in a['support']})))}</td></tr>")
+        o.append("</table>")
+    else:
+        o.append("<p>Сейчас ни по одной монете ядро не знает направления — преимущества нет." if X else "<p class=wip>Ядро не загружено.")
+    o.append(f"<div class=muted>Любая монета: <a href='/chart?t={tok}'>/chart</a>. Ядро пока на бумаге — стрелки не доказаны.</div></div>")
+    o.append("<h2>Реестр сигналов</h2>")
+    tagc = {"доказан": "t-d", "кандидат": "t-k", "провален": "t-p", "описание": "t-o"}
+    for k, title in (("доказан", "Доказано"), ("кандидат", "Кандидаты (не доказано)"), ("описание", "Описание без направления"), ("провален", "Провалено")):
+        xs = [r for r in T if r["статус"] == k]
+        if not xs: continue
+        o.append(f"<div class=card><b>{title}</b><table><tr><th>Если → то</th><th>История (после комиссий)</th><th>Живой счёт</th><th>Сходится</th><th>Размер «было бы»</th></tr>")
+        for r in xs:
+            h = r.get("история") or {}
+            if isinstance(h, dict) and "ожидание_%" in h:
+                hs = f"{h['ожидание_%']:+.1f}%" + (f", t {h['t']}" if h.get("t") is not None else "") + (f", n {h['n']}" if h.get("n") else "")
+            elif r.get("вердикты"):
+                hs = "<br>".join(f"{int(kk) // 24} дн: {esc(str(v))}" for kk, v in sorted(r["вердикты"].items(), key=lambda x: int(x[0])))
+            else: hs = "—"
+            lv = r.get("живое") or {}
+            ls = (esc(lv["текст"]) if "текст" in lv else
+                  f"{lv.get('режим')}: {lv.get('n')} сд., в плюсе {lv.get('в_плюсе_%')}%" + (f", ср {lv['ср_%']:+.2f}%" if "ср_%" in lv else "")
+                  + (f", {lv['$']:+.2f}$" if lv.get("$") is not None else "")) if lv else "—"
+            o.append(f"<tr><td><span class='tag {tagc.get(k)}'>{esc(r['id'])}</span> {esc(r['если'])} → <b>{esc(r['то'])}</b>"
+                     + (f"<div class=muted>{esc(r['заметка'])}</div>" if r.get("заметка") else "") + f"</td><td>{hs}</td><td>{ls}</td>"
+                     f"<td>{esc(str(r['сходится']))}</td><td>{r['риск_было_бы_%']:g}%" + (f" (${r['риск_было_бы_$']:.0f})" if r.get("риск_было_бы_$") else "") + "</td></tr>")
+        o.append("</table></div>")
+    o.append("<h2>Охота за вынужденными участниками</h2><div class=card>")
+    if hd:
+        rp = hd.get("отчёт") or {}
+        o.append(f"<p>Последняя ночная проверка {lt(hd['t'])}: гипотез {len(hd.get('гипотезы') or [])}, порог t {hd.get('порог_t')} "
+                 f"(поправка на {hd.get('проверок_всего')} проверок). Источники: {esc(json.dumps(hd.get('источники'), ensure_ascii=False))}.</p>"
+                 + (f"<p>На тихой бумаге: {esc('; '.join(rp.get('на_бумагу') or []))}</p>" if rp.get("на_бумагу") else "<p>Новых перевесов нет.</p>"))
+    else:
+        o.append(f"<p class=wip>В работе: {esc(L.get('hunt_err') or 'первая ночная проверка ещё не прошла')}.</p>")
+    o.append("</div>")
+    idle = idle_modules()
+    o.append("<h2>Модули без сигнала в реестре</h2><div class=card>" + (esc(", ".join(idle)) + " — кандидаты на выключение (только список)." if idle else "нет") + "</div>")
+    o.append(f"<h2>Размер по силе перевеса — «было бы так»</h2><div class='card muted'>Доказан и живое не хуже половины истории — риск 1% капитала на сделку; "
+             "доказан, живых меньше 20 — 0,5%; кандидат — 0,25%; бумага и провален — 0. После 20 живых со средним ниже нуля — вдвое меньше; "
+             "живой t ≤ −2 — обратно на бумагу. Убыток дня — не больше 3% капитала. Шорты минус лонги — не больше 150% капитала "
+             "(при страхе ниже 15 — 100%). <b>Не включено</b> — только показывается.</div>")
+    o.append(f"<p class=muted>{VERSION}. Остальные страницы — рабочие, для разбора.</p></main>")
+    return "".join(o)
+
+@mm.app.route("/map")
+def map_page():
+    if not ok(): return "forbidden", 403
+    if not ON: return "выключено (XRG_ON=0)"
+    return Response(map_html(), mimetype="text/html")
+
+@mm.app.route("/reg")
+def reg_page():
+    if not ok(): return "forbidden", 403
+    with LOCK:
+        now = time.time()
+        return jsonify({"версия": VERSION, "реестр": table(), "охота": L.get("hunt"), "охота_ошибка": L.get("hunt_err"),
+                        "бумага_охоты": (L.get("paper") or [])[-100:], "размер": sizing(now), "без_сигнала": idle_modules(),
+                        "решения": decisions(table(), now), "ошибка": L.get("err")})
+
+@mm.app.route("/reg/brief")
+def reg_brief():
+    if not ok(): return "forbidden", 403
+    with LOCK: return Response(brief(), mimetype="text/plain")
+
+if ON:
+    threading.Thread(target=loop, daemon=True, name="xreg").start()
