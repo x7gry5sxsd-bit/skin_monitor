@@ -1,0 +1,46 @@
+# Nightly hunt (16.12): code from branch res, results to research-results/hunt/registry.json
+name: nightly-hunt
+on:
+  schedule:
+    - cron: "17 0 * * *"  # 03:17 MSK
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: research
+  cancel-in-progress: false
+jobs:
+  hunt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: res
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests numpy
+      - name: previous registry
+        run: |
+          git fetch origin research-results && git show FETCH_HEAD:hunt/registry.json > research/prev_hunt.json || echo first run
+      - name: hunt
+        run: python research/run.py
+        env:
+          JOBS: hunt
+        continue-on-error: true
+      - name: publish to research-results
+        run: |
+          git config user.name "research-bot"
+          git config user.email "research-bot@users.noreply.github.com"
+          if git fetch origin research-results; then
+            git worktree add /tmp/rr FETCH_HEAD
+          else
+            git worktree add --detach /tmp/rr "$(git commit-tree 4b825dc642cb6eb9a060e54bf8d69288fbee4904 -m init)"
+          fi
+          mkdir -p research/out
+          cp -r research/out/. /tmp/rr/
+          cd /tmp/rr
+          git add -A
+          git commit -m "hunt ${GITHUB_SHA::7}" || echo "nothing new"
+          git push origin HEAD:refs/heads/research-results
