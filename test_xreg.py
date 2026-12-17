@@ -58,7 +58,7 @@ class Reg(unittest.TestCase):
         self.assertEqual(T["K-LIST"]["живое"]["режим"], "живой")
         self.assertIn("рано", T["K-LIST"]["сходится"])                             # 6 из 10
         self.assertTrue(T["K-PUMP"]["сходится"].startswith("🔴"))                   # живое в минусе при плюсе на истории
-        self.assertEqual(T["K-PUMP"]["риск_было_бы_%"], 0.25)                       # кандидат вживую
+        self.assertEqual(T["K-PUMP"]["риск_было_бы_%"], 0.5)                        # доказан (17.12), живых < 20
         self.assertEqual(T["OKNO"]["статус"], "провален"); self.assertEqual(T["OKNO"]["риск_было_бы_%"], 0)
         self.assertTrue(any("K-PUMP" in d for d in self.R.decisions(self.R.table(), time.time())))
 
@@ -116,8 +116,18 @@ class Reg(unittest.TestCase):
         finally:
             if old is None: sys.modules.pop("xreg", None)
             else: sys.modules["xreg"] = old
-        for w in ("9. Отчёт открытий за сутки", "10. Реестр сигналов", "11. Живые сигналы", "Мои решения"):
+        for w in ("9. Отчёт открытий за сутки", "10. Реестр сигналов", "11. Живые сигналы", "Мои решения", "0. НАПРАВЛЕНИЕ"):
             self.assertIn(w, txt)
+        self.assertLess(txt.index("0. НАПРАВЛЕНИЕ"), txt.index("1. Здоровье"))           # первым блоком
+
+    def test_dir_text(self):
+        R = self.R
+        R.L["dir"] = {"t": int(time.time()), "порог_t": 3.99, "проверок_всего": 723, "проверено_этой_ночью": ["D01", "D02"],
+                      "осталось_в_каталоге": 20, "перебор": {"пар": 400}, "куда": {"эпизодов": 5000, "признаки": [
+                          {"признак": "oi24", "поиск_z": 3.1, "закрытые_z": 1.2}]},
+                      "отчёт": {"прошли": [], "кандидаты": ["D04"], "куда_прошли": []}}
+        t = " ".join(R.dir_text())
+        self.assertIn("Новых доказанных предсказателей направления нет", t); self.assertIn("D04", t); self.assertIn("oi24", t)
 
     def test_watch_events_and_instant_paper(self):
         R = self.R; now = time.time(); t_ann = now - 600
@@ -161,7 +171,7 @@ class Reg(unittest.TestCase):
         self.assertEqual([(p["id"], p["c"]) for p in R.L["paper"]], [("F09/72", "AAA")])
         self.assertEqual(R.classify("binance", "binance", "Binance Futures Will Update Leverage & Margin Tiers of USDⓈ-M AAAUSDT"), "F11")
         self.assertEqual(R.tickers("binance", "Will Delist USDⓈ-M AAAUSDT Perpetual", {"AAA"}), ["AAA"])
-        self.assertTrue(R.decisions(R.table(), now)[0].startswith("Не открывать новые шорты"))
+        self.assertFalse(any("Не открывать новые шорты" in d for d in R.decisions(R.table(), now)))   # владелец ответил 17.12
 
     def test_idle_modules_only_project(self):
         self.assertNotIn("xml", self.R.idle_modules())

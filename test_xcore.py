@@ -1,6 +1,6 @@
 """Тесты ядра xcore: голоса модулей, сценарии, бумага без заглядывания, обучение голосов, страницы; xfree без сброса на дыре;
 сводка xdaily собирается при пустых данных; Telegram пускает только разрешённые модули."""
-import importlib.util, math, os, random, sys, time, types, unittest
+import importlib.util, time, math, os, random, sys, time, types, unittest
 from array import array
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -73,8 +73,8 @@ class Core(unittest.TestCase):
         F = X.L["view"]
         self.assertEqual(len(F), len(self.C))                        # каждая монета — в прогнозе (климатология без компаса)
         self.assertEqual(F["C2"]["сторона"], "шорт"); self.assertIn("корея_памп", [v["code"] for v in F["C2"]["голоса"]])
-        self.assertEqual(F["C3"]["сторона"], "шорт"); self.assertEqual(F["C3"]["проверенных_за"], 0)   # (16.12) переплата — кандидат
-        self.assertEqual({v["code"]: v["st"] for v in F["C3"]["голоса"]}["корея_переплата"], "кандидат")
+        self.assertEqual(F["C3"]["сторона"], "шорт"); self.assertEqual(F["C3"]["проверенных_за"], 1)   # (17.12) переплата снова «проверено»
+        self.assertEqual({v["code"]: v["st"] for v in F["C3"]["голоса"]}["корея_переплата"], "проверено")
         self.assertEqual({v["code"]: v["st"] for v in F["C2"]["голоса"]}["корея_listing"], "проверено")
         self.assertEqual(F["C1"]["сторона"], "лонг")                  # модель вверх (довод, вес 0,25)
         self.assertIn("FOMO", [v["code"] for v in F["C4"]["голоса"]])
@@ -178,12 +178,29 @@ class Core(unittest.TestCase):
         self.assertNotIn("моментум", [v["code"] for v in X.L["view"]["C9"]["голоса"]])
 
     def test_weights_learned(self):
-        X = self.X
-        X.L["vs"]["модель|24"] = {"n": 80, "sx": -0.8, "sr": -1.0, "np": 20, "d": {str(d): [-0.06 + 0.01 * (d % 3), 6] for d in range(14)}}
+        X = self.X; T = int(time.time() // 86400)
+        X.L["vs"]["модель|24"] = {"n": 80, "sx": -0.8, "sr": -1.0, "np": 20, "d": {str(T - d): [-0.06 + 0.01 * (d % 3), 6] for d in range(14)}}
         w = X.weight("модель", "довод"); self.assertLess(w, 0)          # работает наоборот → отрицательный вес
-        X.L["vs"]["делистинг|24"] = {"n": 70, "sx": -0.7, "sr": -1.0, "np": 20, "d": {str(d): [-0.05 + 0.002 * (d % 3), 5] for d in range(14)}}
+        X.L["vs"]["делистинг|24"] = {"n": 70, "sx": -0.7, "sr": -1.0, "np": 20, "d": {str(T - d): [-0.05 + 0.002 * (d % 3), 5] for d in range(14)}}
         self.assertEqual(X.weight("делистинг", "проверено"), 0.0)
         self.assertEqual(X.weight("новый", "довод"), 0.25)
+
+    def test_adaptive_decay_and_regime(self):
+        X = self.X; T = int(time.time() // 86400)
+        # старые 10 дней — сильный плюс, свежие 5 — минус: с затуханием вес падает (голос «ослаб»)
+        d = {str(T - k): ([0.30 + 0.01 * (k % 3), 6] if k >= 5 else [-0.12 - 0.01 * (k % 2), 6]) for k in range(15)}
+        X.L["vs"]["толпа|24"] = {"n": 90, "sx": 1.0, "sr": 0.0, "np": 50, "d": d}
+        plain = 100 * sum(v[0] for v in d.values()) / sum(v[1] for v in d.values())
+        self.assertLess(X.vote_adapt("толпа")["сверх_рынка_%"], plain)            # свежие дни весят больше
+        # режим: в «рост» голос работает, в «падение» — нет; при режиме «падение» и ≥ 5 днях его — вес по этим дням
+        X.L["regday"] = {str(T - k): ("рост" if k % 2 else "падение") for k in range(15)}
+        d2 = {str(T - k): ([0.05 + 0.005 * (k % 3), 6] if k % 2 else [-0.05 - 0.005 * (k % 3), 6]) for k in range(15)}
+        X.L["vs"]["тренд|24"] = {"n": 90, "sx": 0.0, "sr": 0.0, "np": 45, "d": d2}
+        X.L["regime"] = "рост"; self.assertGreater(X.weight("тренд", "довод"), 0)
+        X.L["regime"] = "падение"; self.assertLess(X.weight("тренд", "довод"), 0)
+        # снимок весов и изменения
+        X.L["wsnap"] = {"1": {"тренд": 0.5}, "2": {"тренд": -0.4}}
+        up, dn = X.weight_changes(); self.assertEqual(dn[0][0], "тренд")
 
     def test_pages(self):
         X = self.X; X.step()

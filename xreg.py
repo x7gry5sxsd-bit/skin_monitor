@@ -23,9 +23,10 @@ from flask import request, jsonify, Response
 import mm_scanner as mm
 import xpaper
 
-VERSION = "xreg v1.2 · 17.12"
+VERSION = "xreg v1.4 · 17.12"
 ON = os.environ.get("XRG_ON", "1") == "1"
 HUNT_URL = os.environ.get("XRG_HUNT_URL", "https://raw.githubusercontent.com/x7gry5sxsd-bit/skin_monitor/research-results/hunt/registry.json")
+DIR_URL = os.environ.get("XRG_DIR_URL", "https://raw.githubusercontent.com/x7gry5sxsd-bit/skin_monitor/research-results/dir/registry.json")
 WATCH_S = int(os.environ.get("XRG_WATCH_S", "180"))
 HUNT_NAMES = {"F01": "OKX: делистинг спота", "F02": "OKX: делистинг фьючерса или свопа", "F03": "OKX: снижение плеча, маржи или залога",
               "F04": "OKX: раздача (Jumpstart, airdrop)", "F05": "Upbit: окончание торгов", "F06": "Upbit: метка предупреждения",
@@ -33,13 +34,8 @@ HUNT_NAMES = {"F01": "OKX: делистинг спота", "F02": "OKX: дели
               "F11": "Binance: снижение плеча / маржинальные уровни", "F12": "Binance: снятие перпа"}
 ALIAS = {"F09": "F07", "F10": "F07"}                 # гипотезы охоты на событиях другой группы (обе стороны F07)
 # Вопросы владельцу, на которые он ещё не ответил (убираю строку, когда ответ получен). Показываются первыми в «Мои решения».
-OWNER_Q = [
-    "Не открывать новые шорты, пока шорты больше 100% капитала (открытые не трогаю) — рекомендую «да».",
-    "Корейский памп и переплата → «доказано»: 14,5 мес истории, памп +5,1% на сделку (t 5,4), переплата +1,9% (t 5,9), "
-    "обе держатся на последних 40% времени — рекомендую «да».",
-    "Стрелка не ставится по одному кандидату без своих закрытых сделок (сейчас так ставятся стрелки CoinGecko) — рекомендую «да».",
-    "Выключить модули без сигнала (список на /map) — рекомендую «да».",
-]
+IDLE_ASK_AFTER = 1798059600   # 24.12.2026 00:00 Мск: 17.12 владелец ответил «пока нет» на выключение модулей — неделю не спрашиваю
+OWNER_Q = []   # 17.12 владелец ответил: шорты > 100% — нет; памп/переплата → доказано — да; стрелки без кандидатов — да; модули — пока нет
 log = logging.getLogger("xreg")
 L = {}
 LOCK = threading.RLock()
@@ -62,11 +58,11 @@ CAT = [
     dict(id="TR50", mods=["xtrend"], если="крупная монета выше средней 50 дн и выросла за 30 дн", то="лонг, пока условие держится",
          st="доказан", hist=None, live="xtrend", note="на истории лучше «держать» по просадке; торгуется только на бумаге"),
     dict(id="K-PUMP", mods=["xupbit"], если="корейский памп (оборот ×5, цена +3% за час)", то="шорт перпа Gate 72 ч, стоп 20%, без тейка",
-         st="кандидат", hist=(5.1, 5.4, 545), live="xupbit:pump",
-         note="ТЕЙК-1 (17.12): 14,5 мес, Upbit+Bithumb, с фандингом; последние 40% — +6,0% (t 3,2); любой тейк хуже. Ждёт «да» → доказано"),
+         st="доказан", hist=(5.1, 5.4, 545), live="xupbit:pump",
+         note="ТЕЙК-1 (17.12): 14,5 мес, Upbit+Bithumb, с фандингом; последние 40% — +6,0% (t 3,2); любой тейк хуже. Доказано («да» владельца 17.12)"),
     dict(id="K-PREM", mods=["xupbit"], если="в Корее монета дороже мира на ≥ 2% сверх медианы", то="шорт перпа Gate 24 ч, стоп 15%, без тейка",
-         st="кандидат", hist=(1.9, 5.9, 1562), live="xupbit:prem",
-         note="ТЕЙК-1 (17.12): 14,5 мес; последние 40% — +1,6% (t 2,5), со входом через час +2,0% (t 3,4); любой тейк хуже. Ждёт «да» → доказано"),
+         st="доказан", hist=(1.9, 5.9, 1562), live="xupbit:prem",
+         note="ТЕЙК-1 (17.12): 14,5 мес; последние 40% — +1,6% (t 2,5), со входом через час +2,0% (t 3,4); любой тейк хуже. Доказано («да» владельца 17.12)"),
     dict(id="K-FLAG", mods=["xupbit", "xlab"], если="Upbit повесил метку предупреждения", то="шорт",
          st="кандидат", hist=None, live="xupbit:flag", note="лаборатория нашла сама (3 из 79 проверок), закрытая часть — ждёт отметок"),
     dict(id="K-ANN", mods=["xann"], если="анонс листинга Upbit (до старта торгов)", то="лонг перпа Gate до старта",
@@ -183,6 +179,36 @@ def hunt_fetch(now):
         L["hunt_err"] = None
     except Exception as e:
         L["hunt_err"] = f"не прочитал итог охоты: {str(e)[:80]}"
+
+def dir_fetch(now):
+    """(v1.4) Итог ночного поиска направления (research/job_dir.py): КУДА-1, гипотезы D01–D30, перебор пар."""
+    if now - L.get("dir_try", 0) < 3600: return
+    L["dir_try"] = int(now)
+    try:
+        r = requests.get(DIR_URL, timeout=20)
+        if r.status_code == 404:
+            L["dir_err"] = "первый ночной поиск направления ещё не прошёл"; return
+        d = r.json()
+        L["dir"] = {k: v for k, v in d.items() if k != "журнал"}; L["dir_err"] = None
+    except Exception as e:
+        L["dir_err"] = f"не прочитал итог поиска направления: {str(e)[:80]}"
+
+def dir_text(now=None):
+    """Строки «что нового о направлении» для сводки и /map."""
+    now = now or time.time(); d = L.get("dir") or {}
+    if not d: return [L.get("dir_err") or "поиск направления ещё не запускался"]
+    rp = d.get("отчёт") or {}
+    out = [f"Ночной поиск направления {lt(d['t'])}: проверено гипотез {len(d.get('проверено_этой_ночью') or [])} "
+           f"(осталось в каталоге {d.get('осталось_в_каталоге')}), пар перебора {((d.get('перебор') or {}).get('пар'))}, "
+           f"сильных ходов в КУДА-1 {((d.get('куда') or {}).get('эпизодов'))}; порог t {d.get('порог_t')} на {d.get('проверок_всего')} проверок"
+           + ("" if now - d.get("t", 0) <= 30 * 3600 else " — ⚠️ старше суток")]
+    passed = rp.get("прошли") or []; kp = rp.get("куда_прошли") or []
+    out.append("✅ Прошли проверку: " + "; ".join(passed + [f"КУДА-1: {x}" for x in kp]) if (passed or kp) else "Новых доказанных предсказателей направления нет.")
+    if rp.get("кандидаты"): out.append("Кандидаты (сильнее случайности, но ниже порога — копим вперёд): " + ", ".join(rp["кандидаты"][:8]))
+    kd = [x for x in (d.get("куда") or {}).get("признаки") or []][:3]
+    if kd: out.append("КУДА-1, сильнее всего отличают «вверх» от «вниз» на поиске: " + "; ".join(
+        f"{x['признак']} (z {x['поиск_z']}, закрытые {x['закрытые_z']})" for x in kd))
+    return out
 
 def path(c, t0, H):
     X = mod("xcore")
@@ -424,7 +450,7 @@ def decisions(T, now):
             pp = [p for p in L.get("paper") or [] if p["id"].startswith(h["id"] + "/") and p.get("итог") is not None]
             if len(pp) >= 10: out.append(f"{h['id']} ({h['если']}): прошла ночную проверку и {len(pp)} бумажных сделок — поднять на алерты?")
     idle = idle_modules()
-    if idle and not any("модули без сигнала" in x.lower() for x in OWNER_Q):
+    if idle and now >= IDLE_ASK_AFTER and not any("модули без сигнала" in x.lower() for x in OWNER_Q):
         out.append(f"Модули без сигнала в реестре ({', '.join(idle)}) — выключить?")
     out.append("Правила размера по силе перевеса (сейчас «было бы так») — включить для живых сигналов?")
     seen, res = set(), []
@@ -495,7 +521,7 @@ def loop():
         try:
             now = time.time()
             with LOCK:
-                hunt_fetch(now)
+                hunt_fetch(now); dir_fetch(now)
             watch(now)
             with LOCK:
                 hunt_paper(now)
@@ -597,6 +623,7 @@ def map_html():
             f"<tr><td>{lt(e['t'])}</td><td>{esc(e['h'])} {esc(HUNT_NAMES.get(e['h'], ''))}</td><td>{esc(e['c'])}</td><td class=muted>{esc(e['title'][:90])}</td></tr>"
             for e in ev[-8:][::-1]) + "</table>")
     o.append("</div>")
+    o.append("<h2>Поиск направления (каждую ночь)</h2><div class=card>" + "".join(f"<p>{esc(x)}</p>" for x in dir_text(now)) + "</div>")
     idle = idle_modules()
     o.append("<h2>Модули без сигнала в реестре</h2><div class=card>" + (esc(", ".join(idle)) + " — кандидаты на выключение (только список)." if idle else "нет") + "</div>")
     o.append(f"<h2>Размер по силе перевеса — «было бы так»</h2><div class='card muted'>Доказан и живое не хуже половины истории — риск 1% капитала на сделку; "

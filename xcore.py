@@ -25,6 +25,13 @@
 #   с t по дням ≥ 2,5 и в обеих половинах. Старые сделки досчитываются, пока их свечи есть в кеше xfree.
 #   Поправка 16.12: корейский памп и переплата — «кандидат» (вес 0,5), не «проверено»: на истории t 1,2–1,8 (research/README
 #   22.11). «Проверено» у Кореи остаётся только открытый листинговый шорт (t 4,2).
+#   v1.5 (17.12, «да» владельца): памп и переплата снова «проверено» — ТЕЙК-1, 14,5 мес: памп +5,1% (t 5,4), переплата +1,9% (t 5,9),
+#   обе держатся на последних 40% времени.
+#   v1.6 (17.12, САМОНАСТРОЙКА): вес голоса считается по ЖИВЫМ результатам с затуханием — день назад весит 1, неделю назад ½,
+#   две недели — ¼ (XCO_HALF_D = 7); если в текущем режиме рынка (рост / падение / боковик) у голоса уже ≥ 5 дней — вес только
+#   по дням этого режима. Ослаб — вес падает (вплоть до отрицательного: голос начинает работать «наоборот» только при t ≤ −2,5
+#   на ≥ 60 случаях), усилился — растёт. Новые голоса входят с малым весом (довод 0,25) и набирают вес сами. Каждые сутки
+#   снимок весов — в сводке «кто набрал и кто потерял вес».
 #   Страницы (?t=STATS_TOKEN): /core, /core/brief, /core/coin?c=XRP, /core/votes. XCO_ON=0 — выключить.
 import os, sys, time, json, math, random, threading, logging, statistics
 from flask import jsonify, request
@@ -34,7 +41,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xcore v1.4 · 16.12"
+VERSION = "xcore v1.6 · 17.12"
 ON = env("XCO_ON", "1") == "1"
 SMIN = float(env("XCO_SMIN", "0.5"))
 TOPN = int(env("XCO_TOP", "3"))
@@ -63,13 +70,13 @@ def votes(c, now, ctx):
     add = lambda code, d, s, st, why: V.append({"code": code, "dir": d, "s": round(max(0.0, min(1.0, s)), 2), "st": st, "why": why})
     for sg in ctx["kr_pump"].get(c, []):
         age = (now - sg.get("t", 0)) / 3600
-        add("корея_памп", -1, 1.0 if age <= 3 else 0.5, "кандидат", f"корейский памп {age:.0f} ч назад ({sg.get('src')})")
+        add("корея_памп", -1, 1.0 if age <= 3 else 0.5, "проверено", f"корейский памп {age:.0f} ч назад ({sg.get('src')})")
         break
     pr = ctx["kr_prem"].get(c)
     if pr:
-        add("корея_переплата", -1, 1.0 if pr[1] <= 2 else 0.5, "кандидат", f"в Корее дороже обычного на {pr[0]:.1f}% ({pr[1]:.0f} ч назад)")
+        add("корея_переплата", -1, 1.0 if pr[1] <= 2 else 0.5, "проверено", f"в Корее дороже обычного на {pr[0]:.1f}% ({pr[1]:.0f} ч назад)")
     for p in ctx["kr_pos"].get(c, []):
-        add(f"корея_{p.get('kind')}", -1, 0.7, "проверено" if p.get("kind") == "listing" else "кандидат",
+        add(f"корея_{p.get('kind')}", -1, 0.7, "проверено" if p.get("kind") in ("listing", "pump", "prem") else "кандидат",
             f"открыт шорт xupbit ({p.get('kind')}, {p.get('mode')})")
     if c in ctx["delist"]:
         add("делистинг", -1, 1.0, "проверено", "делистинг Binance: вынужденные продажи")
@@ -123,10 +130,29 @@ def votes(c, now, ctx):
         if k["to_hi"] <= 0.03: add("у_вершины_недели", -1, 0.4, "довод", f"в {k['to_hi'] * 100:.1f}% от максимума 7 дн")
     return V
 
+HALF_D = float(env("XCO_HALF_D", "7"))
+
+def vote_adapt(code, H=24, regime=None, now=None):
+    """(v1.6) Проверка вперёд с затуханием по дням и с учётом режима рынка. None — меньше 5 случаев."""
+    a = (L.get("vs") or {}).get(f"{code}|{H}")
+    if not a or a["n"] < 5: return None
+    today = int((now or time.time()) // 86400); RD = L.get("regday") or {}
+    days = a["d"]
+    if regime:
+        same = {k: v for k, v in days.items() if RD.get(k) == regime}
+        if len(same) >= 5: days = same
+    w = {k: 0.5 ** ((today - int(k)) / HALF_D) for k in days}
+    ne = sum(w[k] * v[1] for k, v in days.items())
+    if ne <= 0: return None
+    m = sum(w[k] * v[0] for k, v in days.items()) / ne
+    se = math.sqrt(sum((w[k] * (v[0] - m * v[1])) ** 2 for k, v in days.items())) / ne
+    return {"n": a["n"], "дней": len(a["d"]), "дней_в_расчёте": len(days), "режим": regime if days is not a["d"] else None,
+            "сверх_рынка_%": round(m * 100, 2), "t": round(m / se, 2) if se > 0 else 0.0}
+
 def weight(code, st):
-    """Вес голоса: «проверено» — 1 (если проверка вперёд не показала устойчивый минус); «довод» — 0,25 до 60 наблюдений,
-    дальше — из своей проверки вперёд на 24 ч (t по дням / 3, от −1 до 1,5)."""
-    s = vote_stat(code, 24)
+    """Вес голоса (v1.6): «проверено» — 1, пока живая проверка с затуханием не показала устойчивый минус (t ≤ −2,5 на ≥ 60);
+    остальные — 0,25 / 0,5 до 60 случаев и 10 дней, дальше — t живой проверки с затуханием и режимом / 3 (от −1 до 1,5)."""
+    s = vote_adapt(code, 24, L.get("regime"))
     if st == "проверено":
         return 0.0 if s and s["n"] >= 60 and s["t"] <= -2.5 else 1.0
     if s and s["n"] >= 60 and s["дней"] >= 10:
@@ -289,6 +315,7 @@ def mature(now):
 def record_votes(now, F):
     """Голос записывается при появлении: пауза 24 ч на монету × голос (сделки «по голосу» не перекрываются)."""
     t0 = int(now) // 3600 * 3600 + 3600; cool = L.setdefault("vcool", {})
+    if L.get("regime"): L.setdefault("regday", {})[str(t0 // 86400)] = L["regime"]   # (v1.6) режим рынка дня входа
     rows = {}
     for c, fc in F.items():
         codes = []
@@ -446,9 +473,31 @@ def step():
     with LOCK:
         mature(now); record_votes(now, F); paper_close(now); paper_open(now, F); cg_step(now, F)
         L["view"] = F; L["t_run"] = int(now); L["cov"] = coverage(C, F); L["regime"] = ctx["regime"]
+        snap_weights(now)
         if (L.get("err") or "").startswith("кеш"): L["err"] = None
     save()
     return bool(F)
+
+def snap_weights(now):
+    """(v1.6) Раз в сутки — снимок весов всех голосов (для «кто набрал / потерял вес»). Храню 14 дней."""
+    day = str(int(now + 3 * 3600) // 86400)
+    W = L.setdefault("wsnap", {})
+    if day in W: return
+    codes = {k.rsplit("|", 1)[0] for k in L.get("vs") or {}}
+    st = {}
+    for fc in (L.get("view") or {}).values():
+        for v in fc.get("голоса") or []: st.setdefault(v["code"], v["st"])
+    W[day] = {c: round(weight(c, st.get(c, "довод")), 3) for c in codes}
+    for k in sorted(W)[:-14]: W.pop(k)
+
+def weight_changes():
+    """→ (набрали, потеряли): [(голос, было, стало)] между двумя последними снимками; изменения ≥ 0,05."""
+    W = L.get("wsnap") or {}
+    if len(W) < 2: return None
+    a, b = [W[k] for k in sorted(W)[-2:]]
+    ch = [(c, a.get(c, 0.0), b[c]) for c in b if abs(b[c] - a.get(c, 0.0)) >= 0.05]
+    return (sorted([x for x in ch if x[2] > x[1]], key=lambda x: x[1] - x[2])[:5],
+            sorted([x for x in ch if x[2] < x[1]], key=lambda x: x[2] - x[1])[:5])
 
 def load():
     r = xpaper.q("SELECT js FROM paper_xarb WHERE id = 'core_v1'", fetch=True)
@@ -563,7 +612,9 @@ def core_votes():
         for k in L.get("vs") or {}:
             code, H = k.split("|")
             out.setdefault(code, {})[f"{H}ч"] = vote_stat(code, int(H))
-        return jsonify({"голоса": out, "веса_сейчас": {code: weight(code, "довод") for code in out}})
+        return jsonify({"голоса": out, "веса_сейчас": {code: weight(code, "довод") for code in out},
+                        "живая_проверка_с_затуханием": {code: vote_adapt(code, 24, L.get("regime")) for code in out},
+                        "изменения_весов": weight_changes(), "режим": L.get("regime")})
 
 if ON:
     threading.Thread(target=loop, daemon=True, name="xcore").start()

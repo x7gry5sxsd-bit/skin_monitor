@@ -10,7 +10,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xdaily v1.2 · 16.12"
+VERSION = "xdaily v1.3 · 17.12"
 ON = env("XDY_ON", "1") == "1"
 HOUR = int(env("XDY_HOUR", "9"))
 LIVE_MODS = ("xupbit", "xshortlive", "xbdl")
@@ -287,9 +287,44 @@ def discovery():
     except Exception as e:
         return [("9. Отчёт открытий за сутки", [nodata(e)])]
 
+def direction():
+    """(v1.3, 17.12) Первый блок сводки: что нового о направлении за ночь; лучшие входы сейчас; кто набрал / потерял вес."""
+    out = []
+    R, X, C = mod("xreg"), mod("xcore"), mod("xchart")
+    try:
+        if R:
+            with R.LOCK:
+                R.dir_fetch(time.time()); out += R.dir_text()
+        else: out.append("поиск направления: xreg не загружен")
+    except Exception as e: out.append(nodata(e))
+    try:
+        if X and C and X.L.get("view"):
+            with X.LOCK:
+                top = C.ranked(X, 5)
+                rows = []
+                for fc, a in top:
+                    sc = fc["сценарии"]["А"]; h = C.history(X, a["dir"], a["S"]); p = sc.get("P_направления_24ч")
+                    prob = (f"раньше сбывались {h['в_плюсе_%']}% (n {h['n']})" if h and h["n"] >= C.MIN_HIST else
+                            f"своей истории мало (n {h['n'] if h else 0}); фон по коридору {p:.0%}" if p is not None else "своей истории мало")
+                    rows.append(f"{fc['coin']} {'ЛОНГ' if a['dir'] > 0 else 'ШОРТ'}: вход {fc['цена']:.6g}, цель {sc['цель']:.6g} "
+                                f"({a['dir'] * sc['цель_%']:+.1f}%), стоп {sc['стоп']:.6g} ({sc['стоп_%']:.1f}%), срок 24 ч; {prob}; "
+                                f"опора — {', '.join(sorted({v['code'] for v in a['support']}))}")
+            out.append("Лучшие входы сейчас (бумага ядра, не сигнал к деньгам):" if rows else
+                       "Лучшие входы сейчас: уверенных стрелок нет — по всем монетам «преимущества нет».")
+            out += [f"  {r}" for r in rows]
+        wc = X.weight_changes() if X and hasattr(X, "weight_changes") else None
+        if wc:
+            up, dn = wc
+            out.append("Вес набрали: " + (", ".join(f"{c} {a:+.2f}→{b:+.2f}" for c, a, b in up) or "никто") +
+                       ". Потеряли: " + (", ".join(f"{c} {a:+.2f}→{b:+.2f}" for c, a, b in dn) or "никто") + ".")
+        else:
+            out.append("Веса голосов: снимков пока меньше двух — изменения появятся со второго дня.")
+    except Exception as e: out.append(nodata(e))
+    return out
+
 def build():
     now = time.time(); S = {}
-    secs = [("1. Здоровье", health(now, S)), ("2. Деньги за сутки", money(now, S)), ("3. Модули", modules()),
+    secs = [("0. НАПРАВЛЕНИЕ: что нового за ночь, лучшие входы, веса", direction()), ("1. Здоровье", health(now, S)), ("2. Деньги за сутки", money(now, S)), ("3. Модули", modules()),
             ("4. Психология толпы", psychology()), ("5. Гипотезы", hypotheses(S)), ("6. Новое (лучшие ситуации ядра)", new_things()),
             ("6а. Прогноз роста (только «проверено» и «кандидат»; без проверки на новых данных — «рано доверять»)", growth(S)),
             ("7. Что мы могли упустить", missed(S)), ("8. Риски", risks())] + discovery()

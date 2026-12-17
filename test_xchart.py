@@ -44,7 +44,7 @@ class Chart(unittest.TestCase):
         H, F = self.H, self.X.L["view"]
         self.assertEqual(H.arrow(self.X, F["AAA"])["dir"], -1)                    # проверенный голос → стрелка вниз
         b = H.arrow(self.X, F["BBB"])
-        self.assertEqual(b["dir"], 0); self.assertIn("непроверенные", b["why_none"])  # только доводы → не угадываем
+        self.assertEqual(b["dir"], 0); self.assertIn("без своих проверенных сделок", b["why_none"])  # только доводы → не угадываем
         self.assertEqual(H.arrow(self.X, F["CCC"])["dir"], 0)                    # слабая сумма
         self.assertIn("спорят", H.arrow(self.X, F["DDD"])["why_none"])           # проверенные против друг друга
 
