@@ -1,0 +1,77 @@
+# КАРТА-1 (17.12): проверка карты поиска — все задания параллельно, каждое на своей машине GitHub.
+# Какие задания — research/MAP.txt (для перезапуска упавших оставить в нём только их: сводка возьмёт остальные из research-results).
+name: map
+on:
+  push:
+    branches: [res]
+    paths: ["research/MAP.txt", "research/job_m_*.py", "research/mapkit.py", "research/job_hl.py", ".github/workflows/map.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: map
+  cancel-in-progress: false
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      jobs: ${{ steps.p.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: echo "jobs=$(python3 -c "import json;print(json.dumps([x for x in open('research/MAP.txt').read().split() if not x.startswith('#')]))")" >> "$GITHUB_OUTPUT"
+  run:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests numpy
+      - name: run ${{ matrix.job }}
+        run: python research/run.py
+        env:
+          JOBS: ${{ matrix.job }}
+        continue-on-error: true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: out-${{ matrix.job }}
+          path: research/out
+          if-no-files-found: warn
+  publish:
+    needs: run
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests numpy
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: out-*
+          merge-multiple: true
+          path: research/out
+      - name: summary and publish (with retry)
+        run: |
+          git config user.name "research-bot"
+          git config user.email "research-bot@users.noreply.github.com"
+          mkdir -p research/out
+          for i in 1 2 3 4 5 6; do
+            git worktree remove --force /tmp/rr 2>/dev/null || true
+            rm -rf /tmp/rr; git worktree prune
+            git fetch origin research-results
+            git worktree add /tmp/rr FETCH_HEAD
+            cp -r research/out/. /tmp/rr/
+            python -c "import sys; sys.path.insert(0, 'research'); import job_m_sum; job_m_sum.main('/tmp/rr/m_sum')" || echo "summary failed"
+            (cd /tmp/rr && git add -A && (git commit -m "map ${GITHUB_SHA::7}" || echo "nothing new") && git push origin HEAD:refs/heads/research-results) && break
+            sleep 30
+          done
