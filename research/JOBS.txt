@@ -1,3 +1,2 @@
-scalp_probe
+scalp
 hunt
-bazaar

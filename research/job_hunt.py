@@ -25,6 +25,15 @@
   F07 Upbit приостановка ввода/вывода по монете (입출금 중단) → шорт на Gate после возобновления не проверяю — только описание:
       направление не задано вынужденностью, поэтому F07 НЕ торговая гипотеза (копится как событие).
   F08 Upbit новый листинг (신규 거래지원, KRW) → шорт (контроль конвейера)
+
+ДОБАВЛЕНО 17.12 (v2, новые id; старые вердикты не трогаются; порог — на все проверки вместе с новыми):
+  F09 Upbit приостановка ввода/вывода (события F07) → шорт: арбитраж закрыт, держатели в Корее не могут вывести —
+      проверяю, что делает мировая цена. F10 — то же событие → лонг (направление вынужденностью не задано, проверяю обе
+      стороны; это 6 проверок, они входят в поправку).
+  F11 Binance Futures снижает плечо / меняет маржинальные уровни (Leverage & Margin Tiers) → шорт: держатели крупных позиций
+      обязаны довнести маржу или сократить позицию.
+  F12 Binance Futures снимает перп с торгов (Delist ... Perpetual) → шорт: открытые позиции закрываются принудительно.
+  Источник Binance — официальный Telegram-канал объявлений (t.me/s/binance_announcements), время — время поста.
 """
 import os, re, json, math, time, statistics as st, collections, datetime as dt
 from statistics import NormalDist
@@ -45,7 +54,12 @@ HYP = {
     "F05": ("Upbit: окончание торгов монетой", "шорт", -1),
     "F06": ("Upbit: метка предупреждения", "шорт", -1),
     "F08": ("Upbit: новый листинг (контроль конвейера)", "шорт", -1),
+    "F09": ("Upbit: приостановка ввода/вывода → шорт", "шорт", -1),
+    "F10": ("Upbit: приостановка ввода/вывода → лонг", "лонг", 1),
+    "F11": ("Binance: снижение плеча / маржинальные уровни фьючерса", "шорт", -1),
+    "F12": ("Binance: снятие перпа с торгов", "шорт", -1),
 }
+ALIAS = {"F09": "F07", "F10": "F07"}          # гипотезы на событиях другой группы
 LOG = []
 STOP = {"OKX", "USDT", "USD", "USDC", "SPOT", "API", "UTC", "KRW", "BTC_", "NFT", "DEX", "CEX", "AND", "THE", "FOR", "ETF", "VIP", "P2P",
         "WEB", "APP", "EU", "US", "UK", "OTC", "TRY", "EUR", "BRL", "AED", "SGD", "AUD"}
@@ -85,12 +99,12 @@ def okx_ann():
             time.sleep(0.25)
     return out
 
-def upbit_tg():
-    """(16.12) Запасной путь: официальный Telegram-канал Upbit t.me/s/upbit_news — листаю назад до HIST_FROM. Время — время поста."""
+def upbit_tg(channel="upbit_news", tag="upbit"):
+    """(16.12) Telegram-канал (Upbit — запасной путь, Binance — основной): t.me/s/<канал>, листаю назад до HIST_FROM. Время — время поста."""
     out, before = [], None
     for _ in range(600):
         try:
-            r = S.get("https://t.me/s/upbit_news", params={"before": before} if before else None, timeout=30)
+            r = S.get(f"https://t.me/s/{channel}", params={"before": before} if before else None, timeout=30)
         except Exception:
             time.sleep(3); continue
         if r.status_code != 200: break
@@ -104,7 +118,7 @@ def upbit_tg():
             if txt and tm:
                 t = dt.datetime.fromisoformat(tm.group(1).replace("Z", "+00:00")).timestamp()
                 body = re.sub(r"<[^>]+>", " ", re.sub(r"<br\s*/?>", "\n", txt.group(1))).replace("&amp;", "&")
-                out.append((t, "upbit", body[:300])); old |= t < HIST_FROM
+                out.append((t, tag, body[:1500])); old |= t < HIST_FROM
         if not ids or old: break
         before = min(ids); time.sleep(0.4)
     return out or None
@@ -138,6 +152,11 @@ def classify(src, at, title):
         if "jumpstart" in at or re.search(r"airdrop|jumpstart|distribut", T):
             return "F04"
         return None
+    if src == "binance":
+        if re.search(r"leverage", T) and re.search(r"tier|margin", T) and re.search(r"updat|adjust|reduc|lower|decreas", T):
+            return "F11"
+        if "delist" in T and "perpetual" in T: return "F12"
+        return None
     if "거래지원 종료" in title: return "F05"
     if "유의 종목" in title and "해제" not in title and "지정" in title: return "F06"
     if "입출금" in title and "중단" in title: return "F07"
@@ -147,6 +166,8 @@ def classify(src, at, title):
 def tickers(src, title, gc):
     if src == "upbit":
         c = re.findall(r"\(([A-Z0-9]{2,12})\)", title)
+    elif src == "binance":
+        c = [x[:-4] for x in re.findall(r"(?<![A-Za-z0-9])([A-Z0-9]{2,15}USDT)(?![A-Za-z0-9])", title)]
     else:
         c = re.findall(r"(?<![A-Za-z0-9])([A-Z][A-Z0-9]{1,11})(?![A-Za-z0-9])", title)
     out = []
@@ -217,7 +238,13 @@ def main(out):
     os.makedirs(out, exist_ok=True); t0 = time.time(); now = time.time()
     prev = {}
     try: prev = json.load(open(PREV))
-    except Exception: log("прошлого реестра охоты нет — первый запуск")
+    except Exception:
+        try:                                    # (v2) запуск не из ночного расписания — прошлый реестр из ветки итогов
+            r = S.get("https://raw.githubusercontent.com/x7gry5sxsd-bit/skin_monitor/research-results/hunt/registry.json", timeout=30)
+            prev = r.json() if r.status_code == 200 else {}
+            log("прошлый реестр — из research-results" if prev else "прошлого реестра охоты нет — первый запуск")
+        except Exception:
+            log("прошлого реестра охоты нет — первый запуск")
     P = {h["id"]: h for h in prev.get("гипотезы") or []}
     gc = {x["name"][:-5] for x in (get(f"{GT}/contracts") or []) if x.get("name", "").endswith("_USDT")}
     log("перпов Gate:", len(gc))
@@ -227,8 +254,10 @@ def main(out):
     if up_ is None:
         up_ = upbit_tg()
         src["upbit"] = f"{len(up_)} постов (API закрыт — Telegram-канал Upbit)" if up_ is not None else "не отвечает ни API, ни Telegram"
+    bn_ = upbit_tg("binance_announcements", "binance")
+    src["binance"] = f"{len(bn_)} постов (Telegram-канал Binance)" if bn_ else "Telegram-канал Binance не отвечает"
     log("источники:", src)
-    raw = [("okx", *x) for x in ok_ or []] + [("upbit", *x) for x in up_ or []]
+    raw = [("okx", *x) for x in ok_ or []] + [("upbit", *x) for x in up_ or []] + [("binance", t, at, ti) for t, at, ti in bn_ or []]
     ev = collections.defaultdict(list); seen = {}
     for s, t, at, title in sorted(raw, key=lambda x: x[1]):
         if t < HIST_FROM: continue
@@ -239,6 +268,8 @@ def main(out):
             if t - seen.get(k, -1e18) < 7 * 86400: continue
             seen[k] = t
             ev[h].append({"t": t, "c": c, "title": title[:120]})
+    for h, a in ALIAS.items():
+        ev[h] = [dict(e) for e in ev.get(a, [])]
     log("событий по гипотезам:", {k: len(v) for k, v in ev.items()})
     for h, xs in ev.items():
         if h not in HYP: continue
