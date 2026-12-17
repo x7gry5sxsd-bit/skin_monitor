@@ -1,14 +1,13 @@
 {
- "t": 1797478783,
+ "t": 1797481472,
  "jobs": {
   "scalp": {
-   "ok": false,
-   "sec": 0,
-   "error": "Traceback (most recent call last):\n  File \"/home/runner/work/skin_monitor/skin_monitor/research/run.py\", line 13, in <module>\n    importlib.import_module(f\"job_{j}\").main(os.path.join(OUT, j))\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/importlib/__init__.py\", line 90, in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<frozen importlib._bootstrap>\", line 1387, in _gcd_import\n  File \"<frozen importlib._bootstrap>\", line 1360, in _find_and_load\n  File \"<frozen importlib._bootstrap>\", line 1331, in _find_and_load_unlocked\n  File \"<frozen importlib._bootstrap>\", line 935, in _load_unlocked\n  File \"<frozen importlib._bootstrap_external>\", line 999, in exec_module\n  File \"<frozen importlib._bootstrap>\", line 488, in _call_with_frames_removed\n  File \"/home/runner/work/skin_monitor/skin_monitor/research/job_scalp.py\", line 23, in <module>\n    import numpy as np, pandas as pd, requests\nModuleNotFoundError: No module named 'pandas'\n"
+   "ok": true,
+   "sec": 729
   },
   "hunt": {
    "ok": true,
-   "sec": 384
+   "sec": 231
   }
  }
 }
