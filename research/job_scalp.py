@@ -20,7 +20,13 @@
 """
 import io, json, math, os, time, collections
 from statistics import NormalDist
-import numpy as np, pandas as pd, requests
+import subprocess, sys
+try:
+    import pandas as pd
+except ImportError:                                  # (17.12) на сервере GitHub pandas не стоит — ставлю сам
+    subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "pandas"])
+    import pandas as pd
+import numpy as np, requests
 
 S = requests.Session(); S.headers["User-Agent"] = "Mozilla/5.0"
 COINS = ["SOL", "DOGE", "XRP", "SUI", "WIF", "PEPE", "ADA", "LINK", "AVAX", "LTC", "BNB", "ETH"]

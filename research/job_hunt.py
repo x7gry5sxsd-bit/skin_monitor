@@ -255,6 +255,12 @@ def main(out):
         up_ = upbit_tg()
         src["upbit"] = f"{len(up_)} постов (API закрыт — Telegram-канал Upbit)" if up_ is not None else "не отвечает ни API, ни Telegram"
     bn_ = upbit_tg("binance_announcements", "binance")
+    if bn_:                                          # (17.12) диагностика: как выглядят посты Binance и сколько совпадений по словам
+        low = [b[2].lower() for b in bn_]
+        log("Binance: «leverage»", sum("leverage" in x for x in low), "· «delist»", sum("delist" in x for x in low),
+            "· «perpetual»", sum("perpetual" in x for x in low), "· «плеч»", sum("плеч" in x for x in low))
+        for b in bn_[:3] + [x for x in bn_ if "leverage" in x[2].lower() or "delist" in x[2].lower()][:4]:
+            log("Binance пример:", time.strftime("%d.%m.%Y", time.gmtime(b[0])), b[2][:220].replace("\n", " | "))
     src["binance"] = f"{len(bn_)} постов (Telegram-канал Binance)" if bn_ else "Telegram-канал Binance не отвечает"
     log("источники:", src)
     raw = [("okx", *x) for x in ok_ or []] + [("upbit", *x) for x in up_ or []] + [("binance", t, at, ti) for t, at, ti in bn_ or []]
