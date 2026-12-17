@@ -49,7 +49,7 @@ import job_crowd as JC
 
 DAYS, WARM, NCOIN = 180, 35, 120
 COST, CUT = 0.004, 0.7
-PER_NIGHT = 10
+PER_NIGHT = 30                          # (17.12) владелец: не ждать — все непроверенные гипотезы каталога за один запуск
 BASE_TESTS = 296                        # журнал до 17.12: охота v1+v2, «Базар», скальп
 PREV_URL = "https://raw.githubusercontent.com/x7gry5sxsd-bit/skin_monitor/research-results/dir/registry.json"
 LOG = []
