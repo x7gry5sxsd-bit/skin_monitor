@@ -1,8 +1,8 @@
-# Nightly hunt (16.12): code from branch res, results to research-results/hunt/registry.json
+# Nightly research (17.12): hunt + direction search. Code from branch res, results to research-results.
 name: nightly-hunt
 on:
   schedule:
-    - cron: "17 0 * * *"  # 03:17 MSK
+    - cron: "17 21 * * *"  # 00:17 MSK (GitHub may start it several hours late)
   workflow_dispatch:
 permissions:
   contents: write
@@ -12,7 +12,7 @@ concurrency:
 jobs:
   hunt:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
         with:
@@ -20,14 +20,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install requests numpy
+      - run: pip install requests numpy pandas
       - name: previous registry
         run: |
           git fetch origin research-results && git show FETCH_HEAD:hunt/registry.json > research/prev_hunt.json || echo first run
-      - name: hunt
+      - name: hunt and direction
         run: python research/run.py
         env:
-          JOBS: hunt
+          JOBS: hunt dir
         continue-on-error: true
       - name: publish to research-results
         run: |
@@ -42,5 +42,5 @@ jobs:
           cp -r research/out/. /tmp/rr/
           cd /tmp/rr
           git add -A
-          git commit -m "hunt ${GITHUB_SHA::7}" || echo "nothing new"
+          git commit -m "nightly ${GITHUB_SHA::7}" || echo "nothing new"
           git push origin HEAD:refs/heads/research-results
