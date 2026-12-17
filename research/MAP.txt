@@ -1,0 +1,2 @@
+#задания_карты_через_пробел
+m_air m_xs m_cbp m_usdt m_opt m_soc m_mac hl
