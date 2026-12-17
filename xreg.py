@@ -13,6 +13,9 @@
 #   отбора, что в ночной охоте (classify/tickers ниже — копия job_hunt.py). Каждое событие копится вперёд; если его гипотеза
 #   «✅ прошла» — бумажная сделка сразу, по тем же правилам, что на истории (вход — закрытие часа, начавшегося ≥ 1 ч после
 #   объявления; выход через H). Ночью на GitHub — только тяжёлая проверка на истории.
+#   v1.2 (17.12): история пампа и переплаты — по ТЕЙК-1 (14,5 мес, Upbit+Bithumb, с фандингом); слежка читает и Telegram-канал
+#   объявлений Binance (F11 плечо/маржа, F12 снятие перпа); F09/F10 — гипотезы охоты на событиях F07 (ввод/вывод Upbit);
+#   вопросы владельцу (OWNER_Q) — в «Мои решения» на /map и в сводке, пока он не ответит.
 #   Страницы (?t=STATS_TOKEN или READ_TOKEN): /map (HTML, главная), /reg (JSON), /reg/brief (текст). XRG_ON=0 — выключить.
 import os, sys, time, json, math, html, threading, logging, statistics, urllib.parse
 import requests
@@ -20,13 +23,23 @@ from flask import request, jsonify, Response
 import mm_scanner as mm
 import xpaper
 
-VERSION = "xreg v1.1 · 16.12"
+VERSION = "xreg v1.2 · 17.12"
 ON = os.environ.get("XRG_ON", "1") == "1"
 HUNT_URL = os.environ.get("XRG_HUNT_URL", "https://raw.githubusercontent.com/x7gry5sxsd-bit/skin_monitor/research-results/hunt/registry.json")
 WATCH_S = int(os.environ.get("XRG_WATCH_S", "180"))
 HUNT_NAMES = {"F01": "OKX: делистинг спота", "F02": "OKX: делистинг фьючерса или свопа", "F03": "OKX: снижение плеча, маржи или залога",
               "F04": "OKX: раздача (Jumpstart, airdrop)", "F05": "Upbit: окончание торгов", "F06": "Upbit: метка предупреждения",
-              "F07": "Upbit: приостановка ввода/вывода (описание)", "F08": "Upbit: новый листинг (контроль)"}
+              "F07": "Upbit: приостановка ввода/вывода", "F08": "Upbit: новый листинг (контроль)",
+              "F11": "Binance: снижение плеча / маржинальные уровни", "F12": "Binance: снятие перпа"}
+ALIAS = {"F09": "F07", "F10": "F07"}                 # гипотезы охоты на событиях другой группы (обе стороны F07)
+# Вопросы владельцу, на которые он ещё не ответил (убираю строку, когда ответ получен). Показываются первыми в «Мои решения».
+OWNER_Q = [
+    "Не открывать новые шорты, пока шорты больше 100% капитала (открытые не трогаю) — рекомендую «да».",
+    "Корейский памп и переплата → «доказано»: 14,5 мес истории, памп +5,1% на сделку (t 5,4), переплата +1,9% (t 5,9), "
+    "обе держатся на последних 40% времени — рекомендую «да».",
+    "Стрелка не ставится по одному кандидату без своих закрытых сделок (сейчас так ставятся стрелки CoinGecko) — рекомендую «да».",
+    "Выключить модули без сигнала (список на /map) — рекомендую «да».",
+]
 log = logging.getLogger("xreg")
 L = {}
 LOCK = threading.RLock()
@@ -48,10 +61,12 @@ CAT = [
          st="доказан", hist=(1.85, 3.3, 79), live="xbdl:mt", forced="фонды и правила листинга вынуждают сокращать", note="слабеет, решает скорость"),
     dict(id="TR50", mods=["xtrend"], если="крупная монета выше средней 50 дн и выросла за 30 дн", то="лонг, пока условие держится",
          st="доказан", hist=None, live="xtrend", note="на истории лучше «держать» по просадке; торгуется только на бумаге"),
-    dict(id="K-PUMP", mods=["xupbit"], если="корейский памп (оборот ×5, цена +3% за час)", то="шорт перпа Gate 72 ч, стоп 20%",
-         st="кандидат", hist=(1.7, 1.2, 174), live="xupbit:pump", note="без фандинга +5,8% (t 3,7) — фандинг съедает; с фильтром фандинга t 1,6–2,0"),
-    dict(id="K-PREM", mods=["xupbit"], если="в Корее монета дороже мира на ≥ 2% сверх медианы", то="шорт перпа Gate 24 ч, стоп 15%",
-         st="кандидат", hist=(3.3, 1.8, 54), live="xupbit:prem", note="со стопом ≈ 0"),
+    dict(id="K-PUMP", mods=["xupbit"], если="корейский памп (оборот ×5, цена +3% за час)", то="шорт перпа Gate 72 ч, стоп 20%, без тейка",
+         st="кандидат", hist=(5.1, 5.4, 545), live="xupbit:pump",
+         note="ТЕЙК-1 (17.12): 14,5 мес, Upbit+Bithumb, с фандингом; последние 40% — +6,0% (t 3,2); любой тейк хуже. Ждёт «да» → доказано"),
+    dict(id="K-PREM", mods=["xupbit"], если="в Корее монета дороже мира на ≥ 2% сверх медианы", то="шорт перпа Gate 24 ч, стоп 15%, без тейка",
+         st="кандидат", hist=(1.9, 5.9, 1562), live="xupbit:prem",
+         note="ТЕЙК-1 (17.12): 14,5 мес; последние 40% — +1,6% (t 2,5), со входом через час +2,0% (t 3,4); любой тейк хуже. Ждёт «да» → доказано"),
     dict(id="K-FLAG", mods=["xupbit", "xlab"], если="Upbit повесил метку предупреждения", то="шорт",
          st="кандидат", hist=None, live="xupbit:flag", note="лаборатория нашла сама (3 из 79 проверок), закрытая часть — ждёт отметок"),
     dict(id="K-ANN", mods=["xann"], если="анонс листинга Upbit (до старта торгов)", то="лонг перпа Gate до старта",
@@ -180,7 +195,9 @@ def hunt_paper(now):
     evs = [{"h": e["h"], "c": e["c"], "t": e["t"], "title": e.get("title", "")} for e in L.get("events") or []]
     for h in (L.get("hunt") or {}).get("гипотезы") or []:
         evs += [{"h": h["id"], "c": e["c"], "t": int(e["t"]), "title": e.get("title", "")} for e in h.get("свежие") or []]
-    for e in sorted(evs, key=lambda x: x["t"]):
+    for e0_ in sorted(evs, key=lambda x: x["t"]):
+      for hid in [e0_["h"]] + [a for a, b in ALIAS.items() if b == e0_["h"]]:
+        e = dict(e0_, h=hid)
         if e["h"] not in PS: continue
         hs, side, _ = PS[e["h"]]
         for H in hs:
@@ -213,6 +230,11 @@ def classify(src, at, title):
         if "jumpstart" in at or re.search(r"airdrop|jumpstart|distribut", T):
             return "F04"
         return None
+    if src == "binance":
+        if re.search(r"leverage", T) and re.search(r"tier|margin", T) and re.search(r"updat|adjust|reduc|lower|decreas", T):
+            return "F11"
+        if "delist" in T and "perpetual" in T: return "F12"
+        return None
     if "거래지원 종료" in title: return "F05"
     if "유의 종목" in title and "해제" not in title and "지정" in title: return "F06"
     if "입출금" in title and "중단" in title: return "F07"
@@ -220,8 +242,9 @@ def classify(src, at, title):
     return None
 
 def tickers(src, title, gc):
-    c = re.findall(r"\(([A-Z0-9]{2,12})\)", title) if src == "upbit" else \
-        re.findall(r"(?<![A-Za-z0-9])([A-Z][A-Z0-9]{1,11})(?![A-Za-z0-9])", title)
+    if src == "upbit": c = re.findall(r"\(([A-Z0-9]{2,12})\)", title)
+    elif src == "binance": c = [x[:-4] for x in re.findall(r"(?<![A-Za-z0-9])([A-Z0-9]{2,15}USDT)(?![A-Za-z0-9])", title)]
+    else: c = re.findall(r"(?<![A-Za-z0-9])([A-Z][A-Z0-9]{1,11})(?![A-Za-z0-9])", title)
     out = []
     for x in c:
         x = x.replace("USDT", "") if x.endswith("USDT") and len(x) > 5 else x
@@ -267,6 +290,21 @@ def ann_upbit():
         if t: out.append(("upbit", t, "upbit", x.get("title") or ""))
     return out
 
+def ann_binance():
+    """Telegram-канал объявлений Binance (первая страница) — F11 плечо/маржа фьючерса, F12 снятие перпа."""
+    r = requests.get("https://t.me/s/binance_announcements", timeout=15, headers={"User-Agent": "Mozilla/5.0"})
+    if r.status_code != 200: raise RuntimeError(f"Telegram {r.status_code}")
+    out = []
+    for blk in re.split(r'<div class="tgme_widget_message_wrap', r.text)[1:]:
+        txt = re.search(r'<div class="tgme_widget_message_text[^>]*>(.*?)</div>', blk, re.S)
+        tm = re.search(r'<time[^>]*datetime="([^"]+)"', blk)
+        if not (txt and tm): continue
+        import datetime as _dt
+        t = _dt.datetime.fromisoformat(tm.group(1).replace("Z", "+00:00")).timestamp()
+        body = re.sub(r"<[^>]+>", " ", re.sub(r"<br\s*/?>", "\n", txt.group(1))).replace("&amp;", "&")
+        out.append(("binance", t, "binance", body[:1500]))
+    return out
+
 def watch(now):
     """Раз в WATCH_S: новые объявления → события гипотез охоты (копятся вперёд) → бумага, если гипотеза прошла проверку."""
     if now - L.get("watch_t", 0) < WATCH_S: return
@@ -274,7 +312,7 @@ def watch(now):
     gc = gate_contracts(now)
     if not gc: return
     got, errs = [], []
-    for name, fn in (("okx", ann_okx), ("upbit", ann_upbit)):
+    for name, fn in (("okx", ann_okx), ("upbit", ann_upbit), ("binance", ann_binance)):
         try: got += fn(); L.setdefault("watch_ok", {})[name] = int(now)
         except Exception as e: errs.append(f"{name}: {str(e)[:60]}")
     L["watch_err"] = "; ".join(errs) or None
@@ -357,7 +395,7 @@ def table():
                     "риск_было_бы_%": rp, "риск_было_бы_$": round(rp / 100 * cap, 2) if cap else None})
     for h in (L.get("hunt") or {}).get("гипотезы") or []:
         pp = [p["итог"] for p in L.get("paper") or [] if p["id"].startswith(h["id"] + "/") and p.get("итог") is not None]
-        out.append({"id": h["id"], "если": h["если"], "то": h["то"], "статус": h.get("статус", "кандидат"), "модули": ["охота"],
+        out.append({"id": h["id"], "если": h.get("если", ""), "то": h.get("то", ""), "статус": h.get("статус", "кандидат"), "модули": ["охота"],
                     "история": h.get("поиск"), "вердикты": h.get("вердикты"),
                     "живое": ({"режим": "бумага", "n": len(pp), "в_плюсе_%": round(100 * sum(x > 0 for x in pp) / len(pp)),
                                "ср_%": round(100 * statistics.mean(pp), 2)} if pp else None),
@@ -377,7 +415,7 @@ def idle_modules():
     return sorted(out)
 
 def decisions(T, now):
-    out = []
+    out = list(OWNER_Q)
     for r in T:
         if r["статус"] in ("доказан", "кандидат") and str(r["сходится"]).startswith("🔴"):
             out.append(f"{r['id']} ({r['если']}): живое в минусе при плюсе на истории — перевести на бумагу?")
@@ -386,9 +424,14 @@ def decisions(T, now):
             pp = [p for p in L.get("paper") or [] if p["id"].startswith(h["id"] + "/") and p.get("итог") is not None]
             if len(pp) >= 10: out.append(f"{h['id']} ({h['если']}): прошла ночную проверку и {len(pp)} бумажных сделок — поднять на алерты?")
     idle = idle_modules()
-    if idle: out.append(f"Модули без сигнала в реестре ({', '.join(idle)}) — выключить?")
+    if idle and not any("модули без сигнала" in x.lower() for x in OWNER_Q):
+        out.append(f"Модули без сигнала в реестре ({', '.join(idle)}) — выключить?")
     out.append("Правила размера по силе перевеса (сейчас «было бы так») — включить для живых сигналов?")
-    return out[:5]
+    seen, res = set(), []
+    for x in out:
+        k = x[:40]
+        if k not in seen: seen.add(k); res.append(x)
+    return res[:6]
 
 def brief():
     if not ON: return "выключено (XRG_ON=0)"

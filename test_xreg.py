@@ -152,6 +152,17 @@ class Reg(unittest.TestCase):
         b = self.mm.app.test_client().get("/map", query_string={"t": "S"}).get_data(as_text=True)
         self.assertIn("Слежка за объявлениями", b); self.assertIn("AAA", b)
 
+    def test_alias_f09_from_f07_events_and_binance(self):
+        R = self.R; now = time.time()
+        R.L["hunt"] = {"t": int(now), "гипотезы": [{"id": "F09", "если": "Upbit ввод/вывод → шорт", "сторона": -1,
+                                                     "вердикты": {"72": "✅ прошла"}}]}
+        R.L["events"] = [{"h": "F07", "c": "AAA", "t": int(now) - 600, "title": "입출금 중단 (AAA)"}]
+        R.hunt_paper(now)
+        self.assertEqual([(p["id"], p["c"]) for p in R.L["paper"]], [("F09/72", "AAA")])
+        self.assertEqual(R.classify("binance", "binance", "Binance Futures Will Update Leverage & Margin Tiers of USDⓈ-M AAAUSDT"), "F11")
+        self.assertEqual(R.tickers("binance", "Will Delist USDⓈ-M AAAUSDT Perpetual", {"AAA"}), ["AAA"])
+        self.assertTrue(R.decisions(R.table(), now)[0].startswith("Не открывать новые шорты"))
+
     def test_idle_modules_only_project(self):
         self.assertNotIn("xml", self.R.idle_modules())
 
