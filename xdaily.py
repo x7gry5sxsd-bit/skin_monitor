@@ -10,7 +10,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xdaily v1.3 · 17.12"
+VERSION = "xdaily v1.4 · 17.12"
 ON = env("XDY_ON", "1") == "1"
 HOUR = int(env("XDY_HOUR", "9"))
 LIVE_MODS = ("xupbit", "xshortlive", "xbdl")
@@ -295,7 +295,13 @@ def direction():
         if R:
             with R.LOCK:
                 R.dir_fetch(time.time()); out += R.dir_text()
+                if hasattr(R, "map_text"):
+                    R.map_fetch(time.time()); out += R.map_text()
         else: out.append("поиск направления: xreg не загружен")
+    except Exception as e: out.append(nodata(e))
+    try:
+        F = mod("xfwd")
+        if F: out += F.fwd_text()
     except Exception as e: out.append(nodata(e))
     try:
         if X and C and X.L.get("view"):

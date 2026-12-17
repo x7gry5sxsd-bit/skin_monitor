@@ -23,10 +23,11 @@ from flask import request, jsonify, Response
 import mm_scanner as mm
 import xpaper
 
-VERSION = "xreg v1.4 · 17.12"
+VERSION = "xreg v1.5 · 17.12"
 ON = os.environ.get("XRG_ON", "1") == "1"
 HUNT_URL = os.environ.get("XRG_HUNT_URL", "https://raw.githubusercontent.com/x7gry5sxsd-bit/skin_monitor/research-results/hunt/registry.json")
 DIR_URL = os.environ.get("XRG_DIR_URL", "https://raw.githubusercontent.com/x7gry5sxsd-bit/skin_monitor/research-results/dir/registry.json")
+MAP_URL = os.environ.get("XRG_MAP_URL", "https://raw.githubusercontent.com/x7gry5sxsd-bit/skin_monitor/research-results/m_sum/registry.json")
 WATCH_S = int(os.environ.get("XRG_WATCH_S", "180"))
 HUNT_NAMES = {"F01": "OKX: делистинг спота", "F02": "OKX: делистинг фьючерса или свопа", "F03": "OKX: снижение плеча, маржи или залога",
               "F04": "OKX: раздача (Jumpstart, airdrop)", "F05": "Upbit: окончание торгов", "F06": "Upbit: метка предупреждения",
@@ -192,6 +193,35 @@ def dir_fetch(now):
         L["dir"] = {k: v for k, v in d.items() if k != "журнал"}; L["dir_err"] = None
     except Exception as e:
         L["dir_err"] = f"не прочитал итог поиска направления: {str(e)[:80]}"
+
+def map_fetch(now):
+    """(v1.5) Итог проверки карты поиска (18 направлений, research/job_m_sum.py) — раз в час."""
+    if now - L.get("map_try", 0) < 3600: return
+    L["map_try"] = int(now)
+    try:
+        r = requests.get(MAP_URL, timeout=20)
+        if r.status_code == 404:
+            L["map_err"] = "проверка карты поиска ещё не опубликована"; return
+        d = r.json()
+        L["mapr"] = {"t": d.get("t"), "порог_t": d.get("порог_t"), "проверок_всего": d.get("проверок_всего"), "направления": d.get("направления"),
+                     "проверки": [{k: x.get(k) for k in ("id", "№", "название", "сторона", "вердикт", "поиск", "закрытые", "флаг")} for x in d.get("проверки") or []]}
+        L["map_err"] = None
+    except Exception as e:
+        L["map_err"] = f"не прочитал итог карты: {str(e)[:80]}"
+
+def map_text(now=None):
+    """Строки «карта поиска: что прошло, кандидаты, провалы, копит данные»."""
+    d = L.get("mapr") or {}
+    if not d: return [L.get("map_err") or "проверка карты поиска ещё не запускалась"]
+    by = d.get("направления") or {}
+    grp = {}
+    for n, b in sorted(by.items(), key=lambda kv: int(kv[0])): grp.setdefault(b.get("итог"), []).append(f"№{n} {b.get('название')}")
+    out = [f"Карта поиска (18 направлений), проверка {lt(d['t'])}: порог t {d.get('порог_t')} на {d.get('проверок_всего')} проверок."]
+    for k in ("прошло", "ждёт закрытых", "кандидат", "провалено", "копит данные", "уже было", "не проверено", "ошибка"):
+        if grp.get(k): out.append(f"{k.capitalize()}: " + "; ".join(grp[k]))
+    fl = [x["id"] for x in d.get("проверки") or [] if x.get("флаг")]
+    if fl: out.append("⚠️ Перепроверить вручную (слишком хорошо/плохо): " + ", ".join(fl))
+    return out
 
 def dir_text(now=None):
     """Строки «что нового о направлении» для сводки и /map."""
@@ -521,7 +551,7 @@ def loop():
         try:
             now = time.time()
             with LOCK:
-                hunt_fetch(now); dir_fetch(now)
+                hunt_fetch(now); dir_fetch(now); map_fetch(now)
             watch(now)
             with LOCK:
                 hunt_paper(now)
@@ -624,6 +654,11 @@ def map_html():
             for e in ev[-8:][::-1]) + "</table>")
     o.append("</div>")
     o.append("<h2>Поиск направления (каждую ночь)</h2><div class=card>" + "".join(f"<p>{esc(x)}</p>" for x in dir_text(now)) + "</div>")
+    o.append("<h2>Карта поиска: 18 направлений</h2><div class=card>" + "".join(f"<p>{esc(x)}</p>" for x in map_text(now)) + "</div>")
+    F = mod("xfwd")
+    if F:
+        try: o.append("<h2>Сбор вперёд</h2><div class=card>" + "".join(f"<p>{esc(x)}</p>" for x in F.fwd_text(now)) + "</div>")
+        except Exception as e: o.append(f"<p class=wip>Сбор вперёд: {esc(str(e)[:80])}</p>")
     idle = idle_modules()
     o.append("<h2>Модули без сигнала в реестре</h2><div class=card>" + (esc(", ".join(idle)) + " — кандидаты на выключение (только список)." if idle else "нет") + "</div>")
     o.append(f"<h2>Размер по силе перевеса — «было бы так»</h2><div class='card muted'>Доказан и живое не хуже половины истории — риск 1% капитала на сделку; "

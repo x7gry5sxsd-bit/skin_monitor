@@ -145,6 +145,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xreg не загрузился")
 try:
+    import xfwd  # 📥 сбор вперёд для карты поиска: опционы Deribit (гамма, улыбка, базис, поток), позиции лучших кошельков Hyperliquid, очередь ETH; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xfwd не загрузился")
+try:
     import xdaily  # 📋 ежедневная сводка всей системы в 09:00 Мск (Telegram) и /daily; ничего не торгует
 except Exception:
     logging.getLogger("tm").exception("xdaily не загрузился")
