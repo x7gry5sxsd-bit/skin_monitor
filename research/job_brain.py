@@ -32,13 +32,49 @@ NOTIONAL, FEE = 100.0, 0.001
 LOG = K.LOG
 
 def tok(): return os.environ.get("GITHUB_TOKEN", "")
+def HDR(): return {"Authorization": f"Bearer {tok()}", "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28",
+                   "Content-Type": "application/json", "Accept-Encoding": "identity"}
+DIAG = []                                                  # (18.12) что ответил сервер, если ответ не разобран — в cards.json → state.диагностика
+
+def diag(where, r):
+    try:
+        b = r.content or b""
+        DIAG.append({"где": where, "код": r.status_code, "тип": r.headers.get("content-type", ""), "сжатие": r.headers.get("content-encoding", ""), "адрес": str(r.url)[:120],
+                     "переходы": [h.status_code for h in r.history], "куда": str(r.headers.get("location", ""))[:120],
+                     "длина": len(b), "начало": b[:200].decode("utf-8", "replace")})
+    except Exception as e:
+        DIAG.append({"где": where, "ошибка": str(e)[:80]})
+
+def body_json(r):
+    """JSON ответа; понимает и потоковый ответ (строки data: …)."""
+    try: return r.json()
+    except Exception: pass
+    txt = (r.content or b"").decode("utf-8", "replace").strip()
+    if txt.startswith("data:"):
+        parts = []
+        for ln in txt.splitlines():
+            ln = ln.strip()
+            if not ln.startswith("data:") or ln.endswith("[DONE]"): continue
+            try:
+                d = (json.loads(ln[5:].strip()).get("choices") or [{}])[0]
+                parts.append((d.get("delta") or d.get("message") or {}).get("content") or "")
+            except Exception: pass
+        return {"choices": [{"message": {"content": "".join(parts)}}]}
+    return None
+
+def content_of(j):
+    try: c = j["choices"][0]["message"].get("content")
+    except Exception: return None
+    if isinstance(c, list): c = "".join(x.get("text", "") if isinstance(x, dict) else str(x) for x in c)
+    return c or None
 
 # ───────────── ИИ GitHub ─────────────
 def catalog():
     try:
-        r = requests.get(CAT, headers={"Authorization": f"Bearer {tok()}", "Accept": "application/vnd.github+json",
-                                       "X-GitHub-Api-Version": "2026-03-10"}, timeout=30)
-        d = r.json() if r.status_code == 200 else []
+        r = requests.get(CAT, headers=HDR(), timeout=30)
+        d = body_json(r) if r.status_code == 200 else None
+        if not isinstance(d, list):
+            diag("каталог", r); d = []
         return [{"id": x.get("id"), "tier": x.get("rate_limit_tier"), "publisher": x.get("publisher")} for x in d if isinstance(x, dict)]
     except Exception as e:
         K.log("каталог моделей недоступен:", str(e)[:80]); return []
@@ -64,14 +100,14 @@ def ask(models, system, user, max_out=900):
             if variant == 0: body.update({"max_tokens": max_out, "temperature": 0.3})
             else: body.update({"max_completion_tokens": max_out * 4})
             try:
-                r = requests.post(INF, json=body, timeout=180, headers={"Authorization": f"Bearer {tok()}", "Content-Type": "application/json"})
+                r = requests.post(INF, json=body, timeout=180, headers=HDR())
             except Exception as e:
                 errs.append(f"{m}: {str(e)[:60]}"); break
             if r.status_code == 200:
-                try:
-                    return r.json()["choices"][0]["message"]["content"], m
-                except Exception:
-                    errs.append(f"{m}: пустой ответ"); break
+                c = content_of(body_json(r))
+                if c: return c, m
+                if len(DIAG) < 12: diag(f"ответ {m}", r)
+                errs.append(f"{m}: пустой ответ"); break
             t = r.text[:200]
             if r.status_code == 400 and variant == 0 and ("max_tokens" in t or "temperature" in t):
                 continue
@@ -220,6 +256,10 @@ def tg(text):
         K.log("Telegram: нет секретов TG_BOT_TOKEN / TG_CHAT_ID — карточка только в журнале"); return False
     try:
         r = requests.post(f"https://api.telegram.org/bot{t}/sendMessage", json={"chat_id": ch, "text": text, "disable_web_page_preview": True}, timeout=20)
+        if r.status_code != 200:                           # описание ошибки Telegram, без токена
+            try: K.log("Telegram: HTTP", r.status_code, str(r.json().get("description"))[:100])
+            except Exception: K.log("Telegram: HTTP", r.status_code)
+        else: K.log("Telegram: отправлено")
         return r.status_code == 200
     except Exception as e:
         K.log("Telegram:", str(e)[:80]); return False
@@ -324,6 +364,7 @@ def main(out):
         elif cd:
             K.log("карточка отброшена (не прошла проверку уровней):", json.dumps(cd, ensure_ascii=False)[:200])
     st["последний_запуск"] = now; st["модели"] = {"глубокая": deep_m[:3], "быстрая": screen_m[:3]}
+    st["диагностика"] = DIAG[-12:]
     json.dump({"t": now, "cards": cards[-2000:], "state": st, "счёт": record_text(cards), "последняя": new, "журнал": LOG[-80:]},
               open(os.path.join(out, "cards.json"), "w"), ensure_ascii=False, default=float)
     K.log("готово:", (new or {}).get("монета"), (new or {}).get("решение"), f"{time.time() - t0:.0f} с")
