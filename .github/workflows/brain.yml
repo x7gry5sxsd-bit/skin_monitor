@@ -32,6 +32,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          BOT_READ_TOKEN: ${{ secrets.BOT_READ_TOKEN }}
         continue-on-error: true
       - name: publish (with retry)
         run: |
