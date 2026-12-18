@@ -3,8 +3,9 @@
 Каждые 30 минут (.github/workflows/brain.yml в main, код — ветка res):
   1. Снимок: 150 самых торгуемых перпов USDT Gate; отбор монет, где «что-то происходит» (объём к обычному, сжатие хода, открытый
      интерес за 4 ч, ликвидации, сдвиг толпы, фандинг) — как job_snap. Монеты с открытой карточкой и сигналом за 12 ч — пропуск.
-  2. Лёгкая модель (бесплатный ИИ GitHub, 150 запросов/сут) смотрит 3 лучшие монеты: есть ли идея.
-  3. Сильная модель (лучшая доступная бесплатно; Claude — первым, если есть в каталоге) думает над лучшей идеей: читает график как
+  2. Claude Haiku (подписка владельца, секрет CLAUDE_CODE_OAUTH_TOKEN; бесплатный ИИ GitHub закрыт 30.07.2026) одним запросом
+     смотрит кандидатов — 3 по рынку + до 2 по нашей системе: есть ли идея и насколько сильная.
+  3. Claude Opus (запасной — Sonnet) думает над лучшей идеей силой ≥ 60, не чаще 24 раз в сутки: читает график как
      действия людей и выдаёт карточку ЛОНГ / ШОРТ / ПРОПУСК: вход, цель, стоп, срок, вероятность, 3 причины, тип ситуации.
      Перед решением видит свой счёт и последние ошибки.
   4. Карточка — в Telegram (секреты GitHub TG_BOT_TOKEN, TG_CHAT_ID), всё — в research-results/brain/cards.json.
@@ -13,7 +14,7 @@
   6. Подстройка: тип ситуации с ≥ 10 закрытыми и попаданием < 35% — присылается только при вероятности ≥ 70% (остальное — тихо, на
      бумагу); хороший тип — как обычно. Ничего не торгуется.
 """
-import json, os, re, time, math, collections
+import json, os, re, time, math, collections, subprocess, tempfile
 import numpy as np
 import requests
 import mapkit as K
@@ -150,7 +151,46 @@ def order(cat, pref):
             out.append(i)
     return out or pref
 
+CL_SCREEN, CL_DEEP = ["haiku", "sonnet"], ["opus", "sonnet"]
+DEEP_MAX_DAY, SCREEN_MIN = 24, 60
+LIMIT = {}                                                 # отметка «упёрлись в лимит подписки» за этот запуск
+
+def claude_on(): return bool(os.environ.get("CLAUDE_CODE_OAUTH_TOKEN", "").strip())
+
+def ask_claude(models, system, user):
+    """→ (ответ, модель) или (None, ошибки). Claude Code в режиме -p, без инструментов, в пустой папке."""
+    errs = []
+    for m in models:
+        try:
+            p = subprocess.run(["claude", "-p", "--model", m, "--output-format", "json", "--max-turns", "1",
+                                "--system-prompt", system], input=user, capture_output=True, text=True, timeout=600,
+                               cwd=tempfile.mkdtemp())
+        except Exception as e:
+            errs.append(f"{m}: {str(e)[:100]}"); continue
+        out = (p.stdout or "").strip(); j = None
+        try: j = json.loads(out)
+        except Exception:
+            i = out.rfind("\n{")
+            try: j = json.loads(out[i + 1:] if i >= 0 else out)
+            except Exception: j = None
+        if not isinstance(j, dict):
+            DIAG.append({"где": f"claude {m}", "код": p.returncode, "вывод": out[:300], "ошибки": (p.stderr or "")[:300]})
+            errs.append(f"{m}: нет ответа (код {p.returncode})"); continue
+        res = j.get("result")
+        if j.get("is_error") or not isinstance(res, str) or not res.strip():
+            why = str(res or j.get("subtype") or "")[:200]
+            if "limit" in why.lower(): LIMIT["да"] = why
+            DIAG.append({"где": f"claude {m}", "ошибка": why, "вид": j.get("subtype")})
+            errs.append(f"{m}: {why[:100]}"); continue
+        used = list((j.get("modelUsage") or {}).keys())
+        return res, (used[0] if used else f"claude-{m}")
+    return None, errs
+
 def ask(models, system, user, max_out=900):
+    if claude_on(): return ask_claude(models, system, user)
+    return None, ["ИИ не подключён (нет секрета CLAUDE_CODE_OAUTH_TOKEN)"]
+
+def ask_github(models, system, user, max_out=900):
     """→ (ответ, модель) или (None, ошибки). Модели по порядку; 429/403/недоступна — следующая."""
     errs = []
     for m in models:
@@ -172,6 +212,17 @@ def ask(models, system, user, max_out=900):
                 continue
             errs.append(f"{m}: HTTP {r.status_code} {t[:80]}"); break
     return None, errs
+
+def jparse_list(s):
+    if not s: return []
+    s = re.sub(r"<think>.*?</think>", "", s, flags=re.S)
+    i, j = s.find("["), s.rfind("]")
+    if i >= 0 and j > i:
+        try:
+            v = json.loads(s[i:j + 1]); return [x for x in v if isinstance(x, dict)]
+        except Exception: pass
+    v = jparse(s)
+    return [v] if isinstance(v, dict) else []
 
 def jparse(s):
     if not s: return None
@@ -228,7 +279,10 @@ def coin_pack(c):
     sb = sys_block(c)
     SYSD.setdefault("примеры", {})[c] = sb[:3000]                # для проверки: что эксперт получил от нашей системы
     txt = txt[:max(8000, 40000 - len(sb))] + "\n\n" + sb
-    return txt, last, d
+    short = (f"=== {c[:-5]} · цена {fmt(last) if last else '?'}\n[4 часа]\n{rows(d['4ч'], 12)}\n[1 час]\n{rows(d['1ч'], 24)}\n"
+             f"[15 минут]\n{rows(d['15м'], 12)}\nТолпа (последние 6 ч):\n" + "\n".join(crowd[-6:]) +
+             f"\nФандинг, %: {fus}\n" + "\n".join(x for x in sb.splitlines() if x.startswith(("Ядро по монете", "- ")))[:1500])
+    return txt, last, d, short
 
 SYSTEM = ("Ты — лучший в мире трейдер и психолог толпы. Ты читаешь график как действия живых людей: кто накапливает, где ловушки, "
           "где стоят стопы и ликвидации, кто сейчас ВЫНУЖДЕН действовать (ликвидации, стопы, фандинг, закрытие шортов/лонгов) и что "
@@ -244,9 +298,11 @@ def deep_prompt(pack, last, record, mistakes):
             f"\"таймфрейм\": \"5м\"|\"15м\"|\"1ч\"|\"4ч\", \"вход\": число (цена сейчас {fmt(last)} или лимит рядом), \"цель\": число, "
             f"\"стоп\": число, \"срок_ч\": целое 2–72, \"вероятность\": целое 1–99, \"почему\": [3 строки]}}")
 
-SCREEN_SYS = "Ты — опытный трейдер. Быстро оцени, есть ли на графике сильная идея на часы вперёд. Ответ только JSON."
+SCREEN_SYS = ("Ты — опытный трейдер и психолог толпы. Быстро оцени каждую монету: есть ли сильная идея на часы вперёд. "
+              "Строки «- …» — голоса нашей системы, они слабые, пока не доказаны; главное — график и толпа. Ответ только JSON.")
 def screen_prompt(pack):
-    return f"{pack}\n\nОтвет JSON: {{\"идея\": \"лонг\"|\"шорт\"|\"нет\", \"сила\": 0–100, \"почему\": \"одна строка\"}}"
+    return (f"{pack}\n\nОтвет JSON — список по каждой монете: [{{\"монета\": \"ТИКЕР\", \"идея\": \"лонг\"|\"шорт\"|\"нет\", "
+            f"\"сила\": 0–100, \"почему\": \"одна строка\"}}]")
 
 # ───────────── проверка карточек ─────────────
 def resolve(cd, now):
@@ -391,26 +447,39 @@ def main(out):
     for c in sys_picks(busy | set(top)):
         if c in live: top.append(c); src[c] = "наша система"
     K.log("к эксперту:", [(c, src[c]) for c in top])
-    # 4) модели
-    cat = catalog()
-    if cat and not st.get("каталог"): st["каталог"] = [m["id"] for m in cat]
-    deep_m, screen_m = order(cat, DEEP_PREF), order(cat, SCREEN_PREF)
-    # 5) быстрый взгляд
-    packs, ideas = {}, []
+    # 4) модели: Claude через подписку владельца
+    deep_m, screen_m = CL_DEEP, CL_SCREEN
+    day_k = time.strftime("%Y-%m-%d", time.gmtime(now + 3 * 3600))
+    if (st.get("глубоких") or {}).get("день") != day_k: st["глубоких"] = {"день": day_k, "n": 0}
+    pause = float(st.get("пауза_до") or 0)
+    # 5) быстрый взгляд — один запрос на всех кандидатов
+    packs, ideas, shorts = {}, [], []
     for c in top:
         try:
-            pk, last, _ = coin_pack(c); packs[c] = (pk, last)
-            ans, mdl = ask(screen_m, SCREEN_SYS, screen_prompt(pk), 200)
-            j = jparse(ans) if ans else None
-            if j and str(j.get("идея", "нет")).lower() in ("лонг", "шорт"):
-                ideas.append((int(j.get("сила") or 0), c, j))
-            K.log("взгляд", c, (j or {}).get("идея"), (j or {}).get("сила"), mdl if ans else mdl)
+            pk, last, _, sh = coin_pack(c); packs[c] = (pk, last); shorts.append(sh)
         except Exception as e:
-            K.log("взгляд", c, str(e)[:80])
-    ideas.sort(reverse=True)
+            K.log("данные", c, str(e)[:80])
+    if now < pause:
+        K.log("пауза ИИ до", time.strftime("%d.%m %H:%M", time.gmtime(pause + 3 * 3600)), "Мск — лимит подписки")
+    elif shorts:
+        ans, mdl = ask(screen_m, SCREEN_SYS, screen_prompt("\n\n".join(shorts)))
+        js = jparse_list(ans) if ans else []
+        by = {c[:-5].upper(): c for c in packs}
+        for j in js:
+            c = by.get(str(j.get("монета", "")).upper().replace("_USDT", ""))
+            if c and str(j.get("идея", "нет")).lower() in ("лонг", "шорт"):
+                try: ideas.append((int(float(j.get("сила") or 0)), c, j))
+                except Exception: pass
+        K.log("взгляд", mdl if ans else mdl, [(j.get("монета"), j.get("идея"), j.get("сила")) for j in js])
+    ideas.sort(key=lambda x: -x[0])
     # 6) глубокое решение по лучшей идее
     new = None
-    if ideas:
+    if ideas and ideas[0][0] < SCREEN_MIN:
+        K.log("сильной идеи нет: лучшая", ideas[0][1], ideas[0][0])
+    if ideas and ideas[0][0] >= SCREEN_MIN and st["глубоких"]["n"] >= DEEP_MAX_DAY:
+        K.log("глубоких решений сегодня уже", st["глубоких"]["n"], "— жду завтра")
+    if ideas and ideas[0][0] >= SCREEN_MIN and st["глубоких"]["n"] < DEEP_MAX_DAY and not LIMIT:
+        st["глубоких"]["n"] += 1
         _, c, j = ideas[0]; pk, last = packs[c]
         side_guess = "ЛОНГ" if str(j.get("идея")).lower() == "лонг" else "ШОРТ"
         ans, mdl = ask(deep_m, SYSTEM, deep_prompt(pk, last, record_text(cards), mistakes_text(cards, None, side_guess)), 1200)
@@ -430,6 +499,7 @@ def main(out):
             new = cd; cards.append(cd)
         elif cd:
             K.log("карточка отброшена (не прошла проверку уровней):", json.dumps(cd, ensure_ascii=False)[:200])
+    if LIMIT: st["пауза_до"] = now + 3600; K.log("лимит подписки:", LIMIT["да"][:120], "— пауза 1 ч")
     st["последний_запуск"] = now; st["модели"] = {"глубокая": deep_m[:3], "быстрая": screen_m[:3]}
     st["диагностика"] = DIAG[-12:]; st["наша_система"] = SYSD.get("примеры") or {}
     json.dump({"t": now, "cards": cards[-2000:], "state": st, "счёт": record_text(cards), "последняя": new, "журнал": LOG[-80:]},
