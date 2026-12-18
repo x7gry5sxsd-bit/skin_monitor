@@ -216,13 +216,19 @@ def ask_github(models, system, user, max_out=900):
 def jparse_list(s):
     if not s: return []
     s = re.sub(r"<think>.*?</think>", "", s, flags=re.S)
-    i, j = s.find("["), s.rfind("]")
-    if i >= 0 and j > i:
+    j = s.rfind("]")
+    for i in [k for k, ch in enumerate(s) if ch == "["][:50]:
+        if i >= j: break
         try:
-            v = json.loads(s[i:j + 1]); return [x for x in v if isinstance(x, dict)]
+            v = json.loads(s[i:j + 1])
+            if isinstance(v, list) and any(isinstance(x, dict) for x in v): return [x for x in v if isinstance(x, dict)]
         except Exception: pass
     v = jparse(s)
-    return [v] if isinstance(v, dict) else []
+    if isinstance(v, dict):
+        for x in v.values():                               # {"монеты": [...]} и подобное
+            if isinstance(x, list) and x and isinstance(x[0], dict): return [y for y in x if isinstance(y, dict)]
+        return [v]
+    return []
 
 def jparse(s):
     if not s: return None
@@ -464,6 +470,7 @@ def main(out):
     elif shorts:
         ans, mdl = ask(screen_m, SCREEN_SYS, screen_prompt("\n\n".join(shorts)))
         js = jparse_list(ans) if ans else []
+        if ans and not js: DIAG.append({"где": "взгляд: ответ не разобран", "ответ": ans[:1500]})
         by = {c[:-5].upper(): c for c in packs}
         for j in js:
             c = by.get(str(j.get("монета", "")).upper().replace("_USDT", ""))
