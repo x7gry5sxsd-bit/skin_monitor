@@ -1,0 +1,51 @@
+# МОЗГ (18.12): думающий эксперт по графикам всех монет Gate — каждые 30 минут, бесплатный ИИ GitHub (лучшая доступная модель).
+# Код — ветка res (research/job_brain.py). Карточки — в Telegram (секреты TG_BOT_TOKEN, TG_CHAT_ID) и в research-results/brain/cards.json.
+# Ничего не торгует. Запустить сразу: Actions → brain → Run workflow.
+name: brain
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  models: read
+concurrency:
+  group: brain
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: res
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests numpy
+      - name: brain
+        run: python research/run.py
+        env:
+          JOBS: brain
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+        continue-on-error: true
+      - name: publish (with retry)
+        run: |
+          git config user.name "research-bot"
+          git config user.email "research-bot@users.noreply.github.com"
+          test -f research/out/brain/cards.json || { echo "нет результата"; exit 0; }
+          for i in 1 2 3 4 5 6; do
+            git worktree remove --force /tmp/rr 2>/dev/null || true
+            rm -rf /tmp/rr; git worktree prune
+            git fetch origin research-results
+            git worktree add /tmp/rr FETCH_HEAD
+            mkdir -p /tmp/rr/brain
+            cp research/out/brain/cards.json /tmp/rr/brain/cards.json
+            cp research/out/run_log_brain.json /tmp/rr/brain/run_log.json 2>/dev/null || true
+            (cd /tmp/rr && git add -A && (git commit -m "brain ${GITHUB_SHA::7}" || echo "nothing new") && git push origin HEAD:refs/heads/research-results) && break
+            sleep 20
+          done
