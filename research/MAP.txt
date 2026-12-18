@@ -1,2 +1,2 @@
 #задания_карты_через_пробел
-m_air m_cbp m_usdt m_opt m_mac
+m_opt cmp combo

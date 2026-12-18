@@ -17,13 +17,16 @@ v2 (17.12, 21:50): первый прогон (OPT_*) дал 0 сделок — �
   в 624 днях из 2542 (сделок с 06:00 мало). v2 (новые id OPT2_*, +6 проверок): вход — открытие дневной свечи Gate следующего дня
   (00:00 UTC), выход через 7/28 дн; сделки опционов — с 00:00 UTC, до 4000 за день; в корзине улыбки ≥ 3 сделки. Пишется покрытие
   по годам и разбор нескольких дней (сколько сделок, с IV, в окне срока, в корзинах).
+v3 (18.12, 03:50): архив Deribit отдаёт сделки опционов только с ~11.2024 (до того 0 сделок), а граница 70/30 считалась от 2020 →
+  все дни улыбки попали в закрытую часть, на поиске 0. v3 (новые id OPT3_RR_*, OPT3_BF_*, +4 проверки): граница 70/30 — по своему
+  ряду улыбки (первый и последний день с улыбкой). Базис (OPT2_BASIS_*) — без изменений.
 """
 import math, time, datetime as dt, collections, re
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import mapkit as K
 
-PLAN = {"№": [7, 15], "проверок": 6, "что": "v2: Deribit: перекос улыбки RR25, бабочка BF25, базис квартального фьючерса → BTC/ETH 7 и 28 дн (знак с поиска), дневки Gate"}
+PLAN = {"№": [7, 15], "проверок": 6, "v3": "RR/BF — граница 70/30 по своему ряду (OPT3_*)", "что": "v2: Deribit: перекос улыбки RR25, бабочка BF25, базис квартального фьючерса → BTC/ETH 7 и 28 дн (знак с поиска), дневки Gate"}
 SINCE = int(dt.datetime(2020, 1, 1, tzinfo=dt.timezone.utc).timestamp())
 HOSTS = ["https://history.deribit.com/api/v2/public", "https://www.deribit.com/api/v2/public"]
 MON = {m: i + 1 for i, m in enumerate("JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split())}
@@ -160,7 +163,12 @@ def main(out):
                     r = g[x][0] / g[e][0] - 1; fu = K.fund_sum(FU[cur], e, x)
                     for s in (1, -1):
                         sd = s * dirn; R[s].append((e, sd * r, sd * r - 0.0012 - sd * fu))
-            t_ = K.two_sided(f"OPT2_{sig}_{hd}d", num, f"{nm} → BTC/ETH {hd} дн", R, cut, period=7 * 86400)
+            if sig in ("RR", "BF"):                                   # (v3) граница по своему ряду улыбки
+                dd_ = sorted(d for c_ in SER for d in SER[c_][sig])
+                cut_s = dd_[0] + K.CUT * (dd_[-1] - dd_[0])
+                t_ = K.two_sided(f"OPT3_{sig}_{hd}d", num, f"{nm} → BTC/ETH {hd} дн (граница по ряду)", R, cut_s, period=7 * 86400)
+            else:
+                t_ = K.two_sided(f"OPT2_{sig}_{hd}d", num, f"{nm} → BTC/ETH {hd} дн", R, cut, period=7 * 86400)
             t_["сторона"] = t_["сторона"].replace("лонг", "по сигналу").replace("шорт", "против сигнала")
             tests.append(t_)
     now_ = {c: {k: (round(v[max(v)], 2) if v else None) for k, v in SER[c].items()} for c in SER}
