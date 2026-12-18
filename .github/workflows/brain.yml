@@ -1,4 +1,4 @@
-# МОЗГ (18.12): думающий эксперт по графикам всех монет Gate — каждые 30 минут, бесплатный ИИ GitHub (лучшая доступная модель).
+# МОЗГ (18.12): думающий эксперт по графикам всех монет Gate — каждые 30 минут, Claude по подписке владельца (Haiku смотрит, Opus решает).
 # Код — ветка res (research/job_brain.py). Карточки — в Telegram (секреты TG_BOT_TOKEN, TG_CHAT_ID) и в research-results/brain/cards.json.
 # Ничего не торгует. Запустить сразу: Actions → brain → Run workflow.
 name: brain
@@ -25,6 +25,10 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install requests numpy
+      - name: Claude Code (ИИ по подписке владельца, ключ — секрет CLAUDE_CODE_OAUTH_TOKEN)
+        run: |
+          curl -fsSL https://claude.ai/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: brain
         run: python research/run.py
         env:
@@ -33,6 +37,7 @@ jobs:
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
           BOT_READ_TOKEN: ${{ secrets.BOT_READ_TOKEN }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         continue-on-error: true
       - name: publish (with retry)
         run: |
