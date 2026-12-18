@@ -61,7 +61,16 @@ import xexec_api as api
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xshortlive v2.9 · 16.12 · Gate"
+VERSION = "xshortlive v3.0 · 18.12 · Gate"
+
+def skew_block():
+    """(18.12, «да» владельца) Ограничение перекоса из правил 16.12 (xreg.short_block): при страхе/жадности < 15 и перекосе
+    живых шортов > 100% капитала новый шорт не открывается. Открытые позиции и размеры не меняются. Нет xreg — не мешает."""
+    import sys as _sys
+    R = _sys.modules.get("xreg")
+    try: return R.short_block() if R and hasattr(R, "short_block") else None
+    except Exception: return None
+
 MODE = env("XSL_MODE", "paper").lower()                # off | paper | live
 LIVE = MODE == "live"
 MARGIN = float(env("XSL_MARGIN", "10"))                # маржа на сделку, $
@@ -639,6 +648,9 @@ def open_pos(e, now, tk):
         raise Skip(f"на фьючерсах Gate свободно ${avail:.2f}, нужно ~${need:.2f}")
     if avail is not None and avail - need < RESERVE:   # листинги доказанно доходнее — им маржа в первую очередь
         raise Skip(f"резерв под листинги: после входа свободно было бы ${avail - need:.0f} < ${RESERVE:.0f} (XSL_RESERVE)")
+    why = skew_block()                                 # (v3.0) ограничение перекоса
+    if why:
+        raise Skip(why)
     p["seen"] = 0                                      # запись до ордера: при сбое связи бот сам найдёт позицию
     L["pos"][coin], L["cool"][coin] = p, now
     save()

@@ -8,6 +8,9 @@
 #     ethq (№16) — очередь входа/выхода валидаторов ETH (beaconcha.in), раз в сутки.
 #   Проверка — когда накопится (≥ 8 недель): тем же протоколом журнала (70/30, поправка на все проверки).
 #   Страницы (?t=STATS_TOKEN или READ_TOKEN): /fwd — состояние (JSON), /fwd/export?kind=opt_BTC&since=<unix>&limit=500 — строки.
+#   v1.1 (18.12): очередь ETH — если beaconcha.in не отдаёт (теперь просит ключ), публичный узел publicnode: считаю выходящих
+#   валидаторов и ждущие депозиты потоком (без разбора всего ответа — память сервера). Ошибки — по видам в L["errs"],
+#   в L["err"] — только непустые (сводка больше не считает модуль сломанным из-за пустого словаря).
 #   XFW_ON=0 — выключить.
 import os, sys, time, json, math, threading, logging, statistics, re, datetime as dt
 import requests
@@ -15,7 +18,7 @@ from flask import request, jsonify
 import mm_scanner as mm
 import xpaper
 
-VERSION = "xfwd v1.0 · 17.12"
+VERSION = "xfwd v1.1 · 18.12"
 ON = os.environ.get("XFW_ON", "1") == "1"
 HL_URL = os.environ.get("XFW_HL_URL", "https://raw.githubusercontent.com/x7gry5sxsd-bit/skin_monitor/research-results/hl/hl_top.json")
 DRB = "https://www.deribit.com/api/v2/public"
@@ -23,7 +26,7 @@ HL = "https://api.hyperliquid.xyz/info"
 MON = {m: i + 1 for i, m in enumerate("JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split())}
 log = logging.getLogger("xfwd")
 S = requests.Session(); S.headers.update({"User-Agent": "Mozilla/5.0 (skin_monitor fwd)"})
-L = {"ok": {}, "err": {}, "last": {}, "n": {}, "first": {}}
+L = {"ok": {}, "errs": {}, "err": None, "last": {}, "n": {}, "first": {}}
 LOCK = threading.RLock()
 
 def lt(t, f="%d.%m %H:%M"): return time.strftime(f, time.gmtime(t + 3 * 3600))
@@ -188,11 +191,30 @@ def hl_snap(now):
     res = hl_agg(states); res["выбор_списка"] = lst.get("выбор")
     return res
 
+def stream_count(url, pat, cap=300 * 2 ** 20):
+    """Число вхождений pat в ответе — потоком, без разбора JSON целиком."""
+    n, tail, got = 0, b"", 0
+    with S.get(url, timeout=120, stream=True, headers={"Accept": "application/json"}) as r:
+        if r.status_code != 200: raise RuntimeError(f"HTTP {r.status_code}")
+        for ch in r.iter_content(65536):
+            got += len(ch)
+            if got > cap: raise RuntimeError("ответ слишком большой")
+            buf = tail + ch; n += buf.count(pat); tail = buf[-(len(pat) - 1):]
+    return n
+
 def ethq_snap(now):
-    d = S.get("https://beaconcha.in/api/v1/validators/queue", timeout=20).json().get("data") or {}
-    if not d: raise RuntimeError("beaconcha.in не отдал очередь")
-    return {k: d.get(k) for k in ("beaconchain_entering", "beaconchain_exiting", "validatorscount", "beaconchain_entering_balance",
-                                  "beaconchain_exiting_balance") if k in d}
+    try:
+        d = S.get("https://beaconcha.in/api/v1/validators/queue", timeout=20).json().get("data") or {}
+    except Exception:
+        d = {}
+    if d:
+        return {"источник": "beaconcha.in", **{k: d.get(k) for k in ("beaconchain_entering", "beaconchain_exiting", "validatorscount",
+                                                                     "beaconchain_entering_balance", "beaconchain_exiting_balance") if k in d}}
+    base = "https://ethereum-beacon-api.publicnode.com/eth/v1/beacon/states/head"
+    ex = stream_count(f"{base}/validators?status=active_exiting", b'"index"')
+    try: dep = stream_count(f"{base}/pending_deposits", b'"pubkey"')
+    except Exception: dep = None
+    return {"источник": "publicnode", "выходят_валидаторов": ex, "ждут_депозитов": dep}
 
 # ───────────── хранение ─────────────
 def init_db():
@@ -218,19 +240,20 @@ def tick(now):
         try:
             data = fn(now); put(kind, slot, data)
             with LOCK:
-                L["ok"][kind] = int(now); L["err"][kind] = None; L["last"][kind] = data
+                L["ok"][kind] = int(now); L["errs"][kind] = None; L["last"][kind] = data
         except Exception as e:
-            with LOCK: L["err"][kind] = str(e)[:150]
+            with LOCK: L["errs"][kind] = str(e)[:150]
             log.warning("xfwd %s: %s", kind, e)
+        L["err"] = "; ".join(f"{k}: {v}" for k, v in L["errs"].items() if v) or None
     if now - L.get("cnt_t", 0) >= 3600:
         L["cnt_t"] = int(now)
         try: counts()
-        except Exception as e: L["err"]["db"] = str(e)[:120]
+        except Exception as e: L["errs"]["db"] = str(e)[:120]
 
 def loop():
     time.sleep(240)
     try: init_db(); counts()
-    except Exception as e: L["err"]["db"] = str(e)[:120]; log.exception("xfwd init")
+    except Exception as e: L["errs"]["db"] = str(e)[:120]; L["err"] = L["errs"]["db"]; log.exception("xfwd init")
     while True:
         try: tick(time.time())
         except Exception: log.exception("xfwd")
@@ -245,7 +268,7 @@ def fwd_text(now=None):
         parts = []
         for k, nm in NAMES.items():
             n = L["n"].get(k, 0); a = L["first"].get(k)
-            parts.append(f"{nm} — {n} снимков" + (f" с {lt(a, '%d.%m')}" if a else "") + (f" ⚠️ {L['err'][k]}" if L["err"].get(k) else ""))
+            parts.append(f"{nm} — {n} снимков" + (f" с {lt(a, '%d.%m')}" if a else "") + (f" ⚠️ {L['errs'][k]}" if L["errs"].get(k) else ""))
         out.append("Сбор вперёд (№10, №12, №15, №16 карты): " + "; ".join(parts) + ". Проверка — когда накопится ≥ 8 недель.")
         o = L["last"].get("opt_BTC")
         if o:
@@ -268,7 +291,7 @@ def fwd_page():
     if not ok(): return "forbidden", 403
     with LOCK:
         return jsonify({"версия": VERSION, "вкл": ON, "снимков": L["n"], "первый": {k: lt(v) for k, v in L["first"].items()},
-                        "последний_успех": {k: lt(v) for k, v in L["ok"].items()}, "ошибки": L["err"], "последние": L["last"],
+                        "последний_успех": {k: lt(v) for k, v in L["ok"].items()}, "ошибки": L["errs"], "последние": L["last"],
                         "текст": fwd_text()})
 
 @mm.app.route("/fwd/export")

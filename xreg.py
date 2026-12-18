@@ -16,6 +16,14 @@
 #   v1.2 (17.12): история пампа и переплаты — по ТЕЙК-1 (14,5 мес, Upbit+Bithumb, с фандингом); слежка читает и Telegram-канал
 #   объявлений Binance (F11 плечо/маржа, F12 снятие перпа); F09/F10 — гипотезы охоты на событиях F07 (ввод/вывод Upbit);
 #   вопросы владельцу (OWNER_Q) — в «Мои решения» на /map и в сводке, пока он не ответит.
+#   v1.6 (18.12, «да» владельца): (1) ОГРАНИЧЕНИЕ ПЕРЕКОСА — только правило 16.12 «при страхе/жадности ниже 15 новые шорты не
+#   открываются, пока перекос (живые шорты − лонги) выше 100% капитала». short_block() вызывают xupbit (вход и добор), xshortlive,
+#   xbdl, xrelay перед новым шортом. Открытые позиции не трогаются, размеры не меняются. Нет индекса или капитала — не блокирую
+#   (как было). XRG_SKEW_ON=0 — выключить. (2) B-AIR — шорт токенов из раздач Binance (HODLer, Launchpool, Megadrop) 14 дн:
+#   ПРОШЁЛ строгую проверку на истории (КАРТА-1 v2: поиск +27,4% сверх BTC, t 5,41, n 27; закрытые +27,3%, t 4,45, n 37; порог
+#   t 4,01 на 815). Только тихая бумага по событиям слежки (Telegram Binance): вход — открытие часа ≥ 1 ч после поста, отметки
+#   3 / 7 / 14 дн по свечам Gate, итог шорта после 0,4% и фандинга. Живое — только с «да» владельца. (3) КОРОТКИЙ СПИСОК вперёд
+#   (до 10 сигналов, правила записаны 18.12 до данных; поправка только на список: t ≥ 2,81) — карточка на /map.
 #   Страницы (?t=STATS_TOKEN или READ_TOKEN): /map (HTML, главная), /reg (JSON), /reg/brief (текст). XRG_ON=0 — выключить.
 import os, sys, time, json, math, html, threading, logging, statistics, urllib.parse
 import requests
@@ -23,12 +31,27 @@ from flask import request, jsonify, Response
 import mm_scanner as mm
 import xpaper
 
-VERSION = "xreg v1.5 · 17.12"
+VERSION = "xreg v1.6 · 18.12"
 ON = os.environ.get("XRG_ON", "1") == "1"
 HUNT_URL = os.environ.get("XRG_HUNT_URL", "https://raw.githubusercontent.com/x7gry5sxsd-bit/skin_monitor/research-results/hunt/registry.json")
 DIR_URL = os.environ.get("XRG_DIR_URL", "https://raw.githubusercontent.com/x7gry5sxsd-bit/skin_monitor/research-results/dir/registry.json")
 MAP_URL = os.environ.get("XRG_MAP_URL", "https://raw.githubusercontent.com/x7gry5sxsd-bit/skin_monitor/research-results/m_sum/registry.json")
 WATCH_S = int(os.environ.get("XRG_WATCH_S", "180"))
+SKEW_ON = os.environ.get("XRG_SKEW_ON", "1") == "1"
+SHORTLIST_FROM = 1797555600   # 18.12.2026 04:00 Мск — правила короткого списка записаны; вперёд считается только то, что после
+SL_T = 2.81                   # Φ⁻¹(1 − 0,025/10): поправка только на 10 мест списка
+SHORTLIST = [
+    ("S1", "B-AIR: раздача Binance нового токена → шорт 14 дн", "доказан на истории; бумага — сверка живого с историей", "≥ 10 событий"),
+    ("S2", "Портфель «моментум неделя»: лонг 10 лучших / шорт 10 худших за 7 дн, ребаланс пн", "подсмотр закрытой части (честно)", "≥ 12 недель"),
+    ("S3", "Портфель «шорт лотерейных»: шорт 10 с макс. дневным ростом за 28 дн / лонг 10 спокойных", "подсмотр закрытой части (честно)", "≥ 12 недель"),
+    ("S4", "Премия Coinbase ≥ +0,15% → лонг BTC/ETH/SOL 1 ч", "кандидат КАРТА-1 v2 (t 2,32)", "≥ 30 событий"),
+    ("S5", "Базис квартального фьючерса Deribit (z ≥ 1 / ≤ −1) → BTC/ETH 7 дн", "кандидат КАРТА-1 v2 (t 2,06)", "≥ 30 недель-сигналов"),
+    ("S6", "Паника ≥ 80 → шорт 24 ч (голос «паника» наоборот)", "живая копилка ядра t −4,9 (правило записано до проверки)", "≥ 30 случаев и 10 дней"),
+    ("S7", "Фандинг ≥ 0,01%/8 ч → в сторону толпы 24 ч (голос «фандинг» наоборот)", "живая копилка ядра t −3,4", "≥ 30 случаев и 10 дней"),
+    ("S8", "Компас (если на истории — кандидат; иначе место пустое)", "живой t 17,8 на ≤ 4 днях — не доказательство", "по итогу проверки на истории"),
+    ("S9", "Совокупность слабых сигналов (если подтвердится на закрытых; иначе пусто)", "проверка 18.12", "по итогу"),
+    ("S10", "Лучший режим (если подтвердится на закрытых; иначе пусто)", "проверка 18.12", "по итогу"),
+]
 HUNT_NAMES = {"F01": "OKX: делистинг спота", "F02": "OKX: делистинг фьючерса или свопа", "F03": "OKX: снижение плеча, маржи или залога",
               "F04": "OKX: раздача (Jumpstart, airdrop)", "F05": "Upbit: окончание торгов", "F06": "Upbit: метка предупреждения",
               "F07": "Upbit: приостановка ввода/вывода", "F08": "Upbit: новый листинг (контроль)",
@@ -56,6 +79,11 @@ CAT = [
          st="доказан", hist=(15.9, 6.2, 114), live="xbdl:e24", forced="последние продавцы перед закрытием"),
     dict(id="B-MT", mods=["xbdl"], если="Binance повесил тег мониторинга", то="шорт 4 ч, вход за минуты",
          st="доказан", hist=(1.85, 3.3, 79), live="xbdl:mt", forced="фонды и правила листинга вынуждают сокращать", note="слабеет, решает скорость"),
+    dict(id="B-AIR", mods=["xreg"], если="Binance объявил раздачу нового токена (HODLer Airdrops, Launchpool, Megadrop)",
+         то="шорт перпа Gate 14 дн, вход через ≥ 1 ч, без стопа на истории", st="доказан", hist=(25.7, 5.41, 27), live="xreg:air",
+         forced="получатели бесплатных монет продают; малое обращение и будущая эмиссия",
+         note="КАРТА-1 v2 (18.12): поиск 07.2023–07.2025 +27,4% сверх BTC (t 5,41, n 27), закрытые 07.2025–06.2026 +27,3% (t 4,45, n 37), "
+              "80% в плюсе, медиана +31%, худшая −96% — нужен стоп. Только бумага до «да» владельца"),
     dict(id="TR50", mods=["xtrend"], если="крупная монета выше средней 50 дн и выросла за 30 дн", то="лонг, пока условие держится",
          st="доказан", hist=None, live="xtrend", note="на истории лучше «держать» по просадке; торгуется только на бумаге"),
     dict(id="K-PUMP", mods=["xupbit"], если="корейский памп (оборот ×5, цена +3% за час)", то="шорт перпа Gate 72 ч, стоп 20%, без тейка",
@@ -136,6 +164,11 @@ def live_of(key):
             if not d: return None
             pn = [float(x["pnl"]) for x in d[-60:]]
             return {"режим": "последние", "n": len(pn), "в_плюсе_%": round(100 * sum(v > 0 for v in pn) / len(pn)), "$": round(sum(pn), 2)}
+        if key == "xreg:air":
+            d = [p for p in L.get("air") or [] if p.get("итог_14д") is not None]
+            if not d: return None
+            r = [p["итог_14д"] for p in d]
+            return {"режим": "бумага", "n": len(r), "в_плюсе_%": round(100 * sum(v > 0 for v in r) / len(r)), "ср_%": round(100 * statistics.mean(r), 2)}
         if key == "xtrend":
             d = [x for x in mL("xtrend").get("done") or [] if x.get("exit") and x.get("px")]
             if not d: return None
@@ -221,6 +254,20 @@ def map_text(now=None):
         if grp.get(k): out.append(f"{k.capitalize()}: " + "; ".join(grp[k]))
     fl = [x["id"] for x in d.get("проверки") or [] if x.get("флаг")]
     if fl: out.append("⚠️ Перепроверить вручную (слишком хорошо/плохо): " + ", ".join(fl))
+    return out
+
+def shortlist_text(now=None):
+    """Короткий список вперёд (18.12): правила зафиксированы до данных; поправка только на 10 мест (t ≥ 2,81)."""
+    out = [f"Короткий список вперёд (записан {lt(SHORTLIST_FROM)}; поправка только на список — t ≥ {SL_T}; считается только то, что после записи):"]
+    X = mod("xcore")
+    for sid, what, why, need in SHORTLIST:
+        st = ""
+        if sid == "S1": st = air_text(now)
+        elif sid in ("S6", "S7") and X:
+            v = X.vote_stat("паника_обр" if sid == "S6" else "фандинг_обр", 24)
+            st = (f"вперёд: n {v['n']}, дней {v['дней']}, сверх рынка {v['сверх_рынка_%']:+.2f}%, t по дням {v['t_по_дням']}" if v else "вперёд: созревших случаев ещё нет")
+        elif sid in ("S2", "S3", "S4", "S5"): st = "считается по истории после 18.12 (первая оценка ≈ 15.01)"
+        out.append(f"{sid}. {what} — {why}; нужно {need}. {st}")
     return out
 
 def dir_text(now=None):
@@ -361,6 +408,76 @@ def ann_binance():
         out.append(("binance", t, "binance", body[:1500]))
     return out
 
+# ───────────── B-AIR: раздачи Binance (бумага) ─────────────
+GATE = "https://api.gateio.ws/api/v4"
+
+def air_kind(body):
+    """Тот же отбор, что в research/job_m_air.py (КАРТА-1)."""
+    T = body[:400].lower()
+    if not re.search(r"introduc|will list|will launch|launches|is live", T): return None
+    if re.search(r"result|complet|conclud|ended|distribution of|reminder", T): return None
+    if "hodler airdrop" in T: return "HODLer"
+    if "launchpool" in T: return "Launchpool"
+    if "megadrop" in T: return "Megadrop"
+    return None
+
+def air_ticker(body, gc):
+    for x in re.findall(r"\(([A-Z0-9]{2,12})\)", body[:600]):
+        if x in gc and x not in STOP: return x
+    return None
+
+def gate_open_at(c, t):
+    """Открытие часовой свечи перпа Gate, начавшейся в t (или None)."""
+    r = requests.get(f"{GATE}/futures/usdt/candlesticks", params={"contract": f"{c}_USDT", "interval": "1h", "from": t, "to": t}, timeout=15)
+    d = r.json() if r.status_code == 200 else []
+    return float(d[0]["o"]) if d and isinstance(d[0], dict) and int(d[0]["t"]) == t and float(d[0]["o"]) > 0 else None
+
+def gate_funding(c, a, b):
+    r = requests.get(f"{GATE}/futures/usdt/funding_rate", params={"contract": f"{c}_USDT", "limit": 1000, "from": a, "to": b}, timeout=15)
+    d = r.json() if r.status_code == 200 else []
+    return sum(float(x["r"]) for x in d if isinstance(x, dict) and a < int(x["t"]) <= b)
+
+def air_add(src, t, body, gc, now):
+    if src != "binance": return
+    k = air_kind(body)
+    if not k: return
+    c = air_ticker(body, gc)
+    A = L.setdefault("air", [])
+    if not c or any(p["c"] == c for p in A): return
+    t0 = -(-(int(t) + 3600) // 3600) * 3600
+    A.append({"c": c, "тип": k, "ev_t": int(t), "t0": t0, "заметка": body[:100].replace("\n", " "), "seen": int(now)})
+    L["air"] = A[-300:]
+
+def air_step(now):
+    """Бумага B-AIR: цена входа — открытие часа t0; отметки 3/7/14 дн; итог шорта после 0,4% и фандинга (шорт получает плюсовой)."""
+    for p in L.get("air") or []:
+        if "px0" not in p:
+            if now < p["t0"] + 600: continue
+            try: p["px0"] = gate_open_at(p["c"], p["t0"])
+            except Exception: p["px0"] = None
+            if p["px0"] is None and now - p["t0"] > 3 * 86400: p["px0"] = 0      # перпа нет — событие не торгуется
+            continue
+        if not p["px0"]: continue
+        for D in (3, 7, 14):
+            key = f"итог_{D}д"
+            if key in p or now < p["t0"] + D * 86400 + 600: continue
+            try:
+                x = gate_open_at(p["c"], p["t0"] + D * 86400)
+                if x is None: continue
+                fu = gate_funding(p["c"], p["t0"], p["t0"] + D * 86400)
+                p[key] = round(-(x / p["px0"] - 1) - 0.004 + fu, 4)
+            except Exception:
+                pass
+
+def air_text(now=None):
+    now = now or time.time(); A = L.get("air") or []
+    if not A: return "B-AIR (раздачи Binance → шорт 14 дн, доказан на истории): новых раздач после запуска слежки ещё не было — бумага ждёт."
+    done = [p["итог_14д"] for p in A if p.get("итог_14д") is not None]
+    op = [p for p in A if p.get("px0") and p.get("итог_14д") is None]
+    s = f"B-AIR бумага: событий {len(A)}, открыто {len(op)}" + (f" ({', '.join(p['c'] for p in op[:6])})" if op else "")
+    if done: s += f", закрыто {len(done)}: в плюсе {sum(v > 0 for v in done)}, ср {100 * statistics.mean(done):+.1f}% (история +25,7%)"
+    return s + ". Живое — только с вашего «да»."
+
 def watch(now):
     """Раз в WATCH_S: новые объявления → события гипотез охоты (копятся вперёд) → бумага, если гипотеза прошла проверку."""
     if now - L.get("watch_t", 0) < WATCH_S: return
@@ -375,6 +492,9 @@ def watch(now):
     E = L.setdefault("events", []); last = {(e["h"], e["c"]): e["t"] for e in E}
     first = not L.get("watch_init")
     for src, t, at, title in sorted(got, key=lambda x: x[1]):
+        if now - t <= 3 * 86400:
+            try: air_add(src, t, title, gc, now)            # (v1.6) B-AIR: раздачи Binance → бумага
+            except Exception as e: L["air_err"] = str(e)[:100]
         h = classify(src, at, title)
         if not h or now - t > 7 * 86400: continue
         for c in tickers(src, title, gc):
@@ -415,7 +535,48 @@ def exposure():
         for p in (mL(n).get("pos") or {}).values():
             if p.get("mode") == "live":
                 sh += float(p.get("n") or 0) * float(p.get("cs") or 0) * float(p.get("px") or 0)
+    for p in mL("xbdl").get("open") or []:                    # (v1.6) живые шорты делистингов Binance
+        if p.get("live_n") and "итог" not in p:
+            sh += float(p["live_n"]) * float(p.get("cs") or 0) * float(p.get("px") or 0)
+    for x in mL("xrelay").get("live") or []:                  # (v1.6) эстафета KRX: лонги и шорты
+        v = float(x.get("n") or 0) * float(x.get("cs") or 0) * float(x.get("px") or 0)
+        if (x.get("side") or 0) < 0: sh += v
+        else: lo += v
     return sh, lo
+
+def fng_now():
+    try:
+        v = ((getattr(mod("xbase"), "ST", {}) or {}).get("fng") or {}).get("v")
+        if v is not None: return int(v)
+    except Exception: pass
+    try: return ((mL("xpsy").get("world") or [{}])[-1]).get("fng")
+    except Exception: return None
+
+def short_block(now=None):
+    """(v1.6, «да» владельца 18.12) Правило 16.12: при страхе/жадности < 15 новые шорты не открываются, пока перекос
+    (живые шорты − лонги) > 100% капитала. → текст причины или None. Нет индекса или капитала — None (не блокирую, как было)."""
+    if not SKEW_ON: return None
+    try:
+        fng = fng_now(); cap = capital(); sh, lo = exposure()
+    except Exception as e:
+        L["skew_err"] = str(e)[:100]; return None
+    L["skew_last"] = {"t": int(now or time.time()), "fng": fng, "cap": cap, "sh": round(sh), "lo": round(lo)}
+    if fng is None or not cap: return None
+    if fng < 15 and sh - lo > cap:
+        L["skew_blocks"] = (L.get("skew_blocks") or [])[-49:] + [int(now or time.time())]
+        return (f"ограничение перекоса: шорты − лонги ${sh - lo:.0f} = {100 * (sh - lo) / cap:.0f}% капитала > 100% при страхе/жадности {fng} < 15 "
+                "— новые шорты не открываю (правило 16.12, «да» владельца 18.12); открытые не трогаю")
+    return None
+
+def skew_text(now=None):
+    now = now or time.time(); s = L.get("skew_last") or {}
+    if not SKEW_ON: return "Ограничение перекоса: выключено (XRG_SKEW_ON=0)."
+    fng = fng_now(); cap = capital(); sh, lo = exposure()
+    pct = f"{100 * (sh - lo) / cap:.0f}%" if cap else "—"
+    blk = [t for t in L.get("skew_blocks") or [] if now - t <= 86400]
+    on = fng is not None and cap and fng < 15 and sh - lo > cap
+    return (f"Ограничение перекоса (вкл. 18.12): страх/жадность {fng if fng is not None else '—'}, перекос {pct} капитала — "
+            + ("новые шорты СЕЙЧАС НЕ ОТКРЫВАЮТСЯ" if on else "новые шорты разрешены") + f"; отказов за сутки: {len(blk)}. Открытые не трогаются.")
 
 def today_live(now):
     day0 = (int(now + 3 * 3600) // 86400) * 86400 - 3 * 3600
@@ -531,6 +692,8 @@ def daily_sections(now=None):
             h = r.get("история") or {}
             live.append(f"{r['id']}: живое {lv['n']} сд., в плюсе {lv.get('в_плюсе_%')}%, ср {lv.get('ср_%', 0):+.2f}%"
                         + (f" против истории {h.get('ожидание_%'):+.1f}%" if h.get("ожидание_%") is not None else "") + f" → {r['сходится']}")
+    try: reg += [skew_text(now)] + shortlist_text(now)
+    except Exception as e: reg.append(f"короткий список: {str(e)[:80]}")
     return {"реестр": reg, "живое": live or ["живых сигналов с закрытыми сделками нет"], "решения": decisions(T, now)}
 
 # ───────────── цикл ─────────────
@@ -555,6 +718,7 @@ def loop():
             watch(now)
             with LOCK:
                 hunt_paper(now)
+            air_step(now)
             if now - L.get("save_t", 0) >= 600:
                 save(); L["save_t"] = int(now)
             L["err"] = None
@@ -655,6 +819,11 @@ def map_html():
     o.append("</div>")
     o.append("<h2>Поиск направления (каждую ночь)</h2><div class=card>" + "".join(f"<p>{esc(x)}</p>" for x in dir_text(now)) + "</div>")
     o.append("<h2>Карта поиска: 18 направлений</h2><div class=card>" + "".join(f"<p>{esc(x)}</p>" for x in map_text(now)) + "</div>")
+    try:
+        o.append("<h2>Короткий список вперёд</h2><div class=card>" + "".join(f"<p>{esc(x)}</p>" for x in shortlist_text(now))
+                 + f"<p>{esc(skew_text(now))}</p></div>")
+    except Exception as e:
+        o.append(f"<p class=wip>Короткий список: {esc(str(e)[:80])}</p>")
     F = mod("xfwd")
     if F:
         try: o.append("<h2>Сбор вперёд</h2><div class=card>" + "".join(f"<p>{esc(x)}</p>" for x in F.fwd_text(now)) + "</div>")

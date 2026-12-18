@@ -10,7 +10,7 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xdaily v1.4 · 17.12"
+VERSION = "xdaily v1.5 · 18.12"
 ON = env("XDY_ON", "1") == "1"
 HOUR = int(env("XDY_HOUR", "9"))
 LIVE_MODS = ("xupbit", "xshortlive", "xbdl")
@@ -135,12 +135,17 @@ def hypotheses(S):
         if s: out.append(f"  ядро: {s['n']} сделок, в плюсе {s['в_плюсе_%']}%, ср {s['ср_%']:+.2f}% (плюс {s['ср_плюс_%']}, минус {s['ср_минус_%']}), t {s['t']}, половины {s['половины_%']}")
         if c: out.append(f"  контроль: {c['n']} сделок, ср {c['ср_%']:+.2f}%")
         vs = [(k[:-3], xc.vote_stat(k[:-3], 24)) for k in (xc.L.get("vs") or {}) if k.endswith("|24")]
-        vs = [x for x in vs if x[1] and x[1]["n"] >= 30]
+        inv = [x for x in vs if x[0].endswith("_обр") and x[1]]
+        vs = [x for x in vs if x[1] and x[1]["n"] >= 30 and not x[0].endswith("_обр")]
         good = sorted((x for x in vs if x[1]["t"] >= 2), key=lambda x: -x[1]["t"])
         bad = sorted((x for x in vs if x[1]["t"] <= -2), key=lambda x: x[1]["t"])
         S["bad_votes"] = [k for k, _ in bad]
-        out.append("Голоса, которые работают (t ≥ 2): " + ("; ".join(f"{k} n{v['n']} {v['сверх_рынка_%']:+.2f}% t{v['t']:+.1f}" for k, v in good[:6]) or "пока нет"))
-        out.append("Голоса, которые работают наоборот (t ≤ −2): " + ("; ".join(f"{k} n{v['n']} t{v['t']:+.1f}" for k, v in bad[:6]) or "нет"))
+        tdl = lambda v: f", дней {v['дней']}, t по дням {v['t_по_дням']:+.1f}" if v.get("t_по_дням") is not None else f", дней {v['дней']}"
+        out.append("Голоса, которые работают (t ≥ 2): " + ("; ".join(f"{k} n{v['n']} {v['сверх_рынка_%']:+.2f}% t{v['t']:+.1f}{tdl(v)}" for k, v in good[:6]) or "пока нет")
+                   + ". Верить можно только при ≥ 10 днях: при 3–4 днях t завышен.")
+        out.append("Голоса, которые работают наоборот (t ≤ −2): " + ("; ".join(f"{k} n{v['n']} t{v['t']:+.1f}{tdl(v)}" for k, v in bad[:6]) or "нет"))
+        out.append("Перевёрнутые правила (вперёд с 18.12, короткий список): " + ("; ".join(f"{k} n{v['n']} {v['сверх_рынка_%']:+.2f}%{tdl(v)}" for k, v in inv)
+                                                                                  or "ещё нет созревших случаев"))
     except Exception as e:
         out.append("Ядро: " + nodata(e))
     try:

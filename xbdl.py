@@ -46,7 +46,16 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xbdl v1.6 · 13.12"
+VERSION = "xbdl v1.7 · 18.12"
+
+def skew_block():
+    """(18.12, «да» владельца) Ограничение перекоса из правил 16.12 (xreg.short_block): при страхе/жадности < 15 и перекосе
+    живых шортов > 100% капитала новый шорт не открывается. Открытые позиции и размеры не меняются. Нет xreg — не мешает."""
+    import sys as _sys
+    R = _sys.modules.get("xreg")
+    try: return R.short_block() if R and hasattr(R, "short_block") else None
+    except Exception: return None
+
 ON = env("XBD_ON", "1") == "1"
 LIVE = env("XBD_LIVE", "0") == "1"
 USD = float(env("XBD_USD", "20")); LEV = int(env("XBD_LEV", "2"))
@@ -233,6 +242,9 @@ LEVSET = set()
 
 def live_open(p, d=None):
     import xexec_api as api
+    why = skew_block()                                 # (v1.7) ограничение перекоса
+    if why:
+        p["live_err"] = why; return
     if time.time() - ACC["t"] > 600:                  # (v1.5) режим счёта проверяем раз в 10 мин, а не в момент анонса
         a = api.gt("GET", "/futures/usdt/accounts") or {}
         ACC["ok"] = not (a.get("in_dual_mode") or a.get("position_mode", "single") != "single"); ACC["t"] = time.time()

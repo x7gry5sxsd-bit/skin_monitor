@@ -117,7 +117,16 @@ import requests
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xupbit v3.3 · 16.12"
+VERSION = "xupbit v3.4 · 18.12"
+
+def skew_block():
+    """(18.12, «да» владельца) Ограничение перекоса из правил 16.12 (xreg.short_block): при страхе/жадности < 15 и перекосе
+    живых шортов > 100% капитала новый шорт не открывается. Открытые позиции и размеры не меняются. Нет xreg — не мешает."""
+    import sys as _sys
+    R = _sys.modules.get("xreg")
+    try: return R.short_block() if R and hasattr(R, "short_block") else None
+    except Exception: return None
+
 MODE = env("XUP_MODE", "live").lower()                 # live | paper | off
 LIVE = MODE == "live"
 USD = float(env("XUP_USD", "300"))                     # размер позиции, $ (маржа = USD / плечо); v2.7: было 200
@@ -536,6 +545,9 @@ def try_open(e, q, now, kind="listing"):
             L["recent"][coin] = int(now)
         say(open_text(p), live=False)
         return
+    why = skew_block()                                  # (v3.4) ограничение перекоса — до любых действий на бирже
+    if why:
+        raise Skip(why)
     a = api.gt("GET", "/futures/usdt/accounts") or {}
     if a.get("in_dual_mode") or a.get("position_mode", "single") != "single":
         raise Skip("на Gate двусторонний режим позиций — нужен одиночный (One-way)")
@@ -1123,6 +1135,12 @@ def add_step(p, q, now):
         p["sl"] = rnd(p["px"] * (1 + p.get("slp", SL)), p["tick"])
         p["add"] = {"t": int(now), "n": n2, "px": px, "state": "done", "n0": n0, "px0": px0}
         say(add_text(p), live=False)
+        save()
+        return
+    why = skew_block()                                  # (v3.4) добор — тоже новый шорт: при перекосе не беру
+    if why:
+        p["add"] = "не взят: " + why
+        say(f"{coin} (листинг): добор не взят — {why}. Держу дальше", live=True)
         save()
         return
     try:

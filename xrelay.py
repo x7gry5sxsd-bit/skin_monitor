@@ -20,7 +20,16 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xrelay v1.2 · 12.12"
+VERSION = "xrelay v1.3 · 18.12"
+
+def skew_block():
+    """(18.12, «да» владельца) Ограничение перекоса из правил 16.12 (xreg.short_block): при страхе/жадности < 15 и перекосе
+    живых шортов > 100% капитала новый шорт не открывается. Открытые позиции и размеры не меняются. Нет xreg — не мешает."""
+    import sys as _sys
+    R = _sys.modules.get("xreg")
+    try: return R.short_block() if R and hasattr(R, "short_block") else None
+    except Exception: return None
+
 DAILY = env("XRL_DAILY", "1") == "1"                  # (12.12) итог каждого торгового дня в Telegram, даже без сигнала
 ON = env("XRL_ON", "1") == "1"
 # (04.12) ЖИВОЙ вариант А, только шорт. Проверка на свечах Gate 06–12.2026: порог 2% → 64 дня, +1,17% в день корзины
@@ -98,6 +107,10 @@ def signal_text(key, x, side):
 def live_open(key, side, ex):
     """(04.12) Живой вход А: по каждой бумаге рыночная позиция на USD, выход в 16:00 NY (live_manage)."""
     import xexec_api as api
+    if side < 0:
+        why = skew_block()                             # (v1.3) ограничение перекоса — только для шортов
+        if why:
+            say(f"живой вход ШОРТ пропущен — {why}", True); return
     a = api.gt("GET", "/futures/usdt/accounts") or {}
     if a.get("in_dual_mode") or a.get("position_mode", "single") != "single":
         say("на Gate двусторонний режим позиций — живой вход пропущен", True); return

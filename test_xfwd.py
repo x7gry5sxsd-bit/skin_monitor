@@ -30,7 +30,7 @@ class Fwd(unittest.TestCase):
         self.F, self.mm = load("xfwd", {"XFW_ON": "0"})
         self.rows = []
         self.F.xpaper.q = lambda sql, params=(), fetch=False: (self.rows.append((sql, params)) or ([] if fetch else None))
-        self.F.L.update({"ok": {}, "err": {}, "last": {}, "n": {}, "first": {}, "try": {}})
+        self.F.L.update({"ok": {}, "errs": {}, "err": None, "last": {}, "n": {}, "first": {}, "try": {}})
 
     def test_gamma_walls_pain_smile(self):
         F = self.F; opts = [o for o in (F.parse_opt(x, NOW) for x in opt_rows()) if o]
@@ -76,7 +76,7 @@ class Fwd(unittest.TestCase):
                   "ethq": (86400, lambda now: (_ for _ in ()).throw(RuntimeError("beaconcha.in не отдал очередь")))}
         F.tick(NOW); F.tick(NOW + 60)
         self.assertEqual(calls, ["o"])                                     # раз в час
-        self.assertIn("beaconcha", F.L["err"]["ethq"])
+        self.assertIn("beaconcha", F.L["errs"]["ethq"]); self.assertIn("ethq", F.L["err"])
         n_err = len([r for r in self.rows if "INSERT" in r[0]])
         F.tick(NOW + 300); self.assertEqual(len([r for r in self.rows if "INSERT" in r[0]]), n_err)   # повтор после ошибки — не раньше 10 мин
         F.tick(NOW + 3700); self.assertEqual(calls, ["o", "o"])

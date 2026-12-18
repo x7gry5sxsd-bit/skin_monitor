@@ -32,6 +32,12 @@
 #   по дням этого режима. Ослаб — вес падает (вплоть до отрицательного: голос начинает работать «наоборот» только при t ≤ −2,5
 #   на ≥ 60 случаях), усилился — растёт. Новые голоса входят с малым весом (довод 0,25) и набирают вес сами. Каждые сутки
 #   снимок весов — в сводке «кто набрал и кто потерял вес».
+#   v1.7 (18.12, задача владельца): (1) t ПО ДНЯМ — одно число на день (среднее голосов дня), t = среднее дней / (ст. откл. дней / √дней);
+#   прежний t (кластеры по дням) при 3–4 днях сильно занижает разброс — «компас t 17,8» был на ≤ 4 днях. В /core/votes и сводке
+#   теперь видно «дней» и «t по дням». (2) ПЕРЕВЁРНУТЫЕ ГОЛОСА — отдельные сигналы вперёд, правила записаны 18.12 04:00 Мск ДО проверки:
+#   «паника_обр» — паника ≥ 80 → шорт 24 ч (за толпой, а не против); «фандинг_обр» — фандинг ≥ 0,01%/8 ч → в сторону толпы
+#   (плюсовой → лонг, минусовой → шорт). Копятся только с момента записи (INV_FROM), в оценку S не входят (вес 0), проверка —
+#   короткий список вперёд (поправка только на список, порог t по дням ≥ 2,81 при ≥ 30 случаях и ≥ 10 днях).
 #   Страницы (?t=STATS_TOKEN): /core, /core/brief, /core/coin?c=XRP, /core/votes. XCO_ON=0 — выключить.
 import os, sys, time, json, math, random, threading, logging, statistics
 from flask import jsonify, request
@@ -41,9 +47,11 @@ import xpaper
 def env(k, d=""):
     return os.getenv(k, d).strip()
 
-VERSION = "xcore v1.6 · 17.12"
+VERSION = "xcore v1.7 · 18.12"
 ON = env("XCO_ON", "1") == "1"
 SMIN = float(env("XCO_SMIN", "0.5"))
+INV_FROM = 1797555600                            # (v1.7) 18.12.2026 04:00 Мск — запись правил «наоборот»
+INV = {"паника": "паника_обр", "фандинг": "фандинг_обр"}
 TOPN = int(env("XCO_TOP", "3"))
 COST = 0.004
 HV = (4, 24)
@@ -276,8 +284,19 @@ def vote_stat(code, H):
     h1 = [days[k] for k in ks[:half]]; h2 = [days[k] for k in ks[half:]]
     hm = lambda hs: (sum(x[0] for x in hs) / max(1, sum(x[1] for x in hs))) if hs else None
     return {"n": n, "дней": len(days), "сверх_рынка_%": round(m * 100, 2), "сделка_после_издержек_%": round(a["sr"] / n * 100, 2),
-            "в_плюсе_%": round(100 * a["np"] / n), "t": round(m / se, 2) if se > 0 else 0.0,
+            "в_плюсе_%": round(100 * a["np"] / n), "t": round(m / se, 2) if se > 0 else 0.0, "t_по_дням": tday(days),
             "половины_%": [round((hm(h1) or 0) * 100, 2), round((hm(h2) or 0) * 100, 2)]}
+
+def tday(days):
+    """(v1.7) t по дням: каждый день — одно число (среднее голосов дня); t = среднее / (ст. откл. / √дней). Меньше 3 дней — None."""
+    xs = [v[0] / v[1] for v in days.values() if v[1]]
+    if len(xs) < 3: return None
+    sd = statistics.stdev(xs)
+    return round(statistics.mean(xs) / (sd / math.sqrt(len(xs))), 2) if sd > 0 else None
+
+def day_means(code, H=24):
+    a = (L.get("vs") or {}).get(f"{code}|{H}") or {}
+    return {time.strftime("%d.%m", time.gmtime(int(k) * 86400)): [round(100 * v[0] / v[1], 2), v[1]] for k, v in sorted((a.get("d") or {}).items()) if v[1]}
 
 def path(c, t0, H):
     """Часовые (o, h, l, c) с открытия часа t0, H свечей — из кеша xfree; None, если ещё нет."""
@@ -323,6 +342,8 @@ def record_votes(now, F):
             key = f"{c}|{v['code']}"
             if now - cool.get(key, 0) < 24 * 3600: continue
             cool[key] = int(now); codes.append(f"{v['code']}:{v['dir']}")
+            if v["code"] in INV and now >= INV_FROM:                 # (v1.7) правило «наоборот» — отдельный сигнал вперёд
+                codes.append(f"{INV[v['code']]}:{-int(v['dir'])}")
         rows[c] = codes                                      # монеты без голосов тоже нужны — для средней монеты часа
     for H in HV:
         L["snap"].append({"t0": t0, "H": H, "c": rows})
@@ -483,7 +504,7 @@ def snap_weights(now):
     day = str(int(now + 3 * 3600) // 86400)
     W = L.setdefault("wsnap", {})
     if day in W: return
-    codes = {k.rsplit("|", 1)[0] for k in L.get("vs") or {}}
+    codes = {k.rsplit("|", 1)[0] for k in L.get("vs") or {}} - set(INV.values())     # (v1.7) перевёрнутые — не голоса ядра, веса у них нет
     st = {}
     for fc in (L.get("view") or {}).values():
         for v in fc.get("голоса") or []: st.setdefault(v["code"], v["st"])
@@ -612,9 +633,11 @@ def core_votes():
         for k in L.get("vs") or {}:
             code, H = k.split("|")
             out.setdefault(code, {})[f"{H}ч"] = vote_stat(code, int(H))
-        return jsonify({"голоса": out, "веса_сейчас": {code: weight(code, "довод") for code in out},
+        return jsonify({"голоса": out, "веса_сейчас": {code: weight(code, "довод") for code in out if code not in INV.values()},
                         "живая_проверка_с_затуханием": {code: vote_adapt(code, 24, L.get("regime")) for code in out},
-                        "изменения_весов": weight_changes(), "режим": L.get("regime")})
+                        "изменения_весов": weight_changes(), "режим": L.get("regime"),
+                        "по_дням_24ч_%": {code: day_means(code) for code in out},
+                        "перевёрнутые_с": time.strftime("%d.%m.%Y %H:%M UTC", time.gmtime(INV_FROM))})
 
 if ON:
     threading.Thread(target=loop, daemon=True, name="xcore").start()
