@@ -45,6 +45,65 @@ def diag(where, r):
     except Exception as e:
         DIAG.append({"где": where, "ошибка": str(e)[:80]})
 
+# ───────────── наша система (бот skin_monitor на Render, ключ только для чтения) ─────────────
+BOT = "https://skin-monitor.onrender.com"
+SYSD = {}                                                  # /core и /core/votes — один раз за запуск
+
+def bot(path, **p):
+    rt = os.environ.get("BOT_READ_TOKEN", "").strip()
+    if not rt: return None
+    try:
+        r = requests.get(BOT + path, params={**p, "t": rt}, timeout=60)
+        return r.json() if r.status_code == 200 else None
+    except Exception as e:
+        K.log("бот", path, str(e)[:60]); return None
+
+def sys_load():
+    SYSD["core"] = bot("/core") or {}; SYSD["votes"] = bot("/core/votes") or {}
+    K.log("наша система:", "есть" if SYSD["core"] else "нет данных (секрет BOT_READ_TOKEN или бот спит)")
+
+def sys_picks(skip, n=2):
+    """Монеты, где наша система видит сильный перевес с хотя бы одним проверенным голосом."""
+    core = SYSD.get("core") or {}
+    xs = [f for f in (core.get("лонг") or []) + (core.get("шорт") or []) if isinstance(f, dict) and f.get("coin")
+          and any(v.get("st") == "проверено" and v.get("dir") == (1 if f.get("оценка", 0) > 0 else -1) for v in f.get("голоса") or [])]
+    xs.sort(key=lambda f: -abs(f.get("оценка") or 0))
+    return [f"{f['coin']}_USDT" for f in xs if f"{f['coin']}_USDT" not in skip][:n]
+
+def vstat(code):
+    a = ((SYSD.get("votes") or {}).get("голоса") or {}).get(code) or {}
+    s = a.get("24ч")
+    if not s: return "живая проверка: данных мало"
+    return (f"живая проверка за 24 ч: голосов {s.get('n')}, дней {s.get('дней')}, ход сверх рынка {s.get('сверх_рынка_%')}%, "
+            f"t по дням {s.get('t_по_дням')}")
+
+def sys_block(c):
+    sym = c[:-5]
+    core = bot("/core/coin", c=sym) or {}; psy = bot("/psy/coin", c=sym) or {}; cmp_ = bot("/compass/coin", c=sym) or {}
+    if not (core or psy or cmp_): return "ЧТО ВИДИТ НАША СИСТЕМА: данных нет (бот недоступен)."
+    out = ["ЧТО ВИДИТ НАША СИСТЕМА (бот skin_monitor, много слоёв: Корея, листинги/делистинги, новости, психология толпы, фандинг, "
+           "компас и др.). У каждого голоса — его живая проверка. Заметно доверять можно только слою с t по дням ≥ 2 при ≥ 10 днях "
+           "(и это ещё не доказательство); остальное — слабый довод; отрицательный ход сверх рынка — слой ошибается, читай наоборот."]
+    pp = ((SYSD.get("core") or {}).get("бумага") or {})
+    if pp.get("ядро") or pp.get("контроль"):
+        out.append(f"Ядро в целом на бумаге: сделка {(pp.get('ядро') or {}).get('ср_%')}% против случайного контроля {(pp.get('контроль') or {}).get('ср_%')}% "
+                   f"({(pp.get('ядро') or {}).get('n')} сделок).")
+    if core.get("голоса") is not None:
+        out.append(f"Ядро по монете: сторона {core.get('сторона')}, оценка {core.get('оценка')}, коридор 24 ч, %: {core.get('коридор_24ч_%')}")
+        for v in core["голоса"]:
+            out.append(f"- {v.get('code')}: за {'лонг' if (v.get('dir') or 0) > 0 else 'шорт'}, сила {v.get('s')}, {v.get('st')} — {v.get('why')} | {vstat(v.get('code'))}")
+        if not core["голоса"]: out.append("- голосов нет")
+    else:
+        out.append(f"Ядро: {core.get('нет_прогноза') or 'нет данных'}")
+    if psy.get("психология") or psy.get("гипотезы_за_сутки"):
+        out.append(f"Психология толпы (не доказана): {json.dumps(psy.get('психология'), ensure_ascii=False)[:500]}; "
+                   f"гипотезы за сутки: {json.dumps(psy.get('гипотезы_за_сутки'), ensure_ascii=False)[:400]}")
+    if cmp_.get("decision") is not None or len(cmp_) > 3:
+        out.append(f"Компас (не доказан, мало живых дней): {json.dumps({k: v for k, v in cmp_.items() if k != 'coin'}, ensure_ascii=False)[:600]}")
+    reg = (SYSD.get("votes") or {}).get("режим")
+    if reg: out.append(f"Режим рынка по системе: {reg}")
+    return "\n".join(out)
+
 def body_json(r):
     """JSON ответа; понимает и потоковый ответ (строки data: …)."""
     try: return r.json()
@@ -166,15 +225,17 @@ def coin_pack(c):
            f"по рынку; ОИ — открытый интерес):\n" + "\n".join(crowd) + "\n"
            f"Фандинг (за 8 ч, %): {fus}\n"
            f"Стакан, 20 уровней: покупки {bids / 1e3:.0f}к$, продажи {asks / 1e3:.0f}к$; лучшие цены {bb} / {aa}")
-    if len(txt) > 17000:                                   # бесплатный ИИ GitHub: ≤ 8000 токенов на запрос
-        txt = txt[:17000]
+    sb = sys_block(c)
+    SYSD.setdefault("примеры", {})[c] = sb[:3000]                # для проверки: что эксперт получил от нашей системы
+    txt = txt[:max(8000, 40000 - len(sb))] + "\n\n" + sb
     return txt, last, d
 
 SYSTEM = ("Ты — лучший в мире трейдер и психолог толпы. Ты читаешь график как действия живых людей: кто накапливает, где ловушки, "
           "где стоят стопы и ликвидации, кто сейчас ВЫНУЖДЕН действовать (ликвидации, стопы, фандинг, закрытие шортов/лонгов) и что "
           "толпа сделает дальше. Ты думаешь сам, а не сверяешься с таблицей индикаторов. Перевеса нет или картина мутная — ПРОПУСК: "
           "пропуск лучше плохой сделки. Цель и стоп ставь по реальным уровням графика (где стопы толпы, где была ликвидность), "
-          "соотношение цель/стоп не хуже 1,2. Вероятность — честная: сколько раз из 100 в такой ситуации цель будет раньше стопа. "
+          "соотношение цель/стоп не хуже 1,2. После графика — выводы нашей системы по монете с живой проверкой каждого слоя: "
+          "доказанным слоям доверяй, недоказанные — слабый довод, график и толпа важнее. Вероятность — честная: сколько раз из 100 в такой ситуации цель будет раньше стопа. "
           "Пиши по-русски, простыми словами, каждая причина — одна строка до 120 знаков. Отвечай ТОЛЬКО JSON.")
 
 def deep_prompt(pack, last, record, mistakes):
@@ -324,6 +385,12 @@ def main(out):
     rows_.sort(key=lambda r: -r["оценка"])
     top = [r["c"] for r in rows_[:3]]
     K.log("отбор:", [(r["c"], round(r["оценка"], 1)) for r in rows_[:6]], f"{time.time() - t0:.0f} с")
+    sys_load()
+    live = {x["contract"] for x in tk}
+    src = {c: "рынок" for c in top}
+    for c in sys_picks(busy | set(top)):
+        if c in live: top.append(c); src[c] = "наша система"
+    K.log("к эксперту:", [(c, src[c]) for c in top])
     # 4) модели
     cat = catalog()
     if cat and not st.get("каталог"): st["каталог"] = [m["id"] for m in cat]
@@ -353,7 +420,7 @@ def main(out):
             cd = {"t": now, "монета": c, "решение": cd["решение"], "тип": cd.get("тип", "другое"), "таймфрейм": cd.get("таймфрейм", "1ч"),
                   "вход": float(cd.get("вход") or last), "цель": float(cd.get("цель") or 0), "стоп": float(cd.get("стоп") or 0),
                   "срок_ч": int(cd.get("срок_ч") or 24), "вероятность": int(cd.get("вероятность") or 50), "почему": (cd.get("почему") or [])[:3],
-                  "модель": mdl, "цена_при_решении": last, "взгляд": j}
+                  "модель": mdl, "цена_при_решении": last, "взгляд": j, "отбор": src.get(c, "рынок")}
             if cd["решение"] != "ПРОПУСК":
                 cd["рынок"] = abs(cd["вход"] / last - 1) <= 0.003
                 if cd["рынок"]: cd["вход"] = last
@@ -364,7 +431,7 @@ def main(out):
         elif cd:
             K.log("карточка отброшена (не прошла проверку уровней):", json.dumps(cd, ensure_ascii=False)[:200])
     st["последний_запуск"] = now; st["модели"] = {"глубокая": deep_m[:3], "быстрая": screen_m[:3]}
-    st["диагностика"] = DIAG[-12:]
+    st["диагностика"] = DIAG[-12:]; st["наша_система"] = SYSD.get("примеры") or {}
     json.dump({"t": now, "cards": cards[-2000:], "state": st, "счёт": record_text(cards), "последняя": new, "журнал": LOG[-80:]},
               open(os.path.join(out, "cards.json"), "w"), ensure_ascii=False, default=float)
     K.log("готово:", (new or {}).get("монета"), (new or {}).get("решение"), f"{time.time() - t0:.0f} с")
