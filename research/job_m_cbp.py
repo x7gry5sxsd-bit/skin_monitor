@@ -11,44 +11,38 @@
   Мера — ход в нашу сторону; итог — после 0,12% на круг и фактического фандинга. t по дням (три монеты одного события зависимы).
   Непрерывный вариант: средняя премия часа, z к прошлым 7 дням; z ≥ 2 → лонг 24 ч, z ≤ −2 → шорт 24 ч, не чаще раза в 24 ч;
   отдельно для BTC и для корзины 10 крупных альтов (сверх BTC). Итого 8 проверок.
+v2 (17.12, 21:50): первый прогон (CB_*) упал по данным: 5-мин история Gate — ~35 дн, часовая — ~1 год, на часовых закрытиях премия
+  почти не выходит за ±0,15% (6 событий за год, у бота — 123 за 18 дн по стакану раз в 15 с). v2 (новые id CB2_*, +8 проверок):
+  «офшорная» цена — BTC-USDT OKX (5 мин, 2 года), ходы BTC/ETH/SOL — 5-мин свечи Coinbase (USD), фандинг — Gate. Остальное то же.
 """
 import time, datetime as dt, collections
 import numpy as np
 import mapkit as K
 
-PLAN = {"№": [5], "проверок": 8, "что": "премия Coinbase: события ±0,15% (как xbase) → 1/4/24 ч; z-премии → BTC и альты 24 ч"}
+PLAN = {"№": [5], "проверок": 8, "что": "v2: премия Coinbase к OKX (5 мин, 2 года): события ±0,15% → 1/4/24 ч; z-премии → BTC и альты 24 ч"}
 SINCE = int(dt.datetime(2024, 12, 1, tzinfo=dt.timezone.utc).timestamp())
 BOT_FROM = int(dt.datetime(2026, 11, 29, tzinfo=dt.timezone.utc).timestamp())
 THR, REARM, COST = 0.0015, 0.0005, 0.0012
-CB = "https://api.exchange.coinbase.com/products"
 ALTS = ["XRP", "DOGE", "ADA", "LINK", "AVAX", "LTC", "BCH", "DOT", "SUI", "TRX"]
 
-def cb_candles(prod, gran, t0, t1):
-    out = {}; a = t0; span = 300 * gran
-    while a < t1:
-        b = min(t1, a + span)
-        d = K.get(f"{CB}/{prod}/candles", {"granularity": gran, "start": dt.datetime.utcfromtimestamp(a).isoformat() + "Z",
-                                            "end": dt.datetime.utcfromtimestamp(b).isoformat() + "Z"})
-        for x in d or []:
-            if isinstance(x, list) and len(x) >= 5: out[int(x[0])] = float(x[4])
-        a = b; time.sleep(0.12)
-    return out
-
 def main(out):
-    t0 = time.time(); now = int(time.time()) // 3600 * 3600
-    G = {c: K.fut_candles(f"{c}_USDT", "5m", SINCE, now + 86400 + 600) for c in ("BTC", "ETH", "SOL")}
-    gran = 300
-    if len(G["BTC"]) < 50000:                      # Gate не отдал 5-мин историю → часовые (оговорка в итоге)
-        K.log("Gate 5 мин мало:", len(G["BTC"]), "→ перехожу на часовые свечи")
-        gran = 3600; G = {c: K.fut_candles(f"{c}_USDT", "1h", SINCE, now + 86400 + 3600) for c in ("BTC", "ETH", "SOL")}
-    K.log("Gate:", gran, "с", {c: len(v) for c, v in G.items()}, f"{time.time() - t0:.0f} с")
-    cb = cb_candles("BTC-USD", gran, SINCE, now); ut = cb_candles("USDT-USD", gran, SINCE, now)
-    K.log("Coinbase: BTC-USD", len(cb), "USDT-USD", len(ut), f"{time.time() - t0:.0f} с")
+    t0 = time.time(); now = int(time.time()) // 3600 * 3600; gran = 300
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(5) as ex:
+        fs = {k: ex.submit(K.cb_candles, p, 300, SINCE, now + 86400 + 600) for k, p in
+              (("cb", "BTC-USD"), ("ut", "USDT-USD"), ("ETH", "ETH-USD"), ("SOL", "SOL-USD"))}
+        fo = ex.submit(K.okx_candles, "BTC-USDT", "5m", SINCE, now)
+        R = {k: f.result() for k, f in fs.items()}; okx = fo.result()
+    cb, ut = R["cb"], R["ut"]
+    K.log("5 мин: Coinbase BTC-USD", len(cb), "USDT-USD", len(ut), "ETH", len(R["ETH"]), "SOL", len(R["SOL"]), "OKX BTC-USDT", len(okx),
+          f"{time.time() - t0:.0f} с")
+    # G — цены для ходов (5 мин, USD Coinbase); премия — к OKX
+    G = {"BTC": cb, "ETH": R["ETH"], "SOL": R["SOL"]}
     FU = {c: K.funding(f"{c}_USDT", SINCE, now + 86400) for c in G}
-    ts = sorted(t for t in cb if t in ut and t in G["BTC"])
-    prem = {t: cb[t] / (G["BTC"][t][3] * ut[t]) - 1 for t in ts}
+    ts = sorted(t for t in cb if t in ut and t in okx)
+    prem = {t: cb[t][3] / (okx[t][3] * ut[t][3]) - 1 for t in ts}
     K.log("точек премии:", len(prem), "медиана %:", round(100 * float(np.median(list(prem.values()))), 4) if prem else None)
-    if len(prem) < (10000 if gran == 300 else 2000):
+    if len(prem) < 20000:
         K.save(out, "m_cbp", PLAN, [], {"ошибка": "мало данных Coinbase/Gate", "точек": len(prem)}); return
     # ── события как в xbase ──
     armed = {"plus": True, "minus": True}; ev = []
@@ -74,7 +68,7 @@ def main(out):
     allt = ts; cut = allt[0] + K.CUT * (allt[-1] - allt[0])
     tests = []
     for (side, hs) in [("plus", "1ч"), ("plus", "4ч"), ("plus", "24ч"), ("minus", "1ч"), ("minus", "4ч"), ("minus", "24ч")]:
-        tests.append(K.test(f"CB_{side}_{hs}", 5, f"Премия Coinbase {'≥ +0,15% → лонг' if side == 'plus' else '≤ −0,15% → шорт'} {hs}",
+        tests.append(K.test(f"CB2_{side}_{hs}", 5, f"Премия Coinbase {'≥ +0,15% → лонг' if side == 'plus' else '≤ −0,15% → шорт'} {hs}",
                             rows[(side, hs)], cut, side="лонг" if side == "plus" else "шорт"))
     # ── непрерывный вариант по часам ──
     hp = collections.defaultdict(list)
@@ -84,8 +78,10 @@ def main(out):
     for i in range(168, len(hv)):
         w = hv[i - 168:i]; sdv = w.std()
         if sdv > 0: z[i] = (hv[i] - w.mean()) / sdv
-    bh = K.fut_candles("BTC_USDT", "1h", SINCE, now + 86400)
-    AH = {a: K.fut_candles(f"{a}_USDT", "1h", SINCE, now + 86400) for a in ALTS}
+    bh = K.cb_candles("BTC-USD", 3600, SINCE, now + 86400)
+    with ThreadPoolExecutor(5) as ex:
+        AH = dict(zip(ALTS, ex.map(lambda a: K.cb_candles(f"{a}-USD", 3600, SINCE, now + 86400), ALTS)))
+    K.log("альты Coinbase 1 ч:", {a: len(v) for a, v in AH.items()})
     rz_b, rz_a = [], []; last = -10 ** 12
     for i, h in enumerate(H_):
         if not np.isfinite(z[i]) or abs(z[i]) < 2 or h - last < 86400: continue
@@ -97,14 +93,14 @@ def main(out):
         ra = [AH[a][x][0] / AH[a][e][0] - 1 for a in ALTS if e in AH[a] and x in AH[a]]
         if len(ra) >= 5:
             m = float(np.mean(ra)); rz_a.append((e, sd * (m - rb), sd * m - 0.002))
-    tests.append(K.test("CB_z_BTC", 5, "z-премии Coinbase ≥2 / ≤−2 → BTC 24 ч", rz_b, cut, side="по знаку премии"))
-    tests.append(K.test("CB_z_ALT", 5, "z-премии Coinbase → корзина альтов 24 ч (сверх BTC)", rz_a, cut, side="по знаку премии"))
+    tests.append(K.test("CB2_z_BTC", 5, "z-премии Coinbase ≥2 / ≤−2 → BTC 24 ч", rz_b, cut, side="по знаку премии"))
+    tests.append(K.test("CB2_z_ALT", 5, "z-премии Coinbase → корзина альтов 24 ч (сверх BTC)", rz_a, cut, side="по знаку премии"))
     K.save(out, "m_cbp", PLAN, tests, {
         "событий": len(ev), "свечи_с": gran, "граница": time.strftime("%d.%m.%Y", time.gmtime(cut)),
         "сверка_с_ботом": {"событий_с_29.11": len(bot), "записей_x3": 3 * len(bot), "у_бота_записей": 369,
                            "plus_1ч_после_издержек_%": round(100 * float(np.mean(xb1)), 3) if xb1 else None, "n": len(xb1),
                            "XB1_в_журнале": "+0,38% (n 57, t 3,1)",
-                           "оговорка": "бот меряет премию по стакану раз в 15 с, здесь — по закрытиям 5-мин свечей перпа Gate"},
+                           "оговорка": "бот меряет премию по стакану Gate раз в 15 с, здесь — закрытия 5-мин свечей Coinbase к OKX"},
         "секунд": round(time.time() - t0)})
 
 if __name__ == "__main__":

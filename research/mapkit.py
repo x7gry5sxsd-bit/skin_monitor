@@ -84,6 +84,39 @@ def fund_sum(F, a, b):
     i = bisect.bisect_right(ts, a); j = bisect.bisect_right(ts, b)
     return float(sum(x[1] for x in F[i:j]))
 
+# ───────── (v2, 17.12) длинная история вне Gate: часовые свечи Gate хранятся ~1 год, 5-мин — ~35 дн ─────────
+CB = "https://api.exchange.coinbase.com/products"
+
+def cb_candles(prod, gran, t0, t1):
+    """Coinbase: → {t: (o, h, l, c)}; по 300 свечей за запрос."""
+    import datetime as _dt
+    out = {}; a = int(t0); span = 300 * gran
+    while a < t1:
+        b = min(int(t1), a + span)
+        d = get(f"{CB}/{prod}/candles", {"granularity": gran,
+                                         "start": _dt.datetime.fromtimestamp(a, _dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                                         "end": _dt.datetime.fromtimestamp(b, _dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")})
+        for x in d or []:
+            if isinstance(x, list) and len(x) >= 5 and float(x[4]) > 0:
+                out[int(x[0])] = (float(x[3]), float(x[2]), float(x[1]), float(x[4]))
+        a = b; time.sleep(0.3)
+    return out
+
+def okx_candles(inst, bar, t0, t1):
+    """OKX history-candles (назад по 100): → {t: (o, h, l, c)}."""
+    out = {}; after = int(t1) * 1000
+    while True:
+        d = get("https://www.okx.com/api/v5/market/history-candles", {"instId": inst, "bar": bar, "after": after, "limit": 100})
+        rows = (d or {}).get("data") or []
+        if not rows: break
+        for x in rows:
+            t = int(x[0]) // 1000
+            if t >= t0: out[t] = (float(x[1]), float(x[2]), float(x[3]), float(x[4]))
+        mn = min(int(x[0]) for x in rows)
+        if mn // 1000 <= t0 or mn >= after: break
+        after = mn; time.sleep(0.11)
+    return out
+
 # ───────── статистика ─────────
 def tclust(xs, ts, period=86400):
     """t среднего с кластерами по периоду (сделки одного дня/недели зависимы)."""

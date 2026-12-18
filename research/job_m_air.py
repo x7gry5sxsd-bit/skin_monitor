@@ -11,14 +11,18 @@
   поста; если перпа нет в течение 72 ч — событие пропускается. Выход — открытие свечи через 3 / 7 / 14 дней. Без стопа.
   Мера — ход в нашу сторону (шорт) СВЕРХ BTC. Итог — шорт после 0,4% издержек на круг и фактического фандинга Gate
   (шорт получает положительную ставку и платит отрицательную). t по неделям. 3 проверки (по сроку), все типы раздач вместе.
+v2 (17.12, 21:50): первый прогон (air_*) упал по данным, а не по идее — часовая история Gate хранится ~1 год, поэтому 82 из 95
+  раздач «без перпа» и на поиске 5 случаев. v2 (новые id air2_*, +3 проверки в поправку): вход — открытие первой 4-часовой свечи
+  перпа Gate, начавшейся не раньше чем через 1 ч после поста (4-ч история ~4 года); выход — открытие 4-ч свечи через 3/7/14 дн.
+  Остальное без изменений. Вердикты air_* остаются в журнале («мало случаев»).
 """
 import re, time, datetime as dt
 import mapkit as K
 import job_hunt as JH
 
 COST = 0.004
-HS = {"air_3d": 3, "air_7d": 7, "air_14d": 14}
-PLAN = {"№": [1], "проверок": 3, "что": "раздачи Binance новых токенов → шорт 3/7/14 дн, сверх BTC, после издержек и фандинга"}
+HS = {"air2_3d": 3, "air2_7d": 7, "air2_14d": 14}
+PLAN = {"№": [1], "проверок": 3, "что": "v2: раздачи Binance новых токенов → шорт 3/7/14 дн по 4-ч свечам Gate, сверх BTC, после издержек и фандинга"}
 SINCE = int(dt.datetime(2023, 1, 1, tzinfo=dt.timezone.utc).timestamp())
 
 def kind(body):
@@ -48,11 +52,11 @@ def main(out):
         seen.add(tick); ev.append((t, tick, k, body[:120].replace("\n", " ")))
     K.log("постов о раздачах по типам:", kinds, "событий с перпом Gate:", len(ev))
     now = time.time()
-    btc = K.fut_candles("BTC_USDT", "1h", SINCE - 86400, now)
+    btc = K.fut_candles("BTC_USDT", "4h", SINCE - 86400, now)
     rows = {h: [] for h in HS}; detail = []
     for t, tick, k, title in ev:
-        e = (int(t + 3600) // 3600 + (1 if (t + 3600) % 3600 else 0)) * 3600
-        c = K.fut_candles(f"{tick}_USDT", "1h", e - 3600, e + 15 * 86400 + 7200)
+        e = -(-(int(t) + 3600) // 14400) * 14400                     # первая 4-ч свеча, начавшаяся ≥ 1 ч после поста
+        c = K.fut_candles(f"{tick}_USDT", "4h", e - 14400, e + 15 * 86400 + 14400)
         first = min((x for x in c if x >= e), default=None)
         if first is None or first - e > 72 * 3600:
             detail.append({"монета": tick, "тип": k, "пост": time.strftime("%d.%m.%Y %H:%M", time.gmtime(t)), "пропуск": "перпа Gate нет 72 ч"}); continue
@@ -61,7 +65,7 @@ def main(out):
         d = {"монета": tick, "тип": k, "пост": time.strftime("%d.%m.%Y %H:%M", time.gmtime(t)), "вход": time.strftime("%d.%m %H:%M", time.gmtime(first))}
         for hid, D in HS.items():
             x = first + D * 86400
-            if x + 3600 > now or x not in c or not b0 or x not in btc: continue
+            if x + 14400 > now or x not in c or not b0 or x not in btc: continue
             r = c[x][0] / p0 - 1; rb = btc[x][0] / b0 - 1
             fu = K.fund_sum(F, first, x)
             rows[hid].append((first, -(r - rb), -r - COST + fu)); d[hid] = round(-100 * r, 1)

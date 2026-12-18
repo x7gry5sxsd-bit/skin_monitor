@@ -12,12 +12,15 @@
   Календарь: лонг BTC с 00:00 UTC 1-го числа на 3 дня; то же для корзины 10 альтов; понедельник 00:00 → вторник 00:00
   (знак с поиска). Мера — ход сверх обычного хода такой же длины за прошлые 365 дн (чтобы рост рынка не выдавался за эффект).
   Итог — после 0,12% (0,2% корзина) и фандинга. 3 проверки. Всего 6.
+v2 (17.12, 21:50): NQ и DXY в первом прогоне упёрлись в часовую историю Gate (~1 год): NQ — 242 случая вместо ~900, DXY — 0.
+  v2 (новые id MAC2_*, +3 проверки): BTC для NQ — часовые свечи Coinbase BTC-USD; для DXY — дневки Gate (вход 00:00 UTC). Календарь
+  не менялся (дневки Gate, история полная) — его вердикты те же.
 """
 import time, datetime as dt, collections
 import numpy as np
 import mapkit as K
 
-PLAN = {"№": [17, 18], "проверок": 6, "что": "NQ час → BTC 1/4 ч, DXY день → BTC 24 ч, начало месяца → BTC и альты 3 дн, понедельник → BTC"}
+PLAN = {"№": [17, 18], "проверок": 6, "v2": "NQ и DXY — новые id MAC2_* (+3 в поправку)", "что": "NQ час → BTC 1/4 ч, DXY день → BTC 24 ч, начало месяца → BTC и альты 3 дн, понедельник → BTC"}
 ALTS = ["ETH", "XRP", "DOGE", "ADA", "LINK", "AVAX", "LTC", "BCH", "DOT", "TRX"]
 SINCE = int(dt.datetime(2020, 6, 1, tzinfo=dt.timezone.utc).timestamp())
 
@@ -33,8 +36,10 @@ def yahoo(sym, itv, rng):
 
 def main(out):
     t0 = time.time(); now = int(time.time()) // 3600 * 3600
-    btc = K.fut_candles("BTC_USDT", "1h", SINCE, now + 86400)
+    btc = K.cb_candles("BTC-USD", 3600, now - 740 * 86400, now + 86400)          # (v2) часовая история Gate ~1 год
+    bd = K.fut_candles("BTC_USDT", "1d", SINCE, now + 86400)
     FB = K.funding("BTC_USDT", SINCE, now + 86400)
+    K.log("BTC Coinbase 1 ч:", len(btc), "Gate 1 д:", len(bd))
     tests = []; info = {}
     # ── NQ → BTC ──
     nq = yahoo("NQ=F", "1h", "730d"); info["NQ_часов"] = len(nq)
@@ -53,7 +58,7 @@ def main(out):
                 last = e; dirn = 1 if v > 0 else -1; r = btc[x][0] / btc[e][0] - 1
                 for s in (1, -1):
                     sd = s * dirn; R[s].append((e, sd * r, sd * r - 0.0012 - sd * K.fund_sum(FB, e, x)))
-            t_ = K.two_sided(f"MAC_NQ_{H}h", 17, f"Ход фьючерса Nasdaq за час → BTC {H} ч", R, cut)
+            t_ = K.two_sided(f"MAC2_NQ_{H}h", 17, f"Ход фьючерса Nasdaq за час → BTC {H} ч", R, cut)
             t_["сторона"] = t_["сторона"].replace("лонг", "за Nasdaq").replace("шорт", "против Nasdaq")
             tests.append(t_)
     # ── DXY → BTC ──
@@ -66,16 +71,15 @@ def main(out):
         for t in k:
             if lo < rr[t] < hi: continue
             e = (t // 86400 + 1) * 86400; x = e + 86400
-            if e not in btc or x not in btc: continue
-            dirn = 1 if rr[t] > 0 else -1; r = btc[x][0] / btc[e][0] - 1
+            if e not in bd or x not in bd: continue
+            dirn = 1 if rr[t] > 0 else -1; r = bd[x][0] / bd[e][0] - 1
             for s in (1, -1):
                 sd = s * dirn; R[s].append((e, sd * r, sd * r - 0.0012 - sd * K.fund_sum(FB, e, x)))
-        t_ = K.two_sided("MAC_DXY", 17, "Ход доллара (DXY) за день → BTC 24 ч", R, cut)
+        t_ = K.two_sided("MAC2_DXY", 17, "Ход доллара (DXY) за день → BTC 24 ч", R, cut)
         t_["сторона"] = t_["сторона"].replace("лонг", "за долларом").replace("шорт", "против доллара")
         tests.append(t_)
     # ── календарь ──
     AH = {a: K.fut_candles(f"{a}_USDT", "1d", SINCE, now + 86400) for a in ALTS}
-    bd = K.fut_candles("BTC_USDT", "1d", SINCE, now + 86400)
     days = sorted(bd); cutc = days[0] + K.CUT * (days[-1] - days[0])
     def excess(series, d, D):
         """ход за D дн с d минус средний ход D дн за прошлые 365 дн."""

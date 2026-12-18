@@ -13,13 +13,17 @@
   Сигнал — z к прошлым 90 дням. Событие: z ≥ 1 или ≤ −1; сторона не задана → знак с поиска («по сигналу» или «против»).
   Вход — открытие часа 13:00 UTC перпа Gate того же дня, выход через 7 / 28 дн; не чаще раза в срок; BTC и ETH вместе,
   t по неделям. Итог — после 0,12% и фандинга Gate. Проверки: RR, BF, базис × 7 и 28 дн = 6.
+v2 (17.12, 21:50): первый прогон (OPT_*) дал 0 сделок — часовая история Gate ~1 год, а граница поиска 11.2024; улыбка нашлась лишь
+  в 624 днях из 2542 (сделок с 06:00 мало). v2 (новые id OPT2_*, +6 проверок): вход — открытие дневной свечи Gate следующего дня
+  (00:00 UTC), выход через 7/28 дн; сделки опционов — с 00:00 UTC, до 4000 за день; в корзине улыбки ≥ 3 сделки. Пишется покрытие
+  по годам и разбор нескольких дней (сколько сделок, с IV, в окне срока, в корзинах).
 """
 import math, time, datetime as dt, collections, re
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import mapkit as K
 
-PLAN = {"№": [7, 15], "проверок": 6, "что": "Deribit: перекос улыбки RR25, бабочка BF25, базис квартального фьючерса → BTC/ETH 7 и 28 дн (знак с поиска)"}
+PLAN = {"№": [7, 15], "проверок": 6, "что": "v2: Deribit: перекос улыбки RR25, бабочка BF25, базис квартального фьючерса → BTC/ETH 7 и 28 дн (знак с поиска), дневки Gate"}
 SINCE = int(dt.datetime(2020, 1, 1, tzinfo=dt.timezone.utc).timestamp())
 HOSTS = ["https://history.deribit.com/api/v2/public", "https://www.deribit.com/api/v2/public"]
 MON = {m: i + 1 for i, m in enumerate("JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split())}
@@ -41,8 +45,8 @@ def drb(path, params):
     return None
 
 def day_trades(cur, d):
-    a = (d + 6 * 3600) * 1000; tr = []
-    for _ in range(3):
+    a = d * 1000; tr = []
+    for _ in range(4):
         r = drb("get_last_trades_by_currency_and_time", {"currency": cur, "kind": "option", "start_timestamp": a,
                                                           "end_timestamp": (d + 86400) * 1000, "count": 1000, "sorting": "asc",
                                                           "include_old": "true"})
@@ -52,14 +56,19 @@ def day_trades(cur, d):
         a = x[-1]["timestamp"] + 1
     return tr
 
-def smile(tr):
+SAMPLE = {}
+
+def smile(tr, key=None):
     c25, p25, atm = [], [], []
+    st = {"сделок": len(tr), "с_IV": 0, "в_окне_срока": 0}
     for x in tr:
+        if x.get("iv"): st["с_IV"] += 1
         n = x.get("instrument_name", ""); iv = x.get("iv"); S = x.get("index_price")
         E = expiry(n)
         if not (iv and S and E): continue
         T = (E - x["timestamp"] / 1000) / (365 * 86400)
         if not (20 / 365 <= T <= 45 / 365): continue
+        st["в_окне_срока"] += 1
         parts = n.split("-")
         try: Kp = float(parts[2])
         except Exception: continue
@@ -73,7 +82,9 @@ def smile(tr):
             dl = ncdf(d1) - 1
             if -0.32 <= dl <= -0.18: p25.append(iv)
             if -0.6 <= dl <= -0.4: atm.append(iv)
-    if min(len(c25), len(p25), len(atm)) < 5: return None
+    st.update({"колл25": len(c25), "пут25": len(p25), "ATM": len(atm)})
+    if key and (key[1] % (97 * 86400) < 86400): SAMPLE[f"{key[0]} {time.strftime('%d.%m.%Y', time.gmtime(key[1]))}"] = st
+    if min(len(c25), len(p25), len(atm)) < 3: return None
     c, p, a = float(np.median(c25)), float(np.median(p25)), float(np.median(atm))
     return c - p, (c + p) / 2 - a
 
@@ -101,9 +112,12 @@ def main(out):
     SER = {}
     for cur in ("BTC", "ETH"):
         with ThreadPoolExecutor(6) as ex:
-            sm = dict(zip(days, ex.map(lambda d: smile(day_trades(cur, d)), days)))
+            sm = dict(zip(days, ex.map(lambda d: smile(day_trades(cur, d), (cur, d)), days)))
         rr = {d: v[0] for d, v in sm.items() if v}; bf = {d: v[1] for d, v in sm.items() if v}
         K.log(cur, "дней с улыбкой:", len(rr), "из", len(days), f"{time.time() - t0:.0f} с", DIAG)
+        byy = {}
+        for d_ in rr: y = time.gmtime(d_).tm_year; byy[y] = byy.get(y, 0) + 1
+        K.log(cur, "покрытие по годам:", dict(sorted(byy.items())))
         perp = chart(f"{cur}-PERPETUAL", SINCE, today)
         basis = {}; qs = quarterlies(2020, 2027)
         for E in qs:
@@ -120,7 +134,8 @@ def main(out):
         SER[cur] = {"RR": rr, "BF": bf, "BASIS": basis}
     if sum(len(SER[c]["RR"]) for c in SER) < 500:
         K.save(out, "m_opt", PLAN, [], {"ошибка": "архив Deribit не отдал сделки", "диагностика": DIAG}); return
-    G = {c: K.fut_candles(f"{c}_USDT", "1h", SINCE, today + 30 * 86400) for c in SER}
+    G = {c: K.fut_candles(f"{c}_USDT", "1d", SINCE, today + 30 * 86400) for c in SER}     # (v2) дневки: часовая история Gate ~1 год
+    K.log("дневки Gate:", {c: len(v) for c, v in G.items()}, "разбор дней:", SAMPLE)
     FU = {c: K.funding(f"{c}_USDT", SINCE, today + 30 * 86400) for c in SER}
     cut = SINCE + K.CUT * (today - SINCE)
     def z90(s):
@@ -139,18 +154,18 @@ def main(out):
                 z = z90(SER[cur][sig]); last = -10 ** 12; g = G[cur]
                 for d in sorted(z):
                     if abs(z[d]) < 1 or d - last < hd * 86400: continue
-                    e = d + 13 * 3600; x = e + hd * 86400
+                    e = d + 86400; x = e + hd * 86400
                     if e not in g or x not in g: continue
                     last = d; dirn = 1 if z[d] > 0 else -1
                     r = g[x][0] / g[e][0] - 1; fu = K.fund_sum(FU[cur], e, x)
                     for s in (1, -1):
                         sd = s * dirn; R[s].append((e, sd * r, sd * r - 0.0012 - sd * fu))
-            t_ = K.two_sided(f"OPT_{sig}_{hd}d", num, f"{nm} → BTC/ETH {hd} дн", R, cut, period=7 * 86400)
+            t_ = K.two_sided(f"OPT2_{sig}_{hd}d", num, f"{nm} → BTC/ETH {hd} дн", R, cut, period=7 * 86400)
             t_["сторона"] = t_["сторона"].replace("лонг", "по сигналу").replace("шорт", "против сигнала")
             tests.append(t_)
     now_ = {c: {k: (round(v[max(v)], 2) if v else None) for k, v in SER[c].items()} for c in SER}
     K.save(out, "m_opt", PLAN, tests, {"дней": {c: {k: len(v) for k, v in SER[c].items()} for c in SER}, "последние": now_,
-                                        "граница": time.strftime("%d.%m.%Y", time.gmtime(cut)), "диагностика": DIAG,
+                                        "граница": time.strftime("%d.%m.%Y", time.gmtime(cut)), "диагностика": DIAG, "разбор_дней": SAMPLE,
                                         "секунд": round(time.time() - t0)})
 
 if __name__ == "__main__":

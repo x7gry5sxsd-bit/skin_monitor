@@ -9,12 +9,14 @@
   (пороги — только по поиску). Сторона не задана (рост премии — приток или перегрев?) → знак с поиска: «по сигналу» или «против».
   Вход — открытие следующего часа перпа Gate. Проверки: ΔП → BTC 24 ч и 72 ч; zП → BTC 24 ч и 72 ч; ΔП → корзина 10 альтов
   сверх BTC 24 ч и 72 ч. Не чаще раза в срок. Итог — после 0,12% (BTC) / 0,2% (корзина) и фандинга BTC. 6 проверок.
+v2 (17.12, 21:50): первый прогон (U_*) упёрся в часовую историю Gate (~1 год) — на поиске 18–44 случая из 2,5 лет премии.
+  v2 (новые id U2_*, +6 проверок): ходы BTC и альтов — часовые свечи Coinbase (USD), фандинг — Gate. Остальное то же.
 """
 import time, datetime as dt, collections
 import numpy as np
 import mapkit as K
 
-PLAN = {"№": [6], "проверок": 6, "что": "премия USDT в Корее: ΔП и zП → BTC 24/72 ч, ΔП → альты сверх BTC 24/72 ч (знак с поиска)"}
+PLAN = {"№": [6], "проверок": 6, "что": "v2: премия USDT в Корее: ΔП и zП → BTC 24/72 ч, ΔП → альты сверх BTC 24/72 ч (знак с поиска); цены Coinbase"}
 SINCE = int(dt.datetime(2023, 1, 1, tzinfo=dt.timezone.utc).timestamp())
 ALTS = ["XRP", "DOGE", "ADA", "LINK", "AVAX", "LTC", "BCH", "DOT", "SUI", "TRX"]
 
@@ -72,9 +74,12 @@ def main(out):
             w = P[i - 720:i]; s = w.std()
             if s > 0: z30[i] = (P[i] - w.mean()) / s
     cut = H[0] + K.CUT * (H[-1] - H[0])
-    btc = K.fut_candles("BTC_USDT", "1h", H[0], now + 4 * 86400)
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(4) as ex:
+        P_ = dict(zip(["BTC"] + ALTS, ex.map(lambda a: K.cb_candles(f"{a}-USD", 3600, H[0], now + 4 * 86400), ["BTC"] + ALTS)))
+    btc = P_["BTC"]; AH = {a: P_[a] for a in ALTS}
+    K.log("Coinbase 1 ч:", {a: len(v) for a, v in P_.items()})
     FB = K.funding("BTC_USDT", H[0], now + 4 * 86400)
-    AH = {a: K.fut_candles(f"{a}_USDT", "1h", H[0], now + 4 * 86400) for a in ALTS}
     def events(sig, hours, target):
         se = sig[[i for i, t in enumerate(H) if t < cut]]; se = se[np.isfinite(se)]
         lo, hi = np.percentile(se, 10), np.percentile(se, 90)
@@ -98,12 +103,12 @@ def main(out):
                     sd = s * dirn; R[s].append((e, sd * (m - rb), sd * m - 0.002))
         return R
     tests = []
-    for tid, sig, hrs, tgt, name in (("U_d24_BTC24", d24, 24, "btc", "Δ премии USDT за 24 ч → BTC 24 ч"),
-                                     ("U_d24_BTC72", d24, 72, "btc", "Δ премии USDT за 24 ч → BTC 72 ч"),
-                                     ("U_z30_BTC24", z30, 24, "btc", "Премия USDT к 30 дням (z) → BTC 24 ч"),
-                                     ("U_z30_BTC72", z30, 72, "btc", "Премия USDT к 30 дням (z) → BTC 72 ч"),
-                                     ("U_d24_ALT24", d24, 24, "alt", "Δ премии USDT → альты сверх BTC 24 ч"),
-                                     ("U_d24_ALT72", d24, 72, "alt", "Δ премии USDT → альты сверх BTC 72 ч")):
+    for tid, sig, hrs, tgt, name in (("U2_d24_BTC24", d24, 24, "btc", "Δ премии USDT за 24 ч → BTC 24 ч"),
+                                     ("U2_d24_BTC72", d24, 72, "btc", "Δ премии USDT за 24 ч → BTC 72 ч"),
+                                     ("U2_z30_BTC24", z30, 24, "btc", "Премия USDT к 30 дням (z) → BTC 24 ч"),
+                                     ("U2_z30_BTC72", z30, 72, "btc", "Премия USDT к 30 дням (z) → BTC 72 ч"),
+                                     ("U2_d24_ALT24", d24, 24, "alt", "Δ премии USDT → альты сверх BTC 24 ч"),
+                                     ("U2_d24_ALT72", d24, 72, "alt", "Δ премии USDT → альты сверх BTC 72 ч")):
         R = events(sig, hrs, tgt)
         t_ = K.two_sided(tid, 6, name, R, cut)
         t_["сторона"] = t_["сторона"].replace("лонг", "по сигналу").replace("шорт", "против сигнала")
