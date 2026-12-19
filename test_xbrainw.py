@@ -42,5 +42,22 @@ class BrainW(unittest.TestCase):
         self.assertIn("последний_круг", r.get_json())
 
 
+class BrainPage(unittest.TestCase):
+    def setUp(self):
+        self.W, self.mm = load("xbrainw", {"XBW_ON": "0"})
+
+    def test_render(self):
+        d = {"t": NOW, "теней": 5, "тени_итог": "отсеяна голосами: 3 шт.", "разбор_движений": "🔎 тест", "уроки": ["урок <1>"],
+             "решения": [{"t": NOW, "монета": "HYPE_USDT", "пара": "P2", "сетап": "S4", "решение": "НЕ ВХОДИТЬ", "картинка": "chart_HYPE.png",
+                          "совет": [{"эксперт": "структура", "голос": "ПРОТИВ", "уверенность": 70, "довод": "боковик"}],
+                          "сценарии": [{"картина": "боковик", "вероятность": 50, "что_дальше": "стоит"}], "что_произошло": ["a", "b"]}]}
+        self.W.PAGE.update({"t": 9e18, "d": d})
+        c = self.mm.app.test_client()
+        self.assertEqual(c.get("/brain?t=bad").status_code, 403)
+        r = c.get(f"/brain?t={self.mm.STATS_TOKEN}"); h = r.get_data(as_text=True)
+        self.assertEqual(r.status_code, 200)
+        for x in ("HYPE", "chart_HYPE.png", "боковик", "структура", "урок &lt;1&gt;"): self.assertIn(x, h)
+
+
 if __name__ == "__main__":
     unittest.main()
