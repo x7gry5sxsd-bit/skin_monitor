@@ -169,7 +169,7 @@ def two_sided(tid, num, name, rows_by_side, cut, period=86400, note=None, extra=
     return test(tid, num, name, rows_by_side[sd], cut, period, side=f"{'лонг' if sd > 0 else 'шорт'} (знак выбран на поиске)",
                 note=note, extra=extra)
 
-N_JOURNAL = 1002            # (19.12) проверок в журнале: 989 + 10 ТОЛПА-2 (job_crowd2) + 3 стопа B-AIR (job_airsl)
+N_JOURNAL = 1019            # (19.12) проверок в журнале: 989 + 10 ТОЛПА-2 (job_crowd2) + 3 стопа B-AIR (job_airsl) + 17 ШИРОКО-1 (job_wide1)
 
 def thr_default():
     from statistics import NormalDist
