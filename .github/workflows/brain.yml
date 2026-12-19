@@ -1,10 +1,10 @@
-# МОЗГ (18.12): думающий эксперт по графикам всех монет Gate — каждые 30 минут, Claude по подписке владельца (Haiku смотрит, Opus решает).
+# МОЗГ v2 (19.12): разметка SMC по всем ликвидным монетам Gate каждые ~10 мин → голоса всех источников → картинка → решение Opus → карточка.
 # Код — ветка res (research/job_brain.py). Карточки — в Telegram (секреты TG_BOT_TOKEN, TG_CHAT_ID) и в research-results/brain/cards.json.
 # Ничего не торгует. Запустить сразу: Actions → brain → Run workflow.
 name: brain
 on:
   schedule:
-    - cron: "*/5 * * * *"        # GitHub часто пропускает запуски по расписанию: стучимся каждые 5 мин, работаем раз в ~30 мин
+    - cron: "*/5 * * * *"        # GitHub часто пропускает запуски по расписанию: стучимся каждые 5 мин, работаем раз в ~10 мин
   workflow_dispatch:
 permissions:
   contents: write
@@ -17,12 +17,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - name: пора? (не чаще раза в 28 мин; ручной запуск — всегда)
+      - name: пора? (не чаще раза в 9 мин; ручной запуск — всегда)
         id: due
         run: |
           t=$(curl -s "https://raw.githubusercontent.com/${{ github.repository }}/research-results/brain/cards.json?$(date +%s)" | python3 -c "import json,sys; print(int(json.load(sys.stdin)['state'].get('последний_запуск', 0)))" 2>/dev/null || echo 0)
           now=$(date +%s); echo "прошло $(( (now - t) / 60 )) мин"
-          if [ "${{ github.event_name }}" = "schedule" ] && [ $((now - t)) -lt 1680 ]; then echo "go=0" >> "$GITHUB_OUTPUT"; else echo "go=1" >> "$GITHUB_OUTPUT"; fi
+          if [ "${{ github.event_name }}" = "schedule" ] && [ $((now - t)) -lt 540 ]; then echo "go=0" >> "$GITHUB_OUTPUT"; else echo "go=1" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
         if: steps.due.outputs.go == '1'
         with:
@@ -32,7 +32,7 @@ jobs:
         if: steps.due.outputs.go == '1'
         with:
           python-version: "3.12"
-      - run: pip install requests numpy
+      - run: pip install requests numpy matplotlib
         if: steps.due.outputs.go == '1'
       - name: Claude Code (ИИ по подписке владельца, ключ — секрет CLAUDE_CODE_OAUTH_TOKEN)
         if: steps.due.outputs.go == '1'
@@ -63,6 +63,7 @@ jobs:
             git worktree add /tmp/rr FETCH_HEAD
             mkdir -p /tmp/rr/brain
             cp research/out/brain/cards.json /tmp/rr/brain/cards.json
+            cp research/out/brain/chart_*.png /tmp/rr/brain/ 2>/dev/null || true
             cp research/out/run_log_brain.json /tmp/rr/brain/run_log.json 2>/dev/null || true
             (cd /tmp/rr && git add -A && (git commit -m "brain ${GITHUB_SHA::7}" || echo "nothing new") && git push origin HEAD:refs/heads/research-results) && break
             sleep 20
