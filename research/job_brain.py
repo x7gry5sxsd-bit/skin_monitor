@@ -27,6 +27,7 @@ import job_snap as SN
 import job_smc as M
 import job_brain1 as B1
 import job_brainlearn as BL
+import job_brainlab as LAB
 
 LEDGER_URL = B1.LEDGER_URL
 LIVE = {"P1": ("1h", 3600, "4h", 14400, 72, 1), "P2": ("15m", 900, "1h", 3600, 24, 1), "P3": ("5m", 300, "15m", 900, 8, 2)}
@@ -619,12 +620,36 @@ def main(out):
         try:
             bb = SN.candles("BTC_USDT", "1h", 40); bt = {x[0]: x[4] for x in bb}
             btc6 = {t: round((bt[t] / bt[t - 6 * 3600] - 1) * 100, 1) for t in bt if t - 6 * 3600 in bt}
-            R = BL.missed_report(coins[:101], now, sh, cards, btc6, lambda m, s_, u: B1.ask_claude(m, s_, u, "high"), jparse2)
-            txt = BL.missed_text(R); B1.tg(txt); st["разбор_движений"] = txt
-            led.setdefault("разборы", []).append(R); K.log("разбор движений:", R.get("движений"))
+            ask = lambda m, s_, u: B1.ask_claude(m, s_, u, "high")
+            ALL = LAB.load_all(coins[:101], now, B1.bot); W = LAB.window(ALL, now)
+            K.log(f"лаборатория мозга: монет {len(ALL)}, монето-часов в окне {len(W)}")
+            def base_fn(mv):
+                S_ = ALL.get(mv["c"]); i_ = int(np.searchsorted(S_["T"], mv["начало"])) if S_ else None
+                m_ = LAB.metrics_at(S_, i_) if S_ else None
+                return LAB.base_rate(W, LAB.flagset(m_), mv["side"]) if m_ else None
+            R = BL.missed_report(coins[:101], now, sh, cards, btc6, ask, jparse2, base_fn, LAB.FAILED_TXT, ", ".join(LAB.METRICS))
+            reg = led.setdefault("реестр", {})
+            n1 = LAB.registry_add(reg, R.get("признаки"), "разбор", now)
+            CC = LAB.case_control(ALL, R.get("движения") or [], ask, jparse2, now)
+            n2 = LAB.registry_add(reg, CC.get("признаки"), "случай-контроль", now)
+            LAB.registry_day(reg, W, day)
+            led.setdefault("слепые", []).append(CC); led["слепые"] = led["слепые"][-200:]
+            txt = BL.missed_text(R)
+            if CC.get("групп"):
+                txt += (f"\n🎯 Случай — контроль вслепую: Opus угадал победителя {CC['угадал']} из {CC['групп']} (случайно — 1 из 5). "
+                        f"Отличие не нашлось: {sum('не нашл' in str(g.get('отличие', '')).lower() for g in CC['группы'])}. "
+                        f"Новых признаков в реестр: {n1 + n2} (всего {len(reg)}).")
+            B1.tg(txt); st["разбор_движений"] = txt
+            led.setdefault("разборы", []).append(R); K.log("разбор движений:", R.get("движений"), "групп:", CC.get("групп"))
         except Exception as e:
             K.log("разбор движений:", str(e)[:120])
         st["разбор_день"] = day
+    if hh.tm_wday == 6 and hh.tm_hour >= 9 and st.get("неделя_лаб") != day:                       # воскресенье: 3 строки
+        try:
+            lines = LAB.weekly_lines(led.get("реестр") or {}, led.get("слепые") or [])
+            B1.tg("🧪 Лаборатория мозга за неделю:\n" + "\n".join(lines)); st["неделя_лаб_строки"] = lines
+        except Exception as e: K.log("неделя лаборатории:", str(e)[:100])
+        st["неделя_лаб"] = day
     if now >= 1798243200 and now - float((st.get("уроки") or {}).get("t") or 0) >= 7 * 86400:      # с 26.12, раз в неделю
         try:
             Lw = BL.weekly_lessons(sh, lambda m, s_, u: B1.ask_claude(m, s_, u, "high"), jparse2, now); st["уроки"] = Lw
@@ -735,7 +760,9 @@ def main(out):
     st["тени_итог"] = shadow_text(sh)
     try: json.dump(BL.page(cards, sh, st, shadow_text), open(os.path.join(out, "page.json"), "w"), ensure_ascii=False, default=float)
     except Exception as e: K.log("page:", str(e)[:80])
-    json.dump({"t": now, "cards": cards, "тени": sh[-6000:], "разборы": (led.get("разборы") or [])[-30:], "state": st,
+    st["реестр_счёт"] = LAB.registry_score(led.get("реестр") or {})[:30]; st["слепые_счёт"] = LAB.blind_stats(led.get("слепые") or [])
+    json.dump({"t": now, "cards": cards, "тени": sh[-6000:], "разборы": (led.get("разборы") or [])[-30:], "реестр": led.get("реестр") or {},
+               "слепые": (led.get("слепые") or [])[-200:], "state": st,
                "счёт": track(cards), "журнал": K.LOG[-120:]},
               open(os.path.join(out, "cards.json"), "w"), ensure_ascii=False, indent=1, default=float)
     K.log("готово:", len(new), "решений")
