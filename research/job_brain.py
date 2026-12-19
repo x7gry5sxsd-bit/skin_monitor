@@ -92,13 +92,28 @@ def scan_coin(c, now):
 # ───────────────────────── голоса источников ─────────────────────────
 def wshrink(x, m): return round(0.3 * (1 - m) + x * m, 2)
 
+# (аудит 19.12, «да» владельца) слои, проваленные на истории или ошибавшиеся вживую, — вес 0:
+#   компас (cmp: t −0,65 на истории, 98% совпадает с климатологией), у_дна/у_вершины_недели и моментум (D01–D30, КУДА-1 — провалены),
+#   паника и фандинг в прямом виде (вживую со знаком наоборот, t −4,9 / −3,4).
+FAILED = {"компас": "провален на истории (t −0,65)", "у_дна_недели": "провален (D-серия)", "у_вершины_недели": "провален (D-серия)",
+          "моментум": "провален (D-серия)", "паника": "вживую ошибается со знаком наоборот", "фандинг": "вживую ошибается со знаком наоборот"}
+YOUNG_CAP = 0.45                                           # слой с проверкой < 10 дней не бывает «сильным» (≥ 0,5)
+
 def core_weight(code):
+    if code in FAILED: return 0.0, FAILED[code] + " — вес 0"
     a = (((B1.SYSD.get("votes") or {}).get("голоса") or {}).get(code) or {}).get("24ч") or {}
     t_, d_ = f(a.get("t_по_дням")), f(a.get("дней"))
     if not math.isfinite(t_) or not math.isfinite(d_): return 0.3, "проверки мало"
-    m = min(1.0, d_ / 10); return wshrink(max(-1, min(1, t_ / 3)), m), f"t {t_:.1f} за {d_:.0f} дн"
+    m = min(1.0, d_ / 10); w = wshrink(max(-1, min(1, t_ / 3)), m)
+    if d_ < 10: w = max(-YOUNG_CAP, min(YOUNG_CAP, w))
+    return w, f"t {t_:.1f} за {d_:.0f} дн" + (" (молодой — не сильный)" if d_ < 10 else "")
+
+# (19.12) рыночные голоса, чьи идеи уже провалены в журнале (ТОЛПА-1, 13–14.12, Gate): вес 0, пока ТОЛПА-2 (Binance) не докажет обратное
+MKT_FAILED = {"толпа": "идея провалена (ТОЛПА-1: Т2/Т2з)", "крупные": "идея провалена (ТОЛПА-1: Т1/Т1з)",
+              "фандинг": "идея провалена (ТОЛПА-1: Ф1/Ф2; в ядре — знак наоборот)", "ликвидации": "идея провалена (ТОЛПА-1: К1/К1з)"}
 
 def own_weight(st, name):
+    if name in MKT_FAILED: return 0.0, MKT_FAILED[name] + " — вес 0"
     s = (st.get("источники") or {}).get(name) or {}; r_, w_ = s.get("верно", 0), s.get("неверно", 0); n = r_ + w_
     if n == 0: return 0.3, "своего счёта ещё нет"
     p = (r_ + 1) / (n + 2); return wshrink(2 * p - 1, min(1.0, n / 20)), f"прав {r_} из {n}"
@@ -249,7 +264,8 @@ def ev(p, cd, m):
     return p * (0.5 * g1 + 0.5 * q2 * g2) - (1 - p) * L_ - COST
 
 def calib(cards):
-    xs = [c for c in cards if c.get("v") == 2 and c.get("исход") and c.get("решение") in ("ЛОНГ", "ШОРТ") and c.get("вероятность") is not None]
+    xs = [c for c in cards if c.get("v") == 2 and c.get("исход") and c["исход"].get("итог") != "не исполнено"
+          and c.get("решение") in ("ЛОНГ", "ШОРТ") and c.get("вероятность") is not None]
     if not xs: return "калибровки ещё нет"
     out = []
     for a, b in ((0, 50), (50, 60), (60, 70), (70, 80), (80, 101)):
@@ -368,11 +384,26 @@ def ask_opus(system, user, png):
 
 # ───────────────────────── проверка и учёба ─────────────────────────
 def resolve(cd, now):
-    """Цель 1 (половина), цель 2 или безубыток, стоп, срок — по 5-мин свечам с момента решения."""
-    t0 = cd["t"]; end = t0 + cd["срок_ч"] * 3600; c = cd["монета"]; d = 1 if cd["решение"] == "ЛОНГ" else -1
+    """Вход засчитывается, только если цена дошла до середины диапазона входа в окне min(2 ч, срок/3); иначе «не исполнено».
+    Дальше: цель 1 (половина), цель 2 или безубыток, стоп, срок — по 5-мин свечам."""
+    return resolve_levels(cd["монета"], 1 if cd["решение"] == "ЛОНГ" else -1, cd["вход"], cd["стоп"], cd["цель1"], cd["цель2"],
+                          cd["t"], cd["срок_ч"], now, need_touch=True)
+
+def resolve_levels(c, d, e, stop, t1, t2, t0, hold_h, now, need_touch=False):
+    end = t0 + hold_h * 3600
     cs = K.fut_candles(c, "5m", t0, min(now, end) + 300, step=300); ks = sorted(k for k in cs if k >= t0 - 299)
     if not ks: return None
-    e, stop, t1, t2 = cd["вход"], cd["стоп"], cd["цель1"], cd["цель2"]; half = False; r = 0.0
+    half = False; r = 0.0
+    if need_touch:
+        win = t0 + min(2 * 3600, hold_h * 3600 / 3); j0 = None
+        for i, k in enumerate(ks):
+            if k > win: break
+            o, h, l, cl, v = cs[k]
+            if l <= e <= h: j0 = i; break
+        if j0 is None:
+            if now >= win or now >= end: return {"итог": "не исполнено", "р": 0.0, "когда": int(win)}
+            return None
+        ks = ks[j0:]
     for k in ks:
         o, h, l, cl, v = cs[k]
         hi, lo = (h, l) if d > 0 else (-l, -h)
@@ -390,6 +421,7 @@ def resolve(cd, now):
 
 def learn(cd, st):
     """Кто был прав: при плюсе — источники «за», при минусе — «против». Веса пересчитываются из этих счётчиков."""
+    if cd["исход"]["итог"] == "не исполнено": cd["разбор"] = "вход не исполнен — в учёт не идёт"; return
     win = cd["исход"]["р"] > 0; right, wrong = [], []
     for n, v, w, why, sc in cd.get("голоса") or []:
         if v == 0 or n not in MKT_SRC:
@@ -401,7 +433,8 @@ def learn(cd, st):
     cd["разбор"] = f"Правы были: {', '.join(right) or 'никто'}; ошиблись: {', '.join(wrong) or 'никто'}."
 
 def track(cards, tp=None):
-    xs = [c for c in cards if c.get("исход") and c.get("решение") in ("ЛОНГ", "ШОРТ") and (tp is None or c.get("сетап") == tp)]
+    xs = [c for c in cards if c.get("исход") and c["исход"].get("итог") != "не исполнено" and c.get("решение") in ("ЛОНГ", "ШОРТ")
+          and (tp is None or c.get("сетап") == tp)]
     if not xs: return "сигналов этого типа ещё не было"
     hit = sum("цель 1" in c["исход"]["итог"] for c in xs)
     return f"цель 1 раньше стопа: {hit} из {len(xs)}, в среднем {100 * np.mean([c['исход']['р'] for c in xs]):+.2f}%"
@@ -448,6 +481,36 @@ def jparse2(s):
         k += 1
     try: return json.loads("".join(out))
     except Exception: return B1.jparse(s)
+
+# ───────────── теневой учёт (аудит 19.12): каждая точка — и отсеянная, и с отказом совета — проверяется по ценам ─────────────
+def shadow_add(sh, sp, score, why, now):
+    if any(x["c"] == sp["c"] and x["pair"] == sp["pair"] and x["side"] == sp["side"] and x["t"] > now - sp["hold"] * 3600 for x in sh[-400:]):
+        return None
+    x = {"t": now, "c": sp["c"], "pair": sp["pair"], "type": sp["type"], "side": sp["side"], "e": sp["last"], "stop": sp["stop"],
+         "t1": sp["t1"], "t2": sp["t2"], "hold": sp["hold"], "сумма": score, "группа": "отсеяна голосами" if why else "прошла голоса",
+         "правило": why}
+    sh.append(x); return x
+
+def shadow_resolve(sh, now, limit=30):
+    n = 0
+    for x in sh:
+        if n >= limit: break
+        if x.get("исход") or now < x["t"] + x["hold"] * 3600 + 300: continue
+        try:
+            r = resolve_levels(x["c"], x["side"], x["e"], x["stop"], x["t1"], x["t2"], x["t"], x["hold"], now)
+            if r: x["исход"] = {"итог": r["итог"], "р": round(r["р"], 5)}
+        except Exception as e:
+            x["исход"] = {"итог": "ошибка", "р": 0.0}; K.log("тень", x["c"], str(e)[:60])
+        n += 1
+
+def shadow_text(sh):
+    G = collections.defaultdict(list)
+    for x in sh:
+        if x.get("исход") and x["исход"]["итог"] not in ("ошибка",):
+            G[x.get("совет_решение") and f"совет: {x['совет_решение']}" or x["группа"]].append(x["исход"])
+    if not G: return "теневых итогов ещё нет"
+    return "; ".join(f"{g}: {len(v)} шт., цель 1 раньше стопа {100 * np.mean(['цель 1' in o['итог'] for o in v]):.0f}%, "
+                     f"в среднем {100 * np.mean([o['р'] for o in v]):+.2f}%" for g, v in sorted(G.items()))
 
 def tg_photo(png, caption):
     t = os.environ.get("TG_BOT_TOKEN", "").strip(); ch = os.environ.get("TG_CHAT_ID", "").strip()
@@ -510,7 +573,7 @@ def main(out):
     if not led:
         try: led = requests.get(LEDGER_URL + f"?{now}", timeout=30).json()
         except Exception: led = {}
-    cards = led.get("cards") or []; st = led.get("state") or {}
+    cards = led.get("cards") or []; st = led.get("state") or {}; sh = led.get("тени") or []
     try:
         smc = requests.get(SMC_URL + f"?{now}", timeout=30).json(); smc["tests_by"] = {t["id"].replace("SMC1_", ""): t for t in smc.get("tests") or []}
     except Exception: smc = {}
@@ -521,11 +584,13 @@ def main(out):
                 r = resolve(cd, now)
                 if r: cd["исход"] = r; learn(cd, st); K.log("итог", cd["монета"], r["итог"], f"{100 * r['р']:+.2f}%", cd["разбор"])
             except Exception as e: K.log("проверка", cd.get("монета"), str(e)[:80])
+    shadow_resolve(sh, now)
     # 2) сутки: строка счёта и тревога по Корее
     day = time.strftime("%Y-%m-%d", time.gmtime(now + 3 * 3600))
     if time.gmtime(now + 3 * 3600).tm_hour >= 9 and st.get("день_строки") != day:
         x24 = [c for c in cards if c.get("v") == 2 and c["t"] > now - 86400 and c.get("решение") in ("ЛОНГ", "ШОРТ")]
-        B1.tg(f"🧠 Эксперт за сутки: карточек {len(x24)}. Всего: {track(cards)}.\nЧестность вероятностей: {calib(cards)}.")
+        B1.tg(f"🧠 Эксперт за сутки: карточек {len(x24)}. Всего: {track(cards)}.\nЧестность вероятностей: {calib(cards)}.\n"
+              f"Тени (все точки, без отбора): {shadow_text(sh)}.")
         st["день_строки"] = day
     # 3) поиск точек входа по всем ликвидным монетам
     tk = K.get(f"{K.GATE}/futures/usdt/tickers") or []
@@ -557,6 +622,7 @@ def main(out):
         except Exception as e: K.log("голоса", sp["c"], str(e)[:80]); continue
         score, stop_why = judge(V)
         K.log("точка", sp["c"], sp["pair"], sp["type"], "лонг" if sp["side"] > 0 else "шорт", "сумма", score, stop_why or "→ эксперту")
+        sp["тень"] = shadow_add(sh, sp, score, stop_why, now)
         cands.append((sp, V, score, stop_why))
         if len(cands) >= 12: break
     go = [x for x in cands if not x[3]]
@@ -569,11 +635,19 @@ def main(out):
     new = []
     for sp, V, score, why in go[:limit]:
         if now < pause or (not demo and st["решений"]["n"] >= PER_DAY) or B1.LIMIT: break
+        mm = mathx(sp)
+        if not demo:
+            pre = ev(min(0.95, (mm["опора_%"] + 15) / 100), {"вход": sp["entry"], "цель1": sp["t1"], "цель2": sp["t2"], "стоп": sp["stop"]}, mm)
+            skip = "риск меньше 0,8% — комиссия съедает ход" if sp["R%"] < 0.8 else (
+                   f"даже с запасом +15 п. к расчёту ожидание {100 * pre:+.2f}% — не в плюсе" if pre <= 0 else None)
+            if skip:
+                K.log("до совета отсеяно", sp["c"], skip)
+                if sp.get("тень"): sp["тень"]["группа"] = "отсеяна до совета (расчёт)"; sp["тень"]["правило"] = skip
+                continue
         try: png = picture(sp, os.path.join(out, f"chart_{sp['c']}.png"))
         except Exception as e: K.log("картинка", sp["c"], str(e)[:80]); continue
         pack, last, _, _ = B1.coin_pack(sp["c"])
         side = "ЛОНГ" if sp["side"] > 0 else "ШОРТ"
-        mm = mathx(sp)
         ans, mdl = ask_opus(SYSTEM, deep_prompt(sp, V, f"{score}" + (f" — {why}" if why else ""), pack, hist_text(smc, sp),
                                                 mistakes(cards, sp["type"], side), mm), png)
         st["решений"]["n"] += 1
@@ -608,6 +682,7 @@ def main(out):
             tg_photo(png, f"ДЕМО по запросу · {sp['c'][:-5]} · {LIVE_NAME[sp['pair']]} · {TYPE_NAME[sp['type']]}: НЕ ВХОДИТЬ.\n"
                           f"{' '.join(cd['что_произошло'])[:400]}\nЗа: {cd['за'][:150]}\nПротив: {cd['против'][:150]}"); B1.tg(council_text(cd))
         K.log("решение", sp["c"], cd["решение"], cd.get("правило") or "", mdl)
+        if sp.get("тень"): sp["тень"]["совет_решение"] = cd["решение"]; sp["тень"]["совет_вероятность"] = cd.get("вероятность")
         new.append(cd)
     if demo: st["force_done"] = force
     # 5) тревога: Корея в карточках (должно быть 0)
@@ -618,6 +693,7 @@ def main(out):
     cards = (cards + new)[-2000:]
     st["последний_запуск"] = now; st["диагностика"] = B1.DIAG[-12:]
     st["веса_источников"] = {n: own_weight(st, n)[0] for n in MKT_SRC}
-    json.dump({"t": now, "cards": cards, "state": st, "счёт": track(cards), "журнал": K.LOG[-120:]},
+    st["тени_итог"] = shadow_text(sh)
+    json.dump({"t": now, "cards": cards, "тени": sh[-6000:], "state": st, "счёт": track(cards), "журнал": K.LOG[-120:]},
               open(os.path.join(out, "cards.json"), "w"), ensure_ascii=False, indent=1, default=float)
     K.log("готово:", len(new), "решений")

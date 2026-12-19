@@ -169,8 +169,27 @@ def two_sided(tid, num, name, rows_by_side, cut, period=86400, note=None, extra=
     return test(tid, num, name, rows_by_side[sd], cut, period, side=f"{'лонг' if sd > 0 else 'шорт'} (знак выбран на поиске)",
                 note=note, extra=extra)
 
+N_JOURNAL = 1002            # (19.12) проверок в журнале: 989 + 10 ТОЛПА-2 (job_crowd2) + 3 стопа B-AIR (job_airsl)
+
+def thr_default():
+    from statistics import NormalDist
+    return round(NormalDist().inv_cdf(1 - 0.025 / N_JOURNAL), 2)
+
+def passes(s, thr):
+    return bool(s and s.get("n", 0) >= 20 and (s.get("мера_%") or 0) > 0 and (s.get("t") or 0) >= thr and (s.get("итог_%") or 0) > 0
+                and all((x or 0) > 0 for x in (s.get("половины_%") or [0])))
+
+def seal(tests, thr):
+    """(аудит 19.12, «да» владельца) Закрытая часть видна только у проверок, прошедших поиск по порогу; остальное запечатано,
+    чтобы никто (и я) не подглядывал в закрытые 30% у непрошедших."""
+    for t in tests:
+        if isinstance(t, dict) and t.get("закрытые") and not passes(t.get("поиск"), thr):
+            t["закрытые"] = {"запечатано": f"поиск не прошёл порог t {thr} — закрытая часть не показывается"}
+    return tests
+
 def save(out, job, plan, tests, data=None):
     os.makedirs(out, exist_ok=True)
+    seal(tests, plan.get("порог_t") or thr_default())
     assert len(tests) <= plan["проверок"], f"{job}: проверок больше, чем объявлено в плане"
     res = {"job": job, "t": int(time.time()), "plan": plan, "tests": tests, "данные": data or {}, "журнал": LOG[-400:]}
     json.dump(res, open(os.path.join(out, "result.json"), "w"), ensure_ascii=False, indent=1, default=float)
