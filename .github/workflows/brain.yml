@@ -1,28 +1,30 @@
-# МОЗГ v2 (19.12): разметка SMC по всем ликвидным монетам Gate каждые ~10 мин → голоса всех источников → картинка → решение Opus → карточка.
-# Код — ветка res (research/job_brain.py). Карточки — в Telegram (секреты TG_BOT_TOKEN, TG_CHAT_ID) и в research-results/brain/cards.json.
-# Ничего не торгует. Запустить сразу: Actions → brain → Run workflow.
+# МОЗГ v2 (19.12): разметка SMC по всем ликвидным монетам Gate → голоса источников → картинка → совет экспертов (Claude Opus по
+# подписке владельца) → карточка в Telegram. Ничего не торгует.
+# Расписание GitHub ненадёжно (19.12: за 5 ч ни одного запуска по */5), поэтому — ЦЕПОЧКА: один запуск крутит эксперта каждые
+# 10 минут ~5 ч 20 мин, в конце сам запускает следующий. Расписание раз в час — только резерв, если цепочка оборвалась.
+# Код берётся из ветки res на каждом круге (загрузки в res действуют без перезапуска). Запустить вручную: Actions → brain → Run workflow.
 name: brain
 on:
   schedule:
-    - cron: "*/5 * * * *"        # GitHub часто пропускает запуски по расписанию: стучимся каждые 5 мин, работаем раз в ~10 мин
+    - cron: "41 * * * *"
   workflow_dispatch:
 permissions:
   contents: write
-  models: read
+  actions: write
 concurrency:
   group: brain
   cancel-in-progress: false
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 350
     steps:
-      - name: пора? (не чаще раза в 9 мин; ручной запуск — всегда)
+      - name: пора? (резерв по расписанию — только если цепочка молчит 20+ мин)
         id: due
         run: |
           t=$(curl -s "https://raw.githubusercontent.com/${{ github.repository }}/research-results/brain/cards.json?$(date +%s)" | python3 -c "import json,sys; print(int(json.load(sys.stdin)['state'].get('последний_запуск', 0)))" 2>/dev/null || echo 0)
-          now=$(date +%s); echo "прошло $(( (now - t) / 60 )) мин"
-          if [ "${{ github.event_name }}" = "schedule" ] && [ $((now - t)) -lt 540 ]; then echo "go=0" >> "$GITHUB_OUTPUT"; else echo "go=1" >> "$GITHUB_OUTPUT"; fi
+          now=$(date +%s); echo "с прошлого круга $(( (now - t) / 60 )) мин"
+          if [ "${{ github.event_name }}" = "schedule" ] && [ $((now - t)) -lt 1200 ]; then echo "go=0" >> "$GITHUB_OUTPUT"; else echo "go=1" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
         if: steps.due.outputs.go == '1'
         with:
@@ -39,9 +41,8 @@ jobs:
         run: |
           curl -fsSL https://claude.ai/install.sh | bash
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - name: brain
+      - name: эксперт — круг каждые 10 минут, ~5 ч 20 мин
         if: steps.due.outputs.go == '1'
-        run: python research/run.py
         env:
           JOBS: brain
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -49,22 +50,34 @@ jobs:
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
           BOT_READ_TOKEN: ${{ secrets.BOT_READ_TOKEN }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-        continue-on-error: true
-      - name: publish (with retry)
-        if: steps.due.outputs.go == '1'
+          LEDGER_FILE: /tmp/ledger.json
         run: |
           git config user.name "research-bot"
           git config user.email "research-bot@users.noreply.github.com"
-          test -f research/out/brain/cards.json || { echo "нет результата"; exit 0; }
-          for i in 1 2 3 4 5 6; do
-            git worktree remove --force /tmp/rr 2>/dev/null || true
-            rm -rf /tmp/rr; git worktree prune
-            git fetch origin research-results
-            git worktree add /tmp/rr FETCH_HEAD
-            mkdir -p /tmp/rr/brain
-            cp research/out/brain/cards.json /tmp/rr/brain/cards.json
-            cp research/out/brain/chart_*.png /tmp/rr/brain/ 2>/dev/null || true
-            cp research/out/run_log_brain.json /tmp/rr/brain/run_log.json 2>/dev/null || true
-            (cd /tmp/rr && git add -A && (git commit -m "brain ${GITHUB_SHA::7}" || echo "nothing new") && git push origin HEAD:refs/heads/research-results) && break
-            sleep 20
+          end=$(( $(date +%s) + 19200 ))
+          while [ "$(date +%s)" -lt "$end" ]; do
+            start=$(date +%s)
+            git fetch -q --depth 1 origin res && git reset -q --hard FETCH_HEAD || true
+            rm -rf research/out
+            git fetch -q origin research-results && git show FETCH_HEAD:brain/cards.json > /tmp/ledger.json 2>/dev/null || rm -f /tmp/ledger.json
+            timeout 1500 python research/run.py || echo "круг упал"
+            for i in 1 2 3 4 5 6; do
+              git worktree remove --force /tmp/rr 2>/dev/null || true
+              rm -rf /tmp/rr; git worktree prune
+              git fetch -q origin research-results
+              git worktree add -q /tmp/rr FETCH_HEAD
+              mkdir -p /tmp/rr/brain
+              cp research/out/brain/cards.json /tmp/rr/brain/cards.json 2>/dev/null || true
+              cp research/out/brain/chart_*.png /tmp/rr/brain/ 2>/dev/null || true
+              cp research/out/run_log_brain.json /tmp/rr/brain/run_log.json 2>/dev/null || true
+              (cd /tmp/rr && git add -A && (git commit -q -m "brain ${GITHUB_SHA::7}" || echo "нечего публиковать") && git push -q origin HEAD:refs/heads/research-results) && break
+              sleep 20
+            done
+            left=$(( 600 - ($(date +%s) - start) ))
+            [ "$left" -gt 0 ] && sleep "$left"
           done
+      - name: следующий запуск цепочки
+        if: always() && steps.due.outputs.go == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run brain.yml --ref main --repo "${{ github.repository }}" || echo "не удалось — подхватит резерв по расписанию"
