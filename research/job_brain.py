@@ -1,630 +1,586 @@
-"""МОЗГ (xbrain на GitHub, 18.12, задача владельца): думающий эксперт по графикам всех монет Gate — бумага и сигналы.
+"""МОЗГ v2 (19.12.2026, задача владельца «эксперт в графике каждой монеты»): разметка SMC по всем ликвидным монетам Gate →
+точка входа → голоса ВСЕХ источников с весами по их живому счёту → картинка графика с разметкой → решение Claude Opus →
+карточка в Telegram (картинка, вход, цель 1, цель 2, стоп, за/против, вероятность и счёт) → проверка цель 1 / цель 2 / стоп →
+разбор: какие источники были правы, веса меняются сами. Только бумага и сигналы, ничего не торгует.
 
-Каждые 30 минут (.github/workflows/brain.yml в main, код — ветка res):
-  1. Снимок: 150 самых торгуемых перпов USDT Gate; отбор монет, где «что-то происходит» (объём к обычному, сжатие хода, открытый
-     интерес за 4 ч, ликвидации, сдвиг толпы, фандинг) — как job_snap. Монеты с открытой карточкой и сигналом за 12 ч — пропуск.
-  2. Claude Sonnet (подписка владельца, секрет CLAUDE_CODE_OAUTH_TOKEN; бесплатный ИИ GitHub закрыт 30.07.2026) одним запросом
-     смотрит кандидатов — 3 по рынку + до 2 по нашей системе: есть ли идея и насколько сильная.
-  3. Claude Opus (запасной — Sonnet) думает над лучшей идеей силой ≥ 50, не чаще 24 раз в сутки: читает график как
-     действия людей и выдаёт карточку ЛОНГ / ШОРТ / ПРОПУСК: вход, цель, стоп, срок, вероятность, 3 причины, тип ситуации.
-     Перед решением видит свой счёт и последние ошибки.
-  4. Карточка — в Telegram (секреты GitHub TG_BOT_TOKEN, TG_CHAT_ID), всё — в research-results/brain/cards.json.
-  5. Проверка: по 5-мин свечам Gate — что раньше: цель или стоп (в одной свече — считаю стоп), иначе закрытие в срок.
-     Итог «если бы входили по каждому»: $100 на сигнал, после 0,1% комиссии. Раз в день (после 09:00 Мск) — одна строка в Telegram.
-  6. Подстройка: тип ситуации с ≥ 10 закрытыми и попаданием < 35% — присылается только при вероятности ≥ 70% (остальное — тихо, на
-     бумагу); хороший тип — как обычно. Ничего не торгуется.
+Правила (записаны до работы):
+  * Монеты: бессрочные USDT Gate, оборот за сутки ≥ $3 млн, до 150 по обороту. Монеты с корейской активностью (корейский голос в
+    ядре бота) НЕ берутся — корейские модули работают отдельно. Если больше половины карточек за сутки связаны с Кореей — тревога.
+  * Разметка — та же, что проверялась на истории (job_smc.py, SMC-1): свинги, пулы ликвидности, снятие, слом структуры, зоны
+    старшего ТФ (имбаланс, ордер-блок), тренд старшего ТФ. Пары: 4ч→1ч, 1ч→15м, 15м→5м. Точка — слом структуры на последней
+    закрытой свече входного ТФ (на 5м — на одной из двух последних).
+  * Голоса: каждый источник — «за» (+1), «против» (−1) или «нейтрально» (0) относительно стороны сетапа. Вес — по живому счёту:
+    голоса ядра бота — по их проверке в боте (t по дням, дни); рыночные источники (фандинг, толпа, крупные, ОИ, ликвидации, стакан,
+    рынок BTC, Hyperliquid) — по собственному счёту этого модуля: на старте 0,3, дальше доля правоты (сходится за 20 сигналов).
+  * Ни один источник не даёт сигнал в одиночку: нужен хотя бы один источник «за» кроме самого графика и сумма голосов > 0.
+    Сильные (|вес| ≥ 0,5) за и против одновременно → «НЕ ВХОДИТЬ».
+  * Opus видит картинку с разметкой, все данные и голоса, свои прошлые ошибки на похожих сетапах и решает.
+    Не больше 2 решений за запуск и 24 в сутки. Лимит подписки → пауза 1 ч.
+  * Проверка: половина на цели 1, остаток — цель 2 или безубыток; стоп раньше — стоп; срок — по паре (72/24/8 ч). Издержки 0,2%.
 """
-import json, os, re, time, math, collections, subprocess, tempfile
+import json, os, re, time, math, tempfile, subprocess, collections, bisect
 import numpy as np
 import requests
+from concurrent.futures import ThreadPoolExecutor
 import mapkit as K
 import job_snap as SN
+import job_smc as M
+import job_brain1 as B1
 
-LEDGER_URL = "https://raw.githubusercontent.com/x7gry5sxsd-bit/skin_monitor/research-results/brain/cards.json"
-INF = "https://models.github.ai/inference/chat/completions"
-CAT = "https://models.github.ai/catalog/models"
-DEEP_PREF = ["anthropic/claude-opus", "anthropic/claude-sonnet", "anthropic/claude", "openai/gpt-5", "openai/o3", "openai/o4-mini",
-             "openai/gpt-4.1", "xai/grok-3", "openai/gpt-4o", "meta/llama-4-maverick"]
-BANNED = ("deepseek",)                                     # решение владельца 18.12: DeepSeek не брать никогда
-SCREEN_PREF = ["openai/gpt-4.1-mini", "openai/gpt-4o-mini", "openai/gpt-5-mini", "meta/llama-3.3-70b-instruct", "mistral-ai/mistral-small"]
-SETUPS = ["ловушка_покупателей", "ловушка_продавцов", "выжимание_шортов", "выжимание_лонгов", "раздача", "накопление",
-          "пробой_после_сжатия", "отскок_после_паники", "продолжение_тренда", "другое"]
-NOTIONAL, FEE = 100.0, 0.001
-LOG = K.LOG
+LEDGER_URL = B1.LEDGER_URL
+LIVE = {"P1": ("1h", 3600, "4h", 14400, 72, 1), "P2": ("15m", 900, "1h", 3600, 24, 1), "P3": ("5m", 300, "15m", 900, 8, 2)}
+LIVE_NAME = {"P1": "1ч (контекст 4ч)", "P2": "15м (контекст 1ч)", "P3": "5м (контекст 15м)"}
+TYPE_NAME = {"S1": "снятие ликвидности + слом", "S2": "снятие + слом по тренду", "S3": "снятие в зоне + слом",
+             "S4": "полный: снятие → зона → слом, по тренду"}
+MIN_VOL, N_COINS, PER_RUN, PER_DAY, COST = 3e6, 150, 2, 24, 0.002
+MKT_SRC = ["фандинг", "толпа", "крупные", "ОИ", "ликвидации", "стакан", "рынок BTC", "Hyperliquid"]
+HL = "https://api.hyperliquid.xyz/info"
+SMC_URL = "https://raw.githubusercontent.com/x7gry5sxsd-bit/skin_monitor/research-results/smc/result.json"
+HL_URL = "https://raw.githubusercontent.com/x7gry5sxsd-bit/skin_monitor/research-results/hl/hl_top.json"
 
-def tok(): return os.environ.get("GITHUB_TOKEN", "")
-def HDR(): return {"Authorization": f"Bearer {tok()}", "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28",
-                   "Content-Type": "application/json", "Accept-Encoding": "identity"}
-DIAG = []                                                  # (18.12) что ответил сервер, если ответ не разобран — в cards.json → state.диагностика
+def f(x):
+    try: return float(x)
+    except Exception: return float("nan")
 
-def diag(where, r):
+fmt, rows = B1.fmt, B1.rows
+
+# ───────────────────────── поиск сетапов ─────────────────────────
+def arrs(cs, step, now):
+    cs = [x for x in cs if x[0] + step <= now]                       # только закрытые свечи
+    if len(cs) < 60: return None
+    a = np.array([x[:5] for x in cs], float)
+    return a[:, 0], a[:, 1], a[:, 2], a[:, 3], a[:, 4], cs
+
+BTC24 = {}
+def scan_coin(c, now):
+    """→ [сетап] с разметкой для картинки. Свечи: 5м 300, 15м 300, 1ч 300, 4ч 200."""
     try:
-        b = r.content or b""
-        DIAG.append({"где": where, "код": r.status_code, "тип": r.headers.get("content-type", ""), "сжатие": r.headers.get("content-encoding", ""), "адрес": str(r.url)[:120],
-                     "переходы": [h.status_code for h in r.history], "куда": str(r.headers.get("location", ""))[:120],
-                     "длина": len(b), "начало": b[:200].decode("utf-8", "replace")})
-    except Exception as e:
-        DIAG.append({"где": where, "ошибка": str(e)[:80]})
-
-# ───────────── наша система (бот skin_monitor на Render, ключ только для чтения) ─────────────
-BOT = "https://skin-monitor.onrender.com"
-SYSD = {}                                                  # /core и /core/votes — один раз за запуск
-
-def bot(path, **p):
-    rt = os.environ.get("BOT_READ_TOKEN", "").strip()
-    if not rt: return None
-    try:
-        r = requests.get(BOT + path, params={**p, "t": rt}, timeout=60)
-        return r.json() if r.status_code == 200 else None
-    except Exception as e:
-        K.log("бот", path, str(e)[:60]); return None
-
-KNOW = """ЧТО МЫ УЖЕ ЗНАЕМ (наши проверки до 19.12.2026; строгий порог — с поправкой на ~990 проверок). Это справка, не основа:
-основа — твоё чтение графика и всех данных вместе.
-- Доказано на истории одно: токены из раздач Binance (HODLer, Launchpool, Megadrop) в первые 14 дней падают сильнее BTC
-  (худший случай −96% — без стопа опасно). Относится только к монетам, где такая раздача реально была.
-- Кандидаты (не доказано): премия Coinbase → BTC на 1–4 ч; базис Deribit.
-- ПРОВАЛЕНО (не используй как довод): «у дна недели → вверх / у вершины → вниз», моментум и разворот по дням, портфели,
-  календарь, связь с Nasdaq/DXY, соцсети. Ядро бота в целом не лучше случайного. Паника и фандинг как голоса ошибались.
-- Корейские модули работают отдельно; монеты с корейской активностью этому эксперту не дают."""
-
-REGD = {}
-def walk(x, sym, out):
-    if isinstance(x, dict):
-        if any(isinstance(v, str) and v.upper() in (sym, sym + "_USDT") for v in x.values()):
-            out.append(x); return
-        for v in x.values(): walk(v, sym, out)
-    elif isinstance(x, list):
-        for v in x: walk(v, sym, out)
-
-def reg_mentions(sym):
-    """Упоминания монеты в реестре и модулях бота: события, раздачи, корейские сделки, делистинги, короткий список."""
-    if not REGD:
-        for pth in ("/reg", "/upbit", "/bdl", "/kwallet"): REGD[pth] = bot(pth)
-        try:
-            rt = os.environ.get("BOT_READ_TOKEN", "").strip()
-            h = requests.get(BOT + "/map", params={"t": rt}, timeout=60).text if rt else ""
-            REGD["/map"] = re.sub(r"[ \t]+", " ", re.sub(r"<[^>]+>", "\n", h))
-        except Exception:
-            REGD["/map"] = ""
+        raw = {iv: SN.candles(c, iv, n) for iv, n in (("5m", 300), ("15m", 300), ("1h", 300), ("4h", 200))}
+    except Exception:
+        return []
     out = []
-    for pth in ("/reg", "/upbit", "/bdl", "/kwallet"):
-        hits = []; walk(REGD.get(pth), sym, hits)
-        out += [f"{pth}: {json.dumps(x, ensure_ascii=False, default=str)[:300]}" for x in hits[-4:]]
-    for ln in (REGD.get("/map") or "").splitlines():
-        if re.search(rf"\b{re.escape(sym)}\b", ln) and len(out) < 14: out.append("/map: " + ln.strip()[:200])
+    for pp, (iv, st, civ, cst, hold_h, fresh) in LIVE.items():
+        A, B = arrs(raw[iv], st, now), arrs(raw[civ], cst, now)
+        if not A or not B: continue
+        T, o, h, l, cl, cs = A; TH, oh, hh, lh, ch, chs = B
+        n = len(cl); last = cl[-1]
+        for side in (1, -1):
+            if side > 0: O, H, L, C, OH, HH, LH, CH = o, h, l, cl, oh, hh, lh, ch
+            else: O, H, L, C, OH, HH, LH, CH = -o, -l, -h, -cl, -oh, -lh, -hh, -ch
+            ctx = M.htf_context(TH, OH, HH, LH, CH, cst)
+            # «следующая свеча» — текущая цена: вход по рынку сейчас
+            T2_ = np.append(T, T[-1] + st); O2 = np.append(O, C[-1]); H2 = np.append(H, C[-1]); L2 = np.append(L, C[-1]); C2 = np.append(C, C[-1])
+            S = M.setups(T2_, O2, H2, L2, C2, st, ctx, hold_h)
+            for s in S:
+                if s["j"] < n + 1 - fresh: continue                   # слом не на свежей свече
+                e = s["e"]; R = s["R"]
+                if not (e - R < C[-1] < s["t1"]): continue
+                tp = "S4" if (s["trend"] == 1 and s["zone"]) else ("S2" if s["trend"] == 1 else ("S3" if s["zone"] else "S1"))
+                sg = side
+                zones = [(z[2] * sg, z[3] * sg) for z in ctx[2] if z[0] <= T[-1] + st < z[1]][-6:]
+                a48 = cl[-49:]; vol = float(np.std(np.diff(np.log(a48)))) * 100
+                m24 = side * (cl[-1] / cl[-25] - 1) * 100
+                feat = {"тренд": int(s["trend"]), "зона": int(bool(s["zone"])), "R%": 100 * R / abs(e), "ц1R": (s["t1"] - e) / R,
+                        "ц2R": (s["t2"] - e) / R, "вол%": vol, "ход24%": m24, "btc24%": side * BTC24.get("v", 0.0),
+                        "час": time.gmtime(now).tm_hour}
+                out.append({"c": c, "pair": pp, "side": side, "type": tp, "entry": e * sg, "stop": s["stop"] * sg, "feat": feat,
+                            "t1": s["t1"] * sg, "t2": s["t2"] * sg, "R%": round(100 * R / abs(e), 2), "trend": s["trend"] * sg,
+                            "zones": [(min(a, b), max(a, b)) for a, b in zones], "sweep_j": None, "last": float(last),
+                            "candles": cs[-120:], "ctx_candles": chs[-60:], "tf": iv, "ctf": civ, "hold": hold_h})
     return out
 
-MKT = {}
-def market_block():
-    """BTC — фон всего рынка (один раз за запуск)."""
-    if "txt" not in MKT:
-        try:
-            h4 = SN.candles("BTC_USDT", "4h", 18); h1 = SN.candles("BTC_USDT", "1h", 24)
-            MKT["txt"] = f"РЫНОК В ЦЕЛОМ — BTC (перп Gate):\n[4 часа]\n{rows(h4, 18)}\n[1 час]\n{rows(h1, 24)}"
-        except Exception:
-            MKT["txt"] = "РЫНОК В ЦЕЛОМ: нет данных BTC"
-    return MKT["txt"]
+# ───────────────────────── голоса источников ─────────────────────────
+def wshrink(x, m): return round(0.3 * (1 - m) + x * m, 2)
 
-KR = ("корея", "kr_")
-CORE_C = {}
-def core_coin(sym):
-    if sym not in CORE_C: CORE_C[sym] = bot("/core/coin", c=sym) or {}
-    return CORE_C[sym]
+def core_weight(code):
+    a = (((B1.SYSD.get("votes") or {}).get("голоса") or {}).get(code) or {}).get("24ч") or {}
+    t_, d_ = f(a.get("t_по_дням")), f(a.get("дней"))
+    if not math.isfinite(t_) or not math.isfinite(d_): return 0.3, "проверки мало"
+    m = min(1.0, d_ / 10); return wshrink(max(-1, min(1, t_ / 3)), m), f"t {t_:.1f} за {d_:.0f} дн"
 
-def korean(c):
-    """Есть ли у монеты корейский голос в ядре бота — такие монеты эксперт не берёт (владелец 19.12)."""
-    return any(str(v.get("code", "")).lower().startswith(KR) for v in (core_coin(c[:-5]).get("голоса") or []))
+def own_weight(st, name):
+    s = (st.get("источники") or {}).get(name) or {}; r_, w_ = s.get("верно", 0), s.get("неверно", 0); n = r_ + w_
+    if n == 0: return 0.3, "своего счёта ещё нет"
+    p = (r_ + 1) / (n + 2); return wshrink(2 * p - 1, min(1.0, n / 20)), f"прав {r_} из {n}"
 
-def sys_load():
-    SYSD["core"] = bot("/core") or {}; SYSD["votes"] = bot("/core/votes") or {}
-    K.log("наша система:", "есть" if SYSD["core"] else "нет данных (секрет BOT_READ_TOKEN или бот спит)")
-
-def sys_picks(skip, n=2):
-    """Монеты, где наша система видит сильный перевес с хотя бы одним проверенным голосом."""
-    core = SYSD.get("core") or {}
-    xs = [f for f in (core.get("лонг") or []) + (core.get("шорт") or []) if isinstance(f, dict) and f.get("coin")
-          and any(v.get("st") == "проверено" and v.get("dir") == (1 if f.get("оценка", 0) > 0 else -1) for v in f.get("голоса") or [])]
-    xs.sort(key=lambda f: -abs(f.get("оценка") or 0))
-    return [f"{f['coin']}_USDT" for f in xs if f"{f['coin']}_USDT" not in skip][:n]
-
-def vstat(code):
-    a = ((SYSD.get("votes") or {}).get("голоса") or {}).get(code) or {}
-    s = a.get("24ч")
-    if not s: return "живая проверка: данных мало"
-    return (f"живая проверка за 24 ч: голосов {s.get('n')}, дней {s.get('дней')}, ход сверх рынка {s.get('сверх_рынка_%')}%, "
-            f"t по дням {s.get('t_по_дням')}")
-
-def sys_block(c):
-    sym = c[:-5]
-    core = core_coin(sym); psy = bot("/psy/coin", c=sym) or {}; cmp_ = bot("/compass/coin", c=sym) or {}
-    if not (core or psy or cmp_): return "ЧТО ВИДИТ НАША СИСТЕМА: данных нет (бот недоступен)."
-    out = ["ЧТО ВИДИТ НАША СИСТЕМА (бот skin_monitor, много слоёв: листинги/делистинги, новости, психология толпы, фандинг, "
-           "компас и др.). У каждого голоса — его живая проверка. Заметно доверять можно только слою с t по дням ≥ 2 при ≥ 10 днях "
-           "(и это ещё не доказательство); остальное — слабый довод; отрицательный ход сверх рынка — слой ошибается, читай наоборот."]
-    pp = ((SYSD.get("core") or {}).get("бумага") or {})
-    if pp.get("ядро") or pp.get("контроль"):
-        out.append(f"Ядро в целом на бумаге: сделка {(pp.get('ядро') or {}).get('ср_%')}% против случайного контроля {(pp.get('контроль') or {}).get('ср_%')}% "
-                   f"({(pp.get('ядро') or {}).get('n')} сделок).")
-    if core.get("голоса") is not None:
-        out.append(f"Ядро по монете: сторона {core.get('сторона')}, оценка {core.get('оценка')}, коридор 24 ч, %: {core.get('коридор_24ч_%')}")
-        for v in core["голоса"]:
-            if str(v.get("code", "")).lower().startswith(KR): continue
-            out.append(f"- {v.get('code')}: за {'лонг' if (v.get('dir') or 0) > 0 else 'шорт'}, сила {v.get('s')}, {v.get('st')} — {v.get('why')} | {vstat(v.get('code'))}")
-        if not core["голоса"]: out.append("- голосов нет")
-    else:
-        out.append(f"Ядро: {core.get('нет_прогноза') or 'нет данных'}")
-    if psy.get("психология") or psy.get("гипотезы_за_сутки"):
-        out.append(f"Психология толпы (не доказана): {json.dumps(psy.get('психология'), ensure_ascii=False)[:500]}; "
-                   f"гипотезы за сутки: {json.dumps(psy.get('гипотезы_за_сутки'), ensure_ascii=False)[:400]}")
-    if cmp_.get("decision") is not None or len(cmp_) > 3:
-        out.append(f"Компас (не доказан, мало живых дней): {json.dumps({k: v for k, v in cmp_.items() if k != 'coin'}, ensure_ascii=False)[:600]}")
-    reg = (SYSD.get("votes") or {}).get("режим")
-    if reg: out.append(f"Режим рынка по системе: {reg}")
-    try: mm = reg_mentions(sym)
-    except Exception as e: mm = []; K.log("реестр:", str(e)[:60])
-    out.append("Монета в реестре, сделках и событиях бота: " + ("\n  " + "\n  ".join(mm) if mm else "не упоминается"))
-    return "\n".join(out) + "\n\n" + KNOW
-
-def body_json(r):
-    """JSON ответа; понимает и потоковый ответ (строки data: …)."""
-    try: return r.json()
-    except Exception: pass
-    txt = (r.content or b"").decode("utf-8", "replace").strip()
-    if txt.startswith("data:"):
-        parts = []
-        for ln in txt.splitlines():
-            ln = ln.strip()
-            if not ln.startswith("data:") or ln.endswith("[DONE]"): continue
-            try:
-                d = (json.loads(ln[5:].strip()).get("choices") or [{}])[0]
-                parts.append((d.get("delta") or d.get("message") or {}).get("content") or "")
-            except Exception: pass
-        return {"choices": [{"message": {"content": "".join(parts)}}]}
-    return None
-
-def content_of(j):
-    try: c = j["choices"][0]["message"].get("content")
-    except Exception: return None
-    if isinstance(c, list): c = "".join(x.get("text", "") if isinstance(x, dict) else str(x) for x in c)
-    return c or None
-
-# ───────────── ИИ GitHub ─────────────
-def catalog():
+HLD = {}
+def hl_positions():
+    """Позиции лучших и худших трейдеров Hyperliquid (адреса — research-results/hl/hl_top.json) → {монета: (лучшие $, худшие $)}."""
+    if "pos" in HLD: return HLD["pos"]
+    pos = collections.defaultdict(lambda: [0.0, 0.0])
     try:
-        r = requests.get(CAT, headers=HDR(), timeout=30)
-        d = body_json(r) if r.status_code == 200 else None
-        if not isinstance(d, list):
-            diag("каталог", r); d = []
-        return [{"id": x.get("id"), "tier": x.get("rate_limit_tier"), "publisher": x.get("publisher")} for x in d if isinstance(x, dict)]
+        top = requests.get(HL_URL, timeout=30).json()
+        who = [(x["a"], 0) for x in (top.get("лучшие") or [])[:60]] + [(x["a"], 1) for x in (top.get("худшие") or [])[:30]]
+        def one(aw):
+            try:
+                r = requests.post(HL, json={"type": "clearinghouseState", "user": aw[0]}, timeout=20).json()
+                return aw[1], [(p["position"]["coin"], f(p["position"]["szi"]) * f(p["position"].get("entryPx")))
+                               for p in r.get("assetPositions") or [] if p.get("position")]
+            except Exception:
+                return aw[1], []
+        with ThreadPoolExecutor(8) as ex:
+            for k, ps in ex.map(one, who):
+                for coin, usd in ps:
+                    if math.isfinite(usd): pos[coin.upper()][k] += usd
     except Exception as e:
-        K.log("каталог моделей недоступен:", str(e)[:80]); return []
+        K.log("Hyperliquid:", str(e)[:80])
+    HLD["pos"] = dict(pos); return HLD["pos"]
 
-def order(cat, pref):
-    """Модели каталога в порядке предпочтения; для сильной — без mini/nano, если они не названы явно."""
-    ids = [m["id"] for m in cat if m.get("id")]
-    out = []
-    for p in pref:
-        for i in sorted(ids):
-            il = i.lower()
-            if not il.startswith(p) or i in out or any(b in il for b in BANNED): continue
-            if ("mini" in il or "nano" in il) and "mini" not in p: continue
-            out.append(i)
-    return out or pref
+def market_data(c):
+    st = SN.stats(c, "1h", 8)
+    ob = K.get(f"{K.GATE}/futures/usdt/order_book", {"contract": c, "limit": 20}) or {}
+    ct = K.get(f"{K.GATE}/futures/usdt/contracts/{c}") or {}
+    mult = f(ct.get("quanto_multiplier") or 1)
+    bids = sum(f(x.get("p")) * f(x.get("s")) * mult for x in (ob.get("bids") or [])[:20])
+    asks = sum(f(x.get("p")) * f(x.get("s")) * mult for x in (ob.get("asks") or [])[:20])
+    return {"stats": st, "fund": f(ct.get("funding_rate")), "bids": bids, "asks": asks}
 
-CL_SCREEN, CL_DEEP = ["sonnet", "opus"], ["opus", "sonnet"]      # владелец 18.12: Sonnet смотрит, Opus решает
-DEEP_MAX_DAY, SCREEN_MIN = 24, 50                    # владелец 19.12: порог для Opus 60 → 50
-LIMIT = {}                                                 # отметка «упёрлись в лимит подписки» за этот запуск
+def votes(sp, st):
+    """→ [(источник, голос +1/0/−1, вес, почему, счёт)] относительно стороны сетапа."""
+    c, d = sp["c"], sp["side"]; V = []
+    md = market_data(c); S = md["stats"]
+    def add(name, v, why, w=None, sc=None):
+        if w is None: w, sc = own_weight(st, name)
+        V.append((name, int(v), w, why, sc))
+    fr = md["fund"]
+    add("фандинг", (-1 if fr > 0.0003 else 1 if fr < -0.0003 else 0) * d, f"{fr * 100:.3f}% за 8 ч" if math.isfinite(fr) else "нет данных")
+    if S:
+        a, b = S[-1], S[0]
+        lsr, top = f(a.get("lsr_account")), f(a.get("top_lsr_size"))
+        add("толпа", (-1 if lsr > 1.8 else 1 if 0 < lsr < 0.6 else 0) * d, f"лонгов/шортов по счетам {lsr:.2f}")
+        add("крупные", (-1 if (top < 1 and lsr > 1) else 1 if (top > 1 and lsr < 1) else 0) * d, f"крупные {top:.2f} против толпы {lsr:.2f}")
+        oi1, oi0 = f(a.get("open_interest_usd")), f(b.get("open_interest_usd"))
+        px = sp["candles"][-1][4] / max(1e-12, sp["candles"][-min(len(sp["candles"]), 8 * 3600 // {"5m": 300, "15m": 900, "1h": 3600}[sp["tf"]])][1]) - 1
+        dio = oi1 / oi0 - 1 if oi0 > 0 else 0
+        vo = (np.sign(px) if dio > 0.03 else -np.sign(px) if dio < -0.03 else 0)
+        add("ОИ", int(vo) * d, f"ОИ {dio * 100:+.1f}% при цене {px * 100:+.1f}% за ~8 ч")
+        ll = sum(f(x.get("long_liq_usd")) for x in S[-4:]); sl = sum(f(x.get("short_liq_usd")) for x in S[-4:])
+        add("ликвидации", (1 if (ll > 3 * sl and ll > 1e5) else -1 if (sl > 3 * ll and sl > 1e5) else 0) * d,
+            f"за 4 ч лонгов ликвидировано {ll / 1e3:.0f}к$, шортов {sl / 1e3:.0f}к$")
+    q = md["bids"] / md["asks"] if md["asks"] > 0 else 1
+    add("стакан", (1 if q > 1.5 else -1 if q < 0.67 else 0) * d, f"покупки/продажи в 20 уровнях {q:.2f}")
+    if c != "BTC_USDT":
+        b = SN.candles("BTC_USDT", "1h", 13); m = (b[-1][4] / b[0][1] - 1) if len(b) > 2 else 0
+        add("рынок BTC", (1 if m > 0.015 else -1 if m < -0.015 else 0) * d, f"BTC за 12 ч {m * 100:+.1f}%")
+    hp = hl_positions().get(c[:-5].upper())
+    if hp:
+        best, worst = hp; v = (np.sign(best) if abs(best) > 1e6 else 0) or (-np.sign(worst) if abs(worst) > 5e5 else 0)
+        add("Hyperliquid", int(v) * d, f"лучшие трейдеры {best / 1e6:+.1f}М$, худшие {worst / 1e6:+.1f}М$")
+    else:
+        add("Hyperliquid", 0, "монеты нет у крупных на Hyperliquid")
+    add("опционы", 0, "опционы есть только у BTC/ETH — по этой монете нет" if c not in ("BTC_USDT", "ETH_USDT") else "нет живых данных", 0.0, "—")
+    # голоса ядра бота (ядро, модель, компас, психология, новости, события бирж, тренды…), без Кореи
+    core = B1.core_coin(c[:-5])
+    for v in core.get("голоса") or []:
+        code = str(v.get("code", ""))
+        if code.lower().startswith(B1.KR): continue
+        w, sc = core_weight(code)
+        add(code, (1 if (v.get("dir") or 0) * d > 0 else -1 if (v.get("dir") or 0) * d < 0 else 0), str(v.get("why") or "")[:90], w, sc)
+    return V
 
-def claude_on(): return bool(os.environ.get("CLAUDE_CODE_OAUTH_TOKEN", "").strip())
+def judge(V):
+    """Правила до решения: не в одиночку, сумма > 0, нет сильного противоречия."""
+    score = round(sum(w * v for _, v, w, _, _ in V), 2)
+    pro = [x for x in V if x[1] > 0 and x[2] > 0]; con = [x for x in V if x[1] < 0 and x[2] > 0]
+    s_pro = [x for x in pro if x[2] >= 0.5]; s_con = [x for x in con if x[2] >= 0.5]
+    if s_pro and s_con: return score, f"НЕ ВХОДИТЬ: сильные источники спорят ({', '.join(x[0] for x in s_pro)} против {', '.join(x[0] for x in s_con)})"
+    if not pro: return score, "НЕ ВХОДИТЬ: кроме графика никто не за"
+    if score <= 0: return score, f"НЕ ВХОДИТЬ: сумма голосов {score}"
+    return score, None
 
-def ask_claude(models, system, user, effort=None):
-    """→ (ответ, модель) или (None, ошибки). Claude Code в режиме -p, без инструментов, в пустой папке."""
-    errs = []
-    for m in models:
+# ───────────────────────── математик: похожие случаи из истории ─────────────────────────
+LIB_URL = "https://raw.githubusercontent.com/x7gry5sxsd-bit/skin_monitor/research-results/smclib/lib.json"
+LIB = {}
+FK = ["тренд", "зона", "R%", "ц1R", "ц2R", "вол%", "ход24%", "btc24%"]
+FW = np.array([1.0, 1.0, 1.0, 1.5, 0.5, 1.0, 1.0, 1.0])
+
+def lib():
+    if "rows" not in LIB:
         try:
-            cmd = ["claude", "-p", "--model", m, "--output-format", "json", "--max-turns", "1", "--system-prompt", system]
-            if effort: cmd += ["--effort", effort]
-            p = subprocess.run(cmd, input=user, capture_output=True, text=True, timeout=900, cwd=tempfile.mkdtemp())
-            if effort and p.returncode != 0 and "effort" in (p.stderr or "").lower():      # старая версия без --effort
-                p = subprocess.run(cmd[:-2], input=user, capture_output=True, text=True, timeout=900, cwd=tempfile.mkdtemp())
+            d = requests.get(LIB_URL + f"?{int(time.time())}", timeout=60).json(); cols = d["cols"]; R_ = d["rows"]
+            LIB["cols"] = cols; LIB["rows"] = R_; ix = {c: i for i, c in enumerate(cols)}
+            LIB["pair"] = np.array([r[ix["пара"]] for r in R_]); LIB["side"] = np.array([r[ix["сторона"]] for r in R_], int)
+            LIB["X"] = np.array([[r[ix[k]] for k in FK] for r in R_], float)
+            LIB["Y"] = np.array([[r[ix["ц1"]], r[ix["ц2"]], r[ix["стоп"]], r[ix["итог%"]]] for r in R_], float)
+            K.log(f"библиотека случаев: {len(R_)}")
         except Exception as e:
-            errs.append(f"{m}: {str(e)[:100]}"); continue
-        out = (p.stdout or "").strip(); j = None
-        try: j = json.loads(out)
-        except Exception:
-            i = out.rfind("\n{")
-            try: j = json.loads(out[i + 1:] if i >= 0 else out)
-            except Exception: j = None
-        if not isinstance(j, dict):
-            DIAG.append({"где": f"claude {m}", "код": p.returncode, "вывод": out[:300], "ошибки": (p.stderr or "")[:300]})
-            errs.append(f"{m}: нет ответа (код {p.returncode})"); continue
+            LIB["rows"] = []; K.log("библиотеки случаев нет:", str(e)[:80])
+    return LIB
+
+def mathx(sp):
+    """Расчёт, а не мнение: ~60 самых похожих исторических случаев, базовая частота типа, вероятность без перевеса, досягаемость."""
+    e, st_, t1, t2 = sp["entry"], sp["stop"], sp["t1"], sp["t2"]; E = abs(e)
+    d_s, d_1 = abs(e - st_) / E * 100, abs(t1 - e) / E * 100
+    m = {"без_перевеса_%": round(100 * d_s / (d_s + d_1)), "стоп_%": round(d_s, 2), "цель1_%": round(d_1, 2)}
+    bars = sp["hold"] * 3600 // {"5m": 300, "15m": 900, "1h": 3600}[sp["tf"]]
+    m["досягаемость"] = round(d_1 / max(1e-9, sp["feat"]["вол%"] * math.sqrt(bars)), 2)
+    m["плечо_не_больше"] = int(max(1, min(20, 100 // (d_s + 1.0))))
+    L = lib()
+    if L.get("rows"):
+        sel = (L["pair"] == sp["pair"]) & (L["side"] == sp["side"])
+        X, Y = L["X"][sel], L["Y"][sel]
+        if len(X) >= 100:
+            x = np.array([sp["feat"][k] for k in FK], float)
+            mu, sd = np.nanmean(X, 0), np.nanstd(X, 0) + 1e-9
+            D = np.sqrt(np.nansum((((X - mu) / sd - (x - mu) / sd) * FW) ** 2, 1))
+            k = np.argsort(D)[:60]; Yk = Y[k]
+            m.update({"похожих": int(len(k)), "похожие_цель1_%": round(100 * Yk[:, 0].mean()), "похожие_цель2_%": round(100 * Yk[:, 1].mean()),
+                      "похожие_стоп_%": round(100 * Yk[:, 2].mean()), "похожие_итог_%": round(float(Yk[:, 3].mean()), 2),
+                      "цель2_если_цель1_%": round(100 * Yk[:, 1].sum() / max(1, Yk[:, 0].sum()))})
+            tsel = sel & ((L["X"][:, 0] == 1) == (sp["type"] in ("S2", "S4"))) & ((L["X"][:, 1] == 1) == (sp["type"] in ("S3", "S4")))
+            Yt = L["Y"][tsel]
+            if len(Yt): m.update({"тип_случаев": int(len(Yt)), "тип_цель1_%": round(100 * Yt[:, 0].mean()), "тип_итог_%": round(float(Yt[:, 3].mean()), 2)})
+    m["опора_%"] = m.get("похожие_цель1_%", m["без_перевеса_%"])
+    return m
+
+def math_text(m):
+    t = (f"Без всякого перевеса (случайное блуждание) цель 1 раньше стопа: {m['без_перевеса_%']}% (стоп {m['стоп_%']}%, цель 1 {m['цель1_%']}%). "
+         f"Досягаемость цели 1 за срок: {m['досягаемость']} обычного хода (≤1 — реально, >1.5 — далеко). Безопасное плечо: не больше {m['плечо_не_больше']}x.")
+    if "похожих" in m:
+        t += (f"\nПохожие случаи из истории (SMC, 143 монеты, {m['похожих']} ближайших по признакам): цель 1 раньше стопа {m['похожие_цель1_%']}%, "
+              f"цель 2 {m['похожие_цель2_%']}%, стоп {m['похожие_стоп_%']}%, средний итог после издержек {m['похожие_итог_%']:+}%.")
+    if "тип_случаев" in m:
+        t += f"\nВесь этот тип сетапа на этой паре ТФ: {m['тип_случаев']} случаев, цель 1 раньше стопа {m['тип_цель1_%']}%, итог {m['тип_итог_%']:+}%."
+    return t
+
+def ev(p, cd, m):
+    e = cd["вход"]; g1 = abs(cd["цель1"] - e) / e; g2 = abs(cd["цель2"] - e) / e; L_ = abs(e - cd["стоп"]) / e
+    q2 = m.get("цель2_если_цель1_%", 40) / 100
+    return p * (0.5 * g1 + 0.5 * q2 * g2) - (1 - p) * L_ - COST
+
+def calib(cards):
+    xs = [c for c in cards if c.get("v") == 2 and c.get("исход") and c.get("решение") in ("ЛОНГ", "ШОРТ") and c.get("вероятность") is not None]
+    if not xs: return "калибровки ещё нет"
+    out = []
+    for a, b in ((0, 50), (50, 60), (60, 70), (70, 80), (80, 101)):
+        g = [c for c in xs if a <= float(c["вероятность"]) < b]
+        if g: out.append(f"{a}–{min(b, 100)}%: сбылось {sum('цель 1' in c['исход']['итог'] for c in g)} из {len(g)}")
+    return "; ".join(out)
+
+# ───────────────────────── картинка ─────────────────────────
+def picture(sp, path, plan=None):
+    try: import matplotlib
+    except ImportError:
+        subprocess.run(["pip", "install", "-q", "matplotlib"], capture_output=True, timeout=300); import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    cs = sp["candles"][-100:]; n = len(cs)
+    fig, ax = plt.subplots(figsize=(12, 6.5), dpi=110); fig.patch.set_facecolor("white")
+    for i, (t, o, h, l, c, v) in enumerate(cs):
+        col = "#26a69a" if c >= o else "#ef5350"
+        ax.vlines(i, l, h, color=col, linewidth=0.8)
+        ax.add_patch(plt.Rectangle((i - 0.35, min(o, c)), 0.7, max(abs(c - o), (h - l) * 0.01 + 1e-12), color=col))
+    lo = min(x[3] for x in cs); hi = max(x[2] for x in cs)
+    p = plan or sp
+    levels = [("вход", p["entry"], "#1565c0"), ("стоп", p["stop"], "#c62828"), ("цель 1", p["t1"], "#2e7d32"), ("цель 2", p["t2"], "#1b5e20")]
+    for a, b in sp["zones"]:
+        if b >= lo * 0.97 and a <= hi * 1.03:
+            ax.add_patch(plt.Rectangle((0, a), n + 25, b - a, color="#ffb300", alpha=0.15, linewidth=0))
+    for name, y, col in levels:
+        ax.axhline(y, color=col, linestyle="--", linewidth=1.1)
+        ax.text(n + 26, y, f"{name} {fmt(y)}", color=col, va="center", fontsize=9, bbox=dict(facecolor="white", edgecolor="none", pad=1))
+    # где сняли ликвидность и где слом структуры
+    w = cs[-16:]; k0 = n - len(w)
+    if sp["side"] > 0: i_s = k0 + min(range(len(w)), key=lambda i: w[i][3]); y_s = cs[i_s][3]
+    else: i_s = k0 + max(range(len(w)), key=lambda i: w[i][2]); y_s = cs[i_s][2]
+    ax.annotate("снятие ликвидности", xy=(i_s, y_s), xytext=(max(0, i_s - 22), y_s - (hi - lo) * 0.07 * sp["side"]), fontsize=8, color="#6d4c41",
+                arrowprops=dict(arrowstyle="->", color="#6d4c41"), va="center")
+    ax.annotate("слом структуры", xy=(n - 1, cs[-1][4]), xytext=(n - 18, cs[-1][4] + (hi - lo) * 0.08 * sp["side"]), fontsize=8,
+                color="#37474f", arrowprops=dict(arrowstyle="->", color="#37474f"))
+    # путь цены: сейчас → цель 1 → цель 2
+    x0 = n - 1; ax.plot([x0, x0 + 10, x0 + 22], [sp["last"], p["t1"], p["t2"]], color="#6a1b9a", linewidth=1.6, linestyle=":")
+    ax.annotate("", xy=(x0 + 22, p["t2"]), xytext=(x0 + 10, p["t1"]), arrowprops=dict(arrowstyle="->", color="#6a1b9a"))
+    ys = [y for _, y, _ in levels] + [lo, hi]
+    pad = (max(ys) - min(ys)) * 0.05; ax.set_ylim(min(ys) - pad, max(ys) + pad); ax.set_xlim(-1, n + 40)
+    step = max(1, n // 8)
+    ax.set_xticks(range(0, n, step)); ax.set_xticklabels([time.strftime("%d.%m %H:%M", time.gmtime(cs[i][0] + 3 * 3600)) for i in range(0, n, step)], fontsize=8)
+    side = "ЛОНГ" if sp["side"] > 0 else "ШОРТ"
+    ax.set_title(f"{sp['c'][:-5]} · {LIVE_NAME[sp['pair']]} · {side} · {TYPE_NAME[sp['type']]}  (жёлтое — зоны старшего ТФ)", fontsize=11)
+    ax.grid(alpha=0.2); fig.tight_layout(); fig.savefig(path); plt.close(fig)
+    return path
+
+# ───────────────────────── решение Opus ─────────────────────────
+SYSTEM = """Ты — председатель совета экспертов мирового уровня. Перед тобой точка входа, найденная разметкой графика.
+Помни факт: сама разметка (снятие ликвидности → зона → слом) на истории 143 монет перевеса НЕ дала — цель 1 раньше стопа в 44–48%,
+после комиссий минус. Значит, сделку оправдывает только то, что сверх разметки видят эксперты и расчёт.
+
+Сначала ОТКРОЙ И ПОСМОТРИ КАРТИНКУ chart.png (инструмент Read): свечи, жёлтые зоны старшего ТФ, вход, стоп, цели, путь цены.
+
+Проведи совет. Каждый эксперт думает НЕЗАВИСИМО, по своим данным, и голосует ЗА / ПРОТИВ / НЕЙТРАЛЬНО с уверенностью 0–100:
+1. Аналитик структуры (SMC): тренд старшего ТФ, какую ликвидность сняли, настоящий ли слом, реакция от зоны, встречные зоны и
+   пулы ликвидности на пути к целям.
+2. Психолог толпы: кто попал в ловушку, кто будет вынужден закрываться и где их стопы; жадность/страх; позиции счетов и крупных.
+3. Аналитик потоков: фандинг, открытый интерес, ликвидации, стакан, крупные трейдеры Hyperliquid — куда толкают деньги.
+4. Математик: опирается ТОЛЬКО на расчёт (похожие случаи из истории, вероятность без перевеса, досягаемость). Его вероятность —
+   якорь всего совета.
+5. Аналитик рынка: BTC, режим рынка, сила монеты против рынка.
+6. Риск-менеджер: соотношение цель/стоп, безопасное плечо (ликвидация должна быть дальше стопа), что потеряем при ошибке.
+7. Адвокат дьявола: самый сильный довод ПРОТИВ сделки.
+Голоса источников системы даны с весами по их живому счёту — ни один источник не решает в одиночку.
+
+Председатель: начни с вероятности математика и сдвигай её только на силу доводов, которых нет в расчёте (обычно не больше чем на
+10–15 пунктов). Вероятность — честная и откалиброванная: при 60% ты ошибаешься в 40 случаях из 100. Можешь уточнить вход
+(диапазон), цель 1 (ближайшая ликвидность), цель 2 (уровень старшего ТФ), стоп (там, где идея ломается); цель 1 / стоп ≥ 1,0.
+НЕ ВХОДИТЬ, если: эксперты сильно спорят, ожидаемый результат после комиссий 0,2% не в плюсе, движение уже прошло, мутно.
+Свои прошлые ошибки на похожих сетапах (даны ниже) не повторяй.
+
+Ответ — ТОЛЬКО JSON, по-русски, простыми словами."""
+
+def deep_prompt(sp, V, verdict, pack, hist, mistakes, m=None):
+    vt = "\n".join(f"- {n}: {'ЗА' if v > 0 else 'ПРОТИВ' if v < 0 else 'нейтрально'}, вес {w} ({sc}) — {why}" for n, v, w, why, sc in V)
+    side = "ЛОНГ" if sp["side"] > 0 else "ШОРТ"
+    return (f"ТОЧКА ВХОДА: {sp['c'][:-5]} · {LIVE_NAME[sp['pair']]} · {side} · сетап «{TYPE_NAME[sp['type']]}»\n"
+            f"Разметка: вход {fmt(sp['entry'])} (цена сейчас {fmt(sp['last'])}), стоп {fmt(sp['stop'])}, цель 1 {fmt(sp['t1'])}, "
+            f"цель 2 {fmt(sp['t2'])}, риск {sp['R%']}%, срок {sp['hold']} ч. Зоны старшего ТФ: "
+            f"{'; '.join(f'{fmt(a)}–{fmt(b)}' for a, b in sp['zones']) or 'нет'}.\n"
+            f"Такие сетапы на истории: {hist}\n\nРАСЧЁТ МАТЕМАТИКА:\n{math_text(m) if m else 'нет'}\n\n"
+            f"ГОЛОСА ИСТОЧНИКОВ (сумма с весами: {verdict}):\n{vt}\n\n"
+            f"ВСЕ ДАННЫЕ ПО МОНЕТЕ:\n{pack}\n\nСВОИ ПРОШЛЫЕ ОШИБКИ НА ПОХОЖИХ СЕТАПАХ:\n{mistakes}\n\n"
+            "Ответ JSON: {\"совет\": [{\"эксперт\": \"структура|психология|потоки|математик|рынок|риск|адвокат дьявола\", "
+            "\"голос\": \"ЗА|ПРОТИВ|НЕЙТРАЛЬНО\", \"уверенность\": 0–100, \"довод\": \"одна строка\"}, … все 7], "
+            "\"решение\": \"" + side + "\"|\"НЕ ВХОДИТЬ\", \"вход_от\": число, \"вход_до\": число, \"цель1\": число, "
+            "\"цель2\": число, \"стоп\": число, \"вероятность_цели1\": 0–100, \"что_произошло\": [\"строка 1\", \"строка 2\"], "
+            "\"за\": \"кратко: какие эксперты и источники за\", \"против\": \"кратко: какие против\", \"главный_риск\": \"одна строка\"}")
+
+def ask_opus(system, user, png):
+    """Claude Code -p, Opus, может открыть картинку (только инструмент Read), в отдельной папке."""
+    if not B1.claude_on(): return None, "ИИ не подключён"
+    wd = tempfile.mkdtemp(); import shutil; shutil.copy(png, os.path.join(wd, "chart.png"))
+    for m in ("opus", "sonnet"):
+        cmd = ["claude", "-p", "--model", m, "--output-format", "json", "--max-turns", "4", "--allowedTools", "Read",
+               "--effort", "high", "--system-prompt", system]
+        try:
+            p = subprocess.run(cmd, input=user, capture_output=True, text=True, timeout=900, cwd=wd)
+            if p.returncode != 0 and "effort" in (p.stderr or "").lower():
+                cmd = [x for x in cmd if x not in ("--effort", "high")]
+                p = subprocess.run(cmd, input=user, capture_output=True, text=True, timeout=900, cwd=wd)
+            j = json.loads((p.stdout or "").strip() or "{}")
+        except Exception as e:
+            B1.DIAG.append({"где": f"opus {m}", "ошибка": str(e)[:200]}); continue
         res = j.get("result")
         if j.get("is_error") or not isinstance(res, str) or not res.strip():
             why = str(res or j.get("subtype") or "")[:200]
-            if "limit" in why.lower(): LIMIT["да"] = why
-            DIAG.append({"где": f"claude {m}", "ошибка": why, "вид": j.get("subtype")})
-            errs.append(f"{m}: {why[:100]}"); continue
+            if "limit" in why.lower(): B1.LIMIT["да"] = why
+            B1.DIAG.append({"где": f"opus {m}", "ошибка": why}); continue
         used = list((j.get("modelUsage") or {}).keys())
         return res, (used[0] if used else f"claude-{m}")
-    return None, errs
+    return None, "нет ответа"
 
-EFFORT_SCREEN, EFFORT_DEEP = "high", "high"               # владелец 18.12: начать с high (max — позже, если нужно)
-def ask(models, system, user, max_out=900):
-    if claude_on(): return ask_claude(models, system, user, EFFORT_DEEP if max_out >= 1200 else EFFORT_SCREEN)
-    return None, ["ИИ не подключён (нет секрета CLAUDE_CODE_OAUTH_TOKEN)"]
-
-def ask_github(models, system, user, max_out=900):
-    """→ (ответ, модель) или (None, ошибки). Модели по порядку; 429/403/недоступна — следующая."""
-    errs = []
-    for m in models:
-        for variant in (0, 1):
-            body = {"model": m, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
-            if variant == 0: body.update({"max_tokens": max_out, "temperature": 0.3})
-            else: body.update({"max_completion_tokens": max_out * 4})
-            try:
-                r = requests.post(INF, json=body, timeout=180, headers=HDR())
-            except Exception as e:
-                errs.append(f"{m}: {str(e)[:60]}"); break
-            if r.status_code == 200:
-                c = content_of(body_json(r))
-                if c: return c, m
-                if len(DIAG) < 12: diag(f"ответ {m}", r)
-                errs.append(f"{m}: пустой ответ"); break
-            t = r.text[:200]
-            if r.status_code == 400 and variant == 0 and ("max_tokens" in t or "temperature" in t):
-                continue
-            errs.append(f"{m}: HTTP {r.status_code} {t[:80]}"); break
-    return None, errs
-
-def jparse_list(s):
-    if not s: return []
-    s = re.sub(r"<think>.*?</think>", "", s, flags=re.S)
-    j = s.rfind("]")
-    for i in [k for k, ch in enumerate(s) if ch == "["][:50]:
-        if i >= j: break
-        try:
-            v = json.loads(s[i:j + 1])
-            if isinstance(v, list) and any(isinstance(x, dict) for x in v): return [x for x in v if isinstance(x, dict)]
-        except Exception: pass
-    v = jparse(s)
-    if isinstance(v, dict):
-        for x in v.values():                               # {"монеты": [...]} и подобное
-            if isinstance(x, list) and x and isinstance(x[0], dict): return [y for y in x if isinstance(y, dict)]
-        return [v]
-    return []
-
-def jparse(s):
-    if not s: return None
-    s = re.sub(r"<think>.*?</think>", "", s, flags=re.S)
-    for m in reversed(list(re.finditer(r"\{.*\}", s, flags=re.S))):
-        try: return json.loads(m.group(0))
-        except Exception: pass
-    i, j = s.find("{"), s.rfind("}")
-    if i >= 0 and j > i:
-        try: return json.loads(s[i:j + 1])
-        except Exception: return None
-    return None
-
-# ───────────── данные монеты (компактно, < 8000 токенов) ─────────────
-def fmt(x):
-    if x == 0: return "0"
-    d = max(0, 5 - int(math.floor(math.log10(abs(x)))) - 1)
-    return f"{x:.{min(d, 10)}f}"
-
-def rows(cs, n):
-    out = []
-    for t, o, h, l, c, v in cs[-n:]:
-        out.append(f"{time.strftime('%d.%m %H:%M', time.gmtime(t + 3 * 3600))} {fmt(o)} {fmt(h)} {fmt(l)} {fmt(c)} {v / 1e3:.0f}к$")
-    return "\n".join(out)
-
-def coin_pack(c):
-    d = {"1д": SN.candles(c, "1d", 30), "4ч": SN.candles(c, "4h", 42), "1ч": SN.candles(c, "1h", 48), "15м": SN.candles(c, "15m", 32),
-         "5м": SN.candles(c, "5m", 36)}
-    st = SN.stats(c, "1h", 24)
-    ob = K.get(f"{K.GATE}/futures/usdt/order_book", {"contract": c, "limit": 20}) or {}
-    ct = K.get(f"{K.GATE}/futures/usdt/contracts/{c}") or {}
-    mult = float(ct.get("quanto_multiplier") or 1)
-    fu = K.get(f"{K.GATE}/futures/usdt/funding_rate", {"contract": c, "limit": 9}) or []
-    def f(x):
-        try: return float(x)
-        except Exception: return float("nan")
-    crowd = []
-    for s in st:
-        crowd.append(f"{time.strftime('%d.%m %H:%M', time.gmtime(int(s.get('time', 0)) + 3 * 3600))} лонги_счета {f(s.get('lsr_account')):.2f} "
-                     f"крупные {f(s.get('top_lsr_size')):.2f} тейкеры {f(s.get('lsr_taker')):.2f} ОИ {f(s.get('open_interest_usd')) / 1e6:.2f}М$ "
-                     f"ликв_лонг {f(s.get('long_liq_usd')) / 1e3:.0f}к$ ликв_шорт {f(s.get('short_liq_usd')) / 1e3:.0f}к$")
-    bids = sum(f(x.get("p")) * f(x.get("s")) * mult for x in (ob.get("bids") or [])[:20])
-    asks = sum(f(x.get("p")) * f(x.get("s")) * mult for x in (ob.get("asks") or [])[:20])
-    last = d["5м"][-1][4] if d["5м"] else None
-    fus = ", ".join(f"{f(x.get('r')) * 100:.3f}" for x in fu if isinstance(x, dict))
-    bb = (ob.get("bids") or [{}])[0].get("p") if ob.get("bids") else "?"; aa = (ob.get("asks") or [{}])[0].get("p") if ob.get("asks") else "?"
-    txt = (f"МОНЕТА {c[:-5]} (перп Gate). Цена сейчас {fmt(last) if last else '?'}. Время МСК.\n"
-           f"Свечи (время открытия, o h l c, оборот):\n[1 день]\n{rows(d['1д'], 30)}\n[4 часа]\n{rows(d['4ч'], 42)}\n[1 час]\n{rows(d['1ч'], 48)}\n"
-           f"[15 минут]\n{rows(d['15м'], 32)}\n[5 минут]\n{rows(d['5м'], 36)}\n"
-           f"Толпа по часам (лонги_счета = лонгов/шортов по числу счетов; крупные = то же у крупных по объёму; тейкеры = покупки/продажи "
-           f"по рынку; ОИ — открытый интерес):\n" + "\n".join(crowd) + "\n"
-           f"Фандинг (за 8 ч, %): {fus}\n"
-           f"Стакан, 20 уровней: покупки {bids / 1e3:.0f}к$, продажи {asks / 1e3:.0f}к$; лучшие цены {bb} / {aa}")
-    sb = market_block() + "\n\n" + sys_block(c)
-    SYSD.setdefault("примеры", {})[c] = sb[-3000:]                # для проверки: что эксперт получил от нашей системы
-    txt = txt[:max(8000, 40000 - len(sb))] + "\n\n" + sb
-    short = (f"=== {c[:-5]} · цена {fmt(last) if last else '?'}\n[4 часа]\n{rows(d['4ч'], 12)}\n[1 час]\n{rows(d['1ч'], 24)}\n"
-             f"[15 минут]\n{rows(d['15м'], 12)}\nТолпа (последние 6 ч):\n" + "\n".join(crowd[-6:]) +
-             f"\nФандинг, %: {fus}\n" + "\n".join(x for x in sb.split("\n\nЧТО МЫ УЖЕ ЗНАЕМ")[0].splitlines()
-                                                 if x.startswith(("Ядро по монете", "- ", "  /", "Монета в реестре")))[:2200])
-    return txt, last, d, short
-
-SYSTEM = """Ты — лучший в мире трейдер криптофьючерсов и психолог толпы. График для тебя — не индикаторы, а следы решений живых людей
-и тех, кого рынок ВЫНУДИТ действовать. Твоя задача — найти, кто сейчас окажется неправ и будет вынужден купить или продать, и встать
-на другую сторону. Если такого перевеса нет — ПРОПУСК: пропуск лучше плохой сделки.
-
-Как читать данные:
-- Рынок в целом — BTC за 3 дня и сутки: монета редко идёт против сильного движения рынка.
-- Свечи: время открытия (Мск), открытие, максимум, минимум, закрытие, оборот в $. Дни и 4 часа — контекст, час — картина,
-  15 и 5 минут — точка входа.
-- Толпа по часам: «лонги_счета» — во сколько раз счетов в лонге больше, чем в шорте (>1 — толпа в лонгах); «крупные» — то же у
-  крупных по объёму (расхождение с толпой важно); «тейкеры» — покупки/продажи по рынку (>1 — давят покупатели); «ОИ» — открытый
-  интерес (растёт с ценой — новые деньги; цена растёт, а ОИ падает — закрываются шорты); ликвидации лонгов и шортов в $.
-- Фандинг за 8 ч: плюс — лонги платят шортам, минус — наоборот; сильный — кто-то держит дорогую позицию и может её сбросить.
-- Стакан: деньги на покупку и продажу в 20 ближайших уровнях — тонкий стакан = резкие движения и проскальзывание.
-- «Что мы уже знаем»: итоги наших проверок — доказанное, рабочее вживую и проваленное. Доказанное — сильный довод,
-  проваленное не используй.
-- «Что видит наша система»: голоса бота по слоям (листинги, новости, психология, фандинг, компас и др.) с живой проверкой
-  каждого. Почти все слои ещё НЕ доказаны: это слабые доводы. Слой с отрицательной проверкой ошибается — читай наоборот.
-  График и толпа важнее.
-
-Перед решением ответь себе по порядку:
-1. Контекст: куда идёт рынок монеты по дням и 4 часам, где цена в диапазоне недели и месяца, где крупные уровни
-   (экстремумы, места большого оборота).
-2. Кто в позиции: толпа и крупные — вместе или против; кто давит по рынку; новые деньги заходят или позиции закрываются.
-3. Кто вынужден: где стопы и ликвидации толпы (за свежими экстремумами и уровнями, где она набирала позицию), кто платит фандинг,
-   были ли каскады ликвидаций и в какую сторону.
-4. Ловушки: вынос экстремума с возвратом, объём без продолжения, рост без новых денег, падение на закрытии лонгов.
-5. Что толпа сделает дальше и где цена найдёт ликвидность.
-6. Риск: стоп — за уровнем, где идея становится неверной (не произвольный процент); цель — у ближайшей ликвидности.
-   Цель/стоп не хуже 1,2. Комиссия 0,1% за круг. Движение уже прошло или стакан слишком тонкий — ПРОПУСК.
-7. Вероятность — честная и откалиброванная: сколько раз из 100 в такой ситуации цель будет раньше стопа.
-8. Свои прошлые ошибки (они даны ниже) — не повторяй.
-
-ГЛАВНОЕ: ты эксперт, а не пересказчик. Решение строится на ТВОЁМ чтении графика, толпы и рынка в целом (BTC). Справка нашей
-системы и наши итоги — лишь один из входов: используй их, только если график это подтверждает, и не повторяй голоса системы как
-причины. Раздачи и прочие события относятся только к тем монетам, где они реально есть в данных; если идея держится
-только на справке, а график её не подтверждает — ПРОПУСК.
-
-Ответ: ТОЛЬКО JSON, по-русски, простыми словами. Три причины, каждая до 120 знаков: 1) что делают люди; 2) кто будет вынужден
-действовать и почему; 3) главный риск — где ты можешь быть неправ."""
-
-def deep_prompt(pack, last, record, mistakes):
-    return (f"{pack}\n\nТвой счёт: {record}\nТвои последние ошибки на похожих ситуациях (учти, не повторяй):\n{mistakes or 'пока нет'}\n\n"
-            f"Реши по этой монете. Ответ — JSON: {{\"решение\": \"ЛОНГ\"|\"ШОРТ\"|\"ПРОПУСК\", \"тип\": один из {SETUPS}, "
-            f"\"таймфрейм\": \"5м\"|\"15м\"|\"1ч\"|\"4ч\", \"вход\": число (цена сейчас {fmt(last)} или лимит рядом), \"цель\": число, "
-            f"\"стоп\": число, \"срок_ч\": целое 2–72, \"вероятность\": целое 1–99, \"почему\": [3 строки]}}")
-
-SCREEN_SYS = """Ты — опытный трейдер криптофьючерсов и психолог толпы. Быстро, но вдумчиво оцени каждую монету: есть ли сильная
-идея на часы вперёд — место, где толпа окажется неправа и будет вынуждена купить или продать.
-Данные: свечи (время Мск, открытие, максимум, минимум, закрытие, оборот), толпа по часам (лонги_счета > 1 — толпа в лонгах;
-крупные — то же у крупных; тейкеры > 1 — давят покупатели; ОИ — открытый интерес; ликвидации), фандинг. Строки «- …» — голоса нашей
-системы: почти все не доказаны, это слабые доводы; «Монета в реестре…» — события и сделки бота по монете; «Что мы уже знаем» —
-итоги наших проверок: доказанное — сильный довод, проваленное не используй. График и толпа важнее недоказанного.
-Оценивай сам, как эксперт: справка системы — только подтверждение, не основание. Учитывай рынок в целом (BTC).
-Сила 0–100: 80+ — ясная асимметрия, понятно, кто вынужден, и где ставить стоп; 60–79 — хорошая идея; ниже 60 — мутно или движение
-уже прошло. Не завышай: сильных идей мало. Ответ только JSON.
-"""
-def screen_prompt(pack):
-    return (f"{KNOW}\n\n{market_block()}\n\n{pack}\n\nОтвет JSON — список по каждой монете: [{{\"монета\": \"ТИКЕР\", \"идея\": \"лонг\"|\"шорт\"|\"нет\", "
-            f"\"сила\": 0–100, \"почему\": \"одна строка\"}}]")
-
-# ───────────── проверка карточек ─────────────
+# ───────────────────────── проверка и учёба ─────────────────────────
 def resolve(cd, now):
-    """Карточка → итог по 5-мин свечам Gate. Вход по рынку (|вход/цена−1| ≤ 0,3%) или лимит (исполнение — в первые 2 ч)."""
-    t0, H = cd["t"], cd["срок_ч"]; c = cd["монета"]; side = 1 if cd["решение"] == "ЛОНГ" else -1
-    end = t0 + H * 3600
-    cs = K.fut_candles(c, "5m", t0, min(now, end) + 300)
-    ks = sorted(k for k in cs if k >= t0 - 300)
+    """Цель 1 (половина), цель 2 или безубыток, стоп, срок — по 5-мин свечам с момента решения."""
+    t0 = cd["t"]; end = t0 + cd["срок_ч"] * 3600; c = cd["монета"]; d = 1 if cd["решение"] == "ЛОНГ" else -1
+    cs = K.fut_candles(c, "5m", t0, min(now, end) + 300, step=300); ks = sorted(k for k in cs if k >= t0 - 299)
     if not ks: return None
-    entry = cd["вход"]; filled = cd.get("рынок", True); i0 = 0
-    if not filled:
-        for i, k in enumerate(ks):
-            if k > t0 + 7200: break
-            if cs[k][2] <= entry <= cs[k][1]: filled, i0 = True, i; break
-        if not filled:
-            return {"итог": "не исполнилась", "р": 0.0} if now >= t0 + 7200 else None
-    for k in ks[i0:]:
+    e, stop, t1, t2 = cd["вход"], cd["стоп"], cd["цель1"], cd["цель2"]; half = False; r = 0.0
+    for k in ks:
         o, h, l, cl, v = cs[k]
-        hit_stop = (l <= cd["стоп"]) if side > 0 else (h >= cd["стоп"])
-        hit_tp = (h >= cd["цель"]) if side > 0 else (l <= cd["цель"])
-        if hit_stop: return {"итог": "стоп", "р": side * (cd["стоп"] / entry - 1) - FEE, "когда": k}
-        if hit_tp: return {"итог": "цель", "р": side * (cd["цель"] / entry - 1) - FEE, "когда": k}
+        hi, lo = (h, l) if d > 0 else (-l, -h)
+        E, S_, T1, T2 = (e, stop, t1, t2) if d > 0 else (-e, -stop, -t1, -t2)
+        if not half:
+            if lo <= S_: return {"итог": "стоп", "р": (S_ - E) / abs(E) - COST, "когда": k}
+            if hi >= T1: half = True; r = 0.5 * (T1 - E) / abs(E); continue
+        else:
+            if lo <= E: return {"итог": "цель 1, остаток в безубыток", "р": r - COST, "когда": k}
+            if hi >= T2: return {"итог": "цель 1 и цель 2", "р": r + 0.5 * (T2 - E) / abs(E) - COST, "когда": k}
     if now >= end:
-        return {"итог": "срок", "р": side * (cs[ks[-1]][3] / entry - 1) - FEE, "когда": ks[-1]}
+        cl = cs[ks[-1]][3]; X = cl if d > 0 else -cl; E = e if d > 0 else -e
+        return {"итог": "срок" + (" (цель 1 была)" if half else ""), "р": r + (0.5 if half else 1) * (X - E) / abs(E) - COST, "когда": ks[-1]}
     return None
 
-def record_text(cards):
-    done = [x for x in cards if x.get("исход") and x["исход"]["итог"] != "не исполнилась"]
-    if not done: return "пока нет закрытых сигналов"
-    win = sum(x["исход"]["итог"] == "цель" for x in done)
-    by = collections.defaultdict(list)
-    for x in done: by[x.get("тип", "другое")].append(x["исход"]["итог"] == "цель")
-    tp = "; ".join(f"{k} {sum(v)}/{len(v)}" for k, v in sorted(by.items(), key=lambda kv: -len(kv[1]))[:6])
-    pnl = sum(NOTIONAL * x["исход"]["р"] for x in done)
-    return f"закрыто {len(done)}, цель раньше стопа {win} ({100 * win / len(done):.0f}%), итог по $100 на сигнал {pnl:+.0f}$; по типам: {tp}"
+def learn(cd, st):
+    """Кто был прав: при плюсе — источники «за», при минусе — «против». Веса пересчитываются из этих счётчиков."""
+    win = cd["исход"]["р"] > 0; right, wrong = [], []
+    for n, v, w, why, sc in cd.get("голоса") or []:
+        if v == 0 or n not in MKT_SRC:
+            if v != 0: (right if (v > 0) == win else wrong).append(n)
+            continue
+        s = st.setdefault("источники", {}).setdefault(n, {"верно": 0, "неверно": 0})
+        if (v > 0) == win: s["верно"] += 1; right.append(n)
+        else: s["неверно"] += 1; wrong.append(n)
+    cd["разбор"] = f"Правы были: {', '.join(right) or 'никто'}; ошиблись: {', '.join(wrong) or 'никто'}."
 
-def mistakes_text(cards, tp, side):
-    bad = [x for x in cards if x.get("исход") and x["исход"]["итог"] == "стоп"]
-    sim = [x for x in bad if x.get("тип") == tp or x.get("решение") == side][-5:]
-    return "\n".join(f"- {x['монета'][:-5]} {x['решение']} ({x.get('тип')}): думал «{'; '.join(x.get('почему', [])[:2])}» → стоп "
-                     f"{100 * x['исход']['р']:+.1f}%" for x in sim)
+def track(cards, tp=None):
+    xs = [c for c in cards if c.get("исход") and c.get("решение") in ("ЛОНГ", "ШОРТ") and (tp is None or c.get("сетап") == tp)]
+    if not xs: return "сигналов этого типа ещё не было"
+    hit = sum("цель 1" in c["исход"]["итог"] for c in xs)
+    return f"цель 1 раньше стопа: {hit} из {len(xs)}, в среднем {100 * np.mean([c['исход']['р'] for c in xs]):+.2f}%"
 
-def setup_gate(cards, tp, prob):
-    d = [x for x in cards if x.get("тип") == tp and x.get("исход") and x["исход"]["итог"] in ("цель", "стоп", "срок")]
-    if len(d) >= 10 and sum(x["исход"]["итог"] == "цель" for x in d) / len(d) < 0.35:
-        return prob >= 70, f"тип «{tp}» пока плохо сбывается ({sum(x['исход']['итог'] == 'цель' for x in d)}/{len(d)})"
-    return True, None
+def mistakes(cards, tp, side):
+    xs = [c for c in cards if c.get("исход") and c["исход"]["р"] <= 0 and c.get("сетап") == tp and c.get("решение") == side][-5:]
+    if not xs: return "пока нет"
+    return "\n".join(f"- {c['монета'][:-5]} {time.strftime('%d.%m %H:%M', time.gmtime(c['t'] + 3 * 3600))}: {c['исход']['итог']} "
+                     f"{100 * c['исход']['р']:+.2f}%. Думал: {' / '.join(c.get('что_произошло') or [])[:200]}. {c.get('разбор', '')}" for c in xs)
 
-def valid(card, last):
+def hist_text(smc, sp):
+    t = (smc.get("tests_by") or {}).get(f"{sp['type']}_{sp['pair']}")
+    if not t: return "проверка на истории ещё не готова"
+    s = t.get("поиск") or {}; b = t.get("разбивка_поиска") or {}
+    return (f"{t.get('вердикт')}; на поиске {s.get('n')} сделок, в среднем {s.get('мера_%')}% после издержек, t {s.get('t')}, "
+            f"цель 1 раньше стопа {b.get('цель1_раньше_стопа_%')}%")
+
+def tg_photo(png, caption):
+    t = os.environ.get("TG_BOT_TOKEN", "").strip(); ch = os.environ.get("TG_CHAT_ID", "").strip()
+    if t.startswith("bot"): t = t[3:]
+    if not t or not ch: K.log("Telegram: нет секретов"); return False
     try:
-        side = card["решение"]
-        if side == "ПРОПУСК": return True
-        e, tp, sl = float(card["вход"]), float(card["цель"]), float(card["стоп"])
-        if side == "ЛОНГ" and not (sl < e < tp): return False
-        if side == "ШОРТ" and not (tp < e < sl): return False
-        if abs(e / last - 1) > 0.015: return False
-        if abs(tp / e - 1) / max(abs(sl / e - 1), 1e-9) < 1.0: return False
-        H = int(card["срок_ч"]); P = int(card["вероятность"])
-        return 2 <= H <= 72 and 1 <= P <= 99 and len(card.get("почему") or []) >= 1
+        r = requests.post(f"https://api.telegram.org/bot{t}/sendPhoto", data={"chat_id": ch, "caption": caption[:1024]},
+                          files={"photo": open(png, "rb")}, timeout=40)
+        if r.status_code != 200:
+            try: K.log("Telegram: HTTP", r.status_code, str(r.json().get("description"))[:100])
+            except Exception: K.log("Telegram: HTTP", r.status_code)
+            return B1.tg(caption)
+        K.log("Telegram: карточка с картинкой отправлена"); return True
+    except Exception as e:
+        K.log("Telegram:", str(e)[:80]); return B1.tg(caption)
+
+def council_text(cd):
+    cs = cd.get("совет") or []
+    za = sum(str(x.get("голос", "")).upper().startswith("ЗА") for x in cs); pr = sum(str(x.get("голос", "")).upper().startswith("ПРОТ") for x in cs)
+    lines = [f"🧠 Совет по {cd['монета'][:-5]}: {za} за, {pr} против, {len(cs) - za - pr} нейтрально"]
+    for x in cs[:7]:
+        g = str(x.get("голос", "")); em = "✅" if g.upper().startswith("ЗА") else "❌" if g.upper().startswith("ПРОТ") else "➖"
+        lines.append(f"{em} {x.get('эксперт')}: {str(x.get('довод', ''))[:150]} ({x.get('уверенность')}%)")
+    m = cd.get("математика") or {}
+    if "похожих" in m:
+        lines.append(f"📐 Похожие случаи ({m['похожих']}): цель 1 раньше стопа {m['похожие_цель1_%']}%, итог {m['похожие_итог_%']:+}% · без перевеса {m['без_перевеса_%']}%")
+    lines.append(f"Главный риск: {cd.get('главный_риск', '')[:200]}")
+    if cd.get("правило"): lines.append(f"Правило: {cd['правило']}")
+    return "\n".join(lines)
+
+def caption(cd, demo=False):
+    side = cd["решение"]; em = "🟢" if side == "ЛОНГ" else "🔴"
+    return ((("ДЕМО по запросу · " if demo else "") +
+             f"{em} {side} {cd['монета'][:-5]} · {LIVE_NAME[cd['пара']]} · {TYPE_NAME[cd['сетап']]}\n"
+             f"Вход {fmt(cd['вход_от'])}–{fmt(cd['вход_до'])} · Цель 1 {fmt(cd['цель1'])} · Цель 2 {fmt(cd['цель2'])} · Стоп {fmt(cd['стоп'])} · срок {cd['срок_ч']} ч\n"
+             f"{' '.join(cd.get('что_произошло') or [])[:300]}\n"
+             f"За: {cd.get('за', '')[:160]}\nПротив: {cd.get('против', '')[:160]}\n"
+             f"Цель 1 раньше стопа: {cd.get('вероятность')}% · ожидание после комиссий {cd.get('ожидание_%', 0):+}% · "
+             f"плечо не больше {(cd.get('математика') or {}).get('плечо_не_больше', '?')}x\nТакие сигналы: {cd.get('счёт_типа')}\n"
+             f"Бумага, не сделка · {cd.get('модель')}"))
+
+def valid(cd):
+    d = 1 if cd["решение"] == "ЛОНГ" else -1
+    try:
+        e = (cd["вход_от"] + cd["вход_до"]) / 2
+        ok = d * (cd["цель2"] - cd["цель1"]) >= 0 and d * (cd["цель1"] - e) > 0 and d * (e - cd["стоп"]) > 0
+        rr = abs(cd["цель1"] - e) / abs(e - cd["стоп"])
+        return ok and rr >= 1.0 and abs(e / cd["цена_при_решении"] - 1) <= 0.01
     except Exception:
         return False
 
-# ───────────── Telegram ─────────────
-def tg(text):
-    t = os.environ.get("TG_BOT_TOKEN", "").strip(); ch = os.environ.get("TG_CHAT_ID", "").strip()
-    if t.startswith("bot"): t = t[3:]
-    if not t or not ch:
-        K.log("Telegram: нет секретов TG_BOT_TOKEN / TG_CHAT_ID — карточка только в журнале"); return False
-    try:
-        r = requests.post(f"https://api.telegram.org/bot{t}/sendMessage", json={"chat_id": ch, "text": text, "disable_web_page_preview": True}, timeout=20)
-        if r.status_code != 200:                           # описание ошибки Telegram, без токена
-            try: K.log("Telegram: HTTP", r.status_code, str(r.json().get("description"))[:100])
-            except Exception: K.log("Telegram: HTTP", r.status_code)
-        else: K.log("Telegram: отправлено")
-        return r.status_code == 200
-    except Exception as e:
-        K.log("Telegram:", str(e)[:80]); return False
-
-def card_text(cd, score):
-    side = cd["решение"]; e = cd["вход"]
-    arrow = "🟢 ЛОНГ" if side == "ЛОНГ" else "🔴 ШОРТ"
-    pct = lambda x: f"{100 * (x / e - 1):+.1f}%"
-    return (f"{arrow} {cd['монета'][:-5]} · {cd.get('таймфрейм', '1ч')}\n"
-            f"Вход {fmt(e)} → цель {fmt(cd['цель'])} ({pct(cd['цель'])}) · стоп {fmt(cd['стоп'])} ({pct(cd['стоп'])}) · срок {cd['срок_ч']} ч\n"
-            f"Цель раньше стопа: {cd['вероятность']}% (оценка эксперта)\n" + "\n".join(f"• {x}" for x in (cd.get("почему") or [])[:3]) +
-            f"\nСчёт эксперта: {score}\nМодель: {cd.get('модель')} · только бумага")
-
-# ───────────── главный цикл одного запуска ─────────────
+# ───────────────────────── главный цикл ─────────────────────────
 def main(out):
-    os.makedirs(out, exist_ok=True); t0 = time.time(); now = int(time.time())
+    now = int(time.time()); os.makedirs(out, exist_ok=True)
+    try: led = requests.get(LEDGER_URL + f"?{now}", timeout=30).json()
+    except Exception: led = {}
+    cards = led.get("cards") or []; st = led.get("state") or {}
     try:
-        L = requests.get(LEDGER_URL, timeout=20).json()
-    except Exception:
-        L = {}
-    cards = L.get("cards") or []; st = L.get("state") or {}
-    # 1) проверка открытых
+        smc = requests.get(SMC_URL + f"?{now}", timeout=30).json(); smc["tests_by"] = {t["id"].replace("SMC1_", ""): t for t in smc.get("tests") or []}
+    except Exception: smc = {}
+    # 1) проверка открытых карточек и учёба
     for cd in cards:
-        if cd.get("исход") or cd["решение"] == "ПРОПУСК": continue
-        try:
-            res = resolve(cd, now)
-            if res: cd["исход"] = res
-        except Exception as e:
-            K.log("проверка", cd.get("монета"), str(e)[:60])
-    # 2) строка за сутки — после 09:00 Мск, раз в день
+        if cd.get("v") == 2 and cd.get("решение") in ("ЛОНГ", "ШОРТ") and not cd.get("исход"):
+            try:
+                r = resolve(cd, now)
+                if r: cd["исход"] = r; learn(cd, st); K.log("итог", cd["монета"], r["итог"], f"{100 * r['р']:+.2f}%", cd["разбор"])
+            except Exception as e: K.log("проверка", cd.get("монета"), str(e)[:80])
+    # 2) сутки: строка счёта и тревога по Корее
     day = time.strftime("%Y-%m-%d", time.gmtime(now + 3 * 3600))
-    if time.gmtime(now + 3 * 3600).tm_hour >= 9 and st.get("day_sent") != day:
-        y = [x for x in cards if x.get("исход") and now - x["исход"].get("когда", now) <= 86400 and x["исход"]["итог"] != "не исполнилась"]
-        sig = [x for x in cards if x["решение"] != "ПРОПУСК" and now - x["t"] <= 86400]
-        pnl = sum(NOTIONAL * x["исход"]["р"] for x in y)
-        tg(f"🧠 Эксперт за сутки: сигналов {len(sig)}, закрыто {len(y)}, цель раньше стопа {sum(x['исход']['итог'] == 'цель' for x in y)}, "
-           f"итог {pnl:+.0f}$ по $100 на сигнал. Всего: {record_text(cards)}")
-        st["day_sent"] = day
-    # 3) отбор монет
-    tk = [x for x in (K.get(f"{K.GATE}/futures/usdt/tickers") or []) if x.get("contract", "").endswith("_USDT")]
-    tk = sorted(tk, key=lambda x: -float(x.get("volume_24h_quote") or 0))[:SN.N_LIQ]
-    busy = {cd["монета"] for cd in cards if (not cd.get("исход") and cd["решение"] != "ПРОПУСК") or now - cd["t"] < 12 * 3600}
-    rows_ = []
-    for x in tk:
-        c = x["contract"]
-        if c in busy: continue
-        try:
-            h = SN.candles(c, "1h", 168); s_ = SN.stats(c, "1h", 48)
-            if len(h) < 100 or len(s_) < 24: continue
-            v = np.array([r[5] for r in h], float); cl = np.array([r[4] for r in h]); hi = np.array([r[2] for r in h]); lo = np.array([r[3] for r in h])
-            tr = (hi - lo) / cl; base = np.array([v[i:i + 4].sum() for i in range(0, len(v) - 8, 4)])
-            oi = [float(q.get("open_interest_usd") or 0) for q in s_]; liq = [float(q.get("long_liq_usd") or 0) + float(q.get("short_liq_usd") or 0) for q in s_]
-            lsr = [float(q.get("lsr_account") or 0) for q in s_]
-            rows_.append({"c": c, "vr": v[-4:].sum() / base.mean() if base.mean() > 0 else np.nan, "comp": tr[-12:].mean() / tr.mean() if tr.mean() > 0 else np.nan,
-                          "oi4": oi[-1] / oi[-5] - 1 if oi[-5] > 0 else np.nan, "lq4": sum(liq[-4:]) / (np.mean(liq) * 4) if np.mean(liq) > 0 else np.nan,
-                          "dlsr": lsr[-1] - lsr[-13], "fund": float(x.get("funding_rate") or 0)})
-        except Exception:
-            pass
-    for r in rows_:
-        r["оценка"] = (abs(SN.z(r["vr"], [q["vr"] for q in rows_])) + abs(SN.z(r["oi4"], [q["oi4"] for q in rows_])) + max(0, SN.z(r["lq4"], [q["lq4"] for q in rows_]))
-                       + abs(SN.z(r["dlsr"], [q["dlsr"] for q in rows_])) + max(0, -SN.z(r["comp"], [q["comp"] for q in rows_])) + abs(SN.z(r["fund"], [q["fund"] for q in rows_])))
-    rows_.sort(key=lambda r: -r["оценка"])
-    top = [r["c"] for r in rows_[:3]]
-    K.log("отбор:", [(r["c"], round(r["оценка"], 1)) for r in rows_[:6]], f"{time.time() - t0:.0f} с")
-    sys_load()
-    live = {x["contract"] for x in tk}
-    src = {c: "рынок" for c in top}
-    for c in sys_picks(busy | set(top), 6):
-        if c in live and len([x for x in top if src.get(x) == "наша система"]) < 2 and not korean(c):
-            top.append(c); src[c] = "наша система"
-    kr = [c for c in top if korean(c)]
-    if kr: K.log("Корея — не беру (отдельные модули):", kr)
-    top = [c for c in top if c not in kr]
-    if len(top) < 3:
-        for r in rows_[3:12]:
-            if len(top) >= 3: break
-            if r["c"] not in top and r["c"] not in busy and not korean(r["c"]): top.append(r["c"]); src[r["c"]] = "рынок"
-    K.log("к эксперту:", [(c, src[c]) for c in top])
-    # 4) модели: Claude через подписку владельца
-    deep_m, screen_m = CL_DEEP, CL_SCREEN
-    day_k = time.strftime("%Y-%m-%d", time.gmtime(now + 3 * 3600))
-    if (st.get("глубоких") or {}).get("день") != day_k: st["глубоких"] = {"день": day_k, "n": 0}
+    if time.gmtime(now + 3 * 3600).tm_hour >= 9 and st.get("день_строки") != day:
+        x24 = [c for c in cards if c.get("v") == 2 and c["t"] > now - 86400 and c.get("решение") in ("ЛОНГ", "ШОРТ")]
+        B1.tg(f"🧠 Эксперт за сутки: карточек {len(x24)}. Всего: {track(cards)}.\nЧестность вероятностей: {calib(cards)}.")
+        st["день_строки"] = day
+    # 3) поиск точек входа по всем ликвидным монетам
+    tk = K.get(f"{K.GATE}/futures/usdt/tickers") or []
+    coins = [x["contract"] for x in sorted(tk, key=lambda x: -f(x.get("volume_24h_quote") or 0))
+             if x.get("contract", "").endswith("_USDT") and f(x.get("volume_24h_quote") or 0) >= MIN_VOL][:N_COINS]
+    busy = {c["монета"] for c in cards if c.get("v") == 2 and not c.get("исход") and c.get("решение") in ("ЛОНГ", "ШОРТ")}
+    busy |= {c["монета"] for c in cards if c.get("v") == 2 and c["t"] > now - 6 * 3600}
+    try:
+        bb = SN.candles("BTC_USDT", "1h", 26); BTC24["v"] = (bb[-1][4] / bb[-25][4] - 1) * 100
+    except Exception: BTC24["v"] = 0.0
+    t0 = time.time(); found = []
+    with ThreadPoolExecutor(6) as ex:
+        for res in ex.map(lambda c: scan_coin(c, now), coins): found += res
+    K.log(f"монет {len(coins)}, точек входа {len(found)} за {time.time() - t0:.0f} с")
+    B1.sys_load()
+    force = ""
+    try: force = open(os.path.join(os.path.dirname(__file__), "FORCE3.txt")).read().strip()
+    except Exception: pass
+    demo = bool(force) and st.get("force_done") != force
+    if demo and not lib().get("rows"):
+        demo = False; K.log("демо-карточки отложены: библиотека похожих случаев ещё строится")
+    # 4) голоса и правила; Корея — мимо
+    cands = []
+    order_ = {"S4": 0, "S2": 1, "S3": 2, "S1": 3}
+    for sp in sorted(found, key=lambda s: (order_[s["type"]], -s["R%"])):
+        if sp["c"] in busy or any(x[0]["c"] == sp["c"] for x in cands): continue
+        if B1.korean(sp["c"]): K.log("Корея — не беру:", sp["c"]); continue
+        try: V = votes(sp, st)
+        except Exception as e: K.log("голоса", sp["c"], str(e)[:80]); continue
+        score, stop_why = judge(V)
+        K.log("точка", sp["c"], sp["pair"], sp["type"], "лонг" if sp["side"] > 0 else "шорт", "сумма", score, stop_why or "→ эксперту")
+        cands.append((sp, V, score, stop_why))
+        if len(cands) >= 12: break
+    go = [x for x in cands if not x[3]]
+    go.sort(key=lambda x: -x[2])
+    if demo:                                                             # 3 карточки по запросу владельца: лучшие точки без Кореи
+        go = sorted(cands, key=lambda x: (x[3] is not None, -x[2]))[:3]
+    limit = 3 if demo else PER_RUN
+    if (st.get("решений") or {}).get("день") != day: st["решений"] = {"день": day, "n": 0}
     pause = float(st.get("пауза_до") or 0)
-    # 5) быстрый взгляд — один запрос на всех кандидатов
-    packs, ideas, shorts = {}, [], []
-    for c in top:
-        try:
-            pk, last, _, sh = coin_pack(c); packs[c] = (pk, last); shorts.append(sh)
-        except Exception as e:
-            K.log("данные", c, str(e)[:80])
-    if now < pause:
-        K.log("пауза ИИ до", time.strftime("%d.%m %H:%M", time.gmtime(pause + 3 * 3600)), "Мск — лимит подписки")
-    elif shorts:
-        ans, mdl = ask(screen_m, SCREEN_SYS, screen_prompt("\n\n".join(shorts)))
-        js = jparse_list(ans) if ans else []
-        if ans and not js: DIAG.append({"где": "взгляд: ответ не разобран", "ответ": ans[:1500]})
-        by = {c[:-5].upper(): c for c in packs}
-        for j in js:
-            c = by.get(str(j.get("монета", "")).upper().replace("_USDT", ""))
-            if c and str(j.get("идея", "нет")).lower() in ("лонг", "шорт"):
-                try: ideas.append((int(float(j.get("сила") or 0)), c, j))
-                except Exception: pass
-        K.log("взгляд", mdl if ans else mdl, [(j.get("монета"), j.get("идея"), j.get("сила")) for j in js])
-    ideas.sort(key=lambda x: -x[0])
-    # 6) глубокое решение по лучшей идее
-    new = None
-    if ideas and ideas[0][0] < SCREEN_MIN:
-        K.log("сильной идеи нет: лучшая", ideas[0][1], ideas[0][0])
-    if ideas and ideas[0][0] >= SCREEN_MIN and st["глубоких"]["n"] >= DEEP_MAX_DAY:
-        K.log("глубоких решений сегодня уже", st["глубоких"]["n"], "— жду завтра")
-    if ideas and ideas[0][0] >= SCREEN_MIN and st["глубоких"]["n"] < DEEP_MAX_DAY and not LIMIT:
-        st["глубоких"]["n"] += 1
-        _, c, j = ideas[0]; pk, last = packs[c]
-        side_guess = "ЛОНГ" if str(j.get("идея")).lower() == "лонг" else "ШОРТ"
-        ans, mdl = ask(deep_m, SYSTEM, deep_prompt(pk, last, record_text(cards), mistakes_text(cards, None, side_guess)), 1200)
-        cd = jparse(ans) if ans else None
-        if not ans: K.log("глубокая модель недоступна:", mdl)
-        if cd and valid(cd, last):
-            cd = {"t": now, "монета": c, "решение": cd["решение"], "тип": cd.get("тип", "другое"), "таймфрейм": cd.get("таймфрейм", "1ч"),
-                  "вход": float(cd.get("вход") or last), "цель": float(cd.get("цель") or 0), "стоп": float(cd.get("стоп") or 0),
-                  "срок_ч": int(cd.get("срок_ч") or 24), "вероятность": int(cd.get("вероятность") or 50), "почему": (cd.get("почему") or [])[:3],
-                  "модель": mdl, "цена_при_решении": last, "взгляд": j, "отбор": src.get(c, "рынок")}
-            if cd["решение"] != "ПРОПУСК":
-                cd["рынок"] = abs(cd["вход"] / last - 1) <= 0.003
-                if cd["рынок"]: cd["вход"] = last
-                ok, why = setup_gate(cards, cd["тип"], cd["вероятность"])
-                cd["отправлено"] = bool(ok and tg(card_text(cd, record_text(cards))))
-                if not ok: cd["тихо"] = why
-            new = cd; cards.append(cd)
-        elif cd:
-            K.log("карточка отброшена (не прошла проверку уровней):", json.dumps(cd, ensure_ascii=False)[:200])
-    if LIMIT: st["пауза_до"] = now + 3600; K.log("лимит подписки:", LIMIT["да"][:120], "— пауза 1 ч")
-    st["последний_запуск"] = now; st["модели"] = {"глубокая": deep_m[:3], "быстрая": screen_m[:3]}
-    st["диагностика"] = DIAG[-12:]; st["наша_система"] = SYSD.get("примеры") or {}
-    json.dump({"t": now, "cards": cards[-2000:], "state": st, "счёт": record_text(cards), "последняя": new, "журнал": LOG[-80:]},
-              open(os.path.join(out, "cards.json"), "w"), ensure_ascii=False, default=float)
-    K.log("готово:", (new or {}).get("монета"), (new or {}).get("решение"), f"{time.time() - t0:.0f} с")
-
-if __name__ == "__main__":
-    main("out/brain")
+    new = []
+    for sp, V, score, why in go[:limit]:
+        if now < pause or (not demo and st["решений"]["n"] >= PER_DAY) or B1.LIMIT: break
+        try: png = picture(sp, os.path.join(out, f"chart_{sp['c']}.png"))
+        except Exception as e: K.log("картинка", sp["c"], str(e)[:80]); continue
+        pack, last, _, _ = B1.coin_pack(sp["c"])
+        side = "ЛОНГ" if sp["side"] > 0 else "ШОРТ"
+        mm = mathx(sp)
+        ans, mdl = ask_opus(SYSTEM, deep_prompt(sp, V, f"{score}" + (f" — {why}" if why else ""), pack, hist_text(smc, sp),
+                                                mistakes(cards, sp["type"], side), mm), png)
+        st["решений"]["n"] += 1
+        j = B1.jparse(ans) if ans else None
+        if not j: K.log("ответ Opus не разобран", sp["c"], str(ans)[:200]); continue
+        dec = str(j.get("решение", "")).upper()
+        cd = {"v": 2, "t": now, "монета": sp["c"], "пара": sp["pair"], "сетап": sp["type"], "решение": "ЛОНГ" if "ЛОНГ" in dec else "ШОРТ" if "ШОРТ" in dec else "НЕ ВХОДИТЬ",
+              "вход_от": f(j.get("вход_от")), "вход_до": f(j.get("вход_до")), "цель1": f(j.get("цель1")), "цель2": f(j.get("цель2")),
+              "стоп": f(j.get("стоп")), "вероятность": j.get("вероятность_цели1"), "что_произошло": j.get("что_произошло") or [],
+              "за": str(j.get("за") or ""), "против": str(j.get("против") or ""), "голоса": V, "сумма_голосов": score,
+              "правило": why, "модель": mdl, "цена_при_решении": last or sp["last"], "срок_ч": sp["hold"], "демо": demo,
+              "разметка": {k: sp[k] for k in ("entry", "stop", "t1", "t2", "R%", "zones")}, "счёт_типа": track(cards, sp["type"]),
+              "совет": j.get("совет") or [], "главный_риск": str(j.get("главный_риск") or ""), "математика": mm, "признаки": sp["feat"]}
+        if cd["решение"] in ("ЛОНГ", "ШОРТ") and cd["решение"] != side: cd["решение"] = "НЕ ВХОДИТЬ"; cd["правило"] = "Opus развернул сторону сетапа"
+        if cd["решение"] in ("ЛОНГ", "ШОРТ"):
+            if not valid(cd): cd["правило"] = "уровни не прошли проверку"; cd["решение"] = "НЕ ВХОДИТЬ"
+            else:
+                cd["вход"] = (cd["вход_от"] + cd["вход_до"]) / 2
+                p0 = f(cd["вероятность"]); a_ = mm["опора_%"]
+                if not math.isfinite(p0): p0 = a_
+                p1 = max(a_ - 20, min(a_ + 20, p0))
+                if p1 != p0: cd["правило"] = f"вероятность совета {p0:.0f}% ограничена расчётом ({a_}% ± 20)"
+                cd["вероятность"] = round(p1); cd["ожидание_%"] = round(100 * ev(p1 / 100, cd, mm), 2)
+                if cd["ожидание_%"] <= 0 and not demo:
+                    cd["правило"] = f"ожидаемый результат после комиссий {cd['ожидание_%']:+}% — не в плюсе"; cd["решение"] = "НЕ ВХОДИТЬ"
+        if cd["решение"] in ("ЛОНГ", "ШОРТ"):
+            try: png2 = picture(sp, png, {"entry": cd["вход"], "stop": cd["стоп"], "t1": cd["цель1"], "t2": cd["цель2"]})
+            except Exception: png2 = png
+            tg_photo(png2, caption(cd, demo)); B1.tg(council_text(cd))
+        elif demo:
+            tg_photo(png, f"ДЕМО по запросу · {sp['c'][:-5]} · {LIVE_NAME[sp['pair']]} · {TYPE_NAME[sp['type']]}: НЕ ВХОДИТЬ.\n"
+                          f"{' '.join(cd['что_произошло'])[:400]}\nЗа: {cd['за'][:150]}\nПротив: {cd['против'][:150]}"); B1.tg(council_text(cd))
+        K.log("решение", sp["c"], cd["решение"], cd.get("правило") or "", mdl)
+        new.append(cd)
+    if demo: st["force_done"] = force
+    # 5) тревога: Корея в карточках (должно быть 0)
+    x24 = [c for c in cards + new if c.get("v") == 2 and c["t"] > now - 86400 and c.get("решение") in ("ЛОНГ", "ШОРТ")]
+    kr = [c for c in x24 if any(str(n).lower().startswith(B1.KR) for n, *_ in c.get("голоса") or [])]
+    if x24 and len(kr) * 2 > len(x24): B1.tg(f"⚠️ Эксперт: больше половины карточек за сутки связаны с Кореей ({len(kr)} из {len(x24)}) — ошибка модуля, разбираюсь.")
+    if B1.LIMIT: st["пауза_до"] = now + 3600; K.log("лимит подписки — пауза 1 ч")
+    cards = (cards + new)[-2000:]
+    st["последний_запуск"] = now; st["диагностика"] = B1.DIAG[-12:]
+    st["веса_источников"] = {n: own_weight(st, n)[0] for n in MKT_SRC}
+    json.dump({"t": now, "cards": cards, "state": st, "счёт": track(cards), "журнал": K.LOG[-120:]},
+              open(os.path.join(out, "cards.json"), "w"), ensure_ascii=False, indent=1, default=float)
+    K.log("готово:", len(new), "решений")
