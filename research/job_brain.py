@@ -28,6 +28,7 @@ import job_smc as M
 import job_brain1 as B1
 import job_brainlearn as BL
 import job_brainlab as LAB
+import job_brainfeed as FEED
 
 LEDGER_URL = B1.LEDGER_URL
 LIVE = {"P1": ("1h", 3600, "4h", 14400, 72, 1), "P2": ("15m", 900, "1h", 3600, 24, 1), "P3": ("5m", 300, "15m", 900, 8, 2)}
@@ -621,24 +622,30 @@ def main(out):
             bb = SN.candles("BTC_USDT", "1h", 40); bt = {x[0]: x[4] for x in bb}
             btc6 = {t: round((bt[t] / bt[t - 6 * 3600] - 1) * 100, 1) for t in bt if t - 6 * 3600 in bt}
             ask = lambda m, s_, u: B1.ask_claude(m, s_, u, "high")
-            ALL = LAB.load_all(coins[:101], now, B1.bot); W = LAB.window(ALL, now)
-            K.log(f"лаборатория мозга: монет {len(ALL)}, монето-часов в окне {len(W)}")
+            feed = FEED.load_feed(now, 54); meta = FEED.load_meta(now)
+            nw = (B1.bot("/news", n=800) or {}).get("новости") or []; unl = LAB.load_unlocks()
+            ALL = LAB.load_all(coins[:101], now, B1.bot, feed, meta, nw, unl); W = LAB.window(ALL, now)
+            K.log(f"лаборатория мозга: монет {len(ALL)}, монето-часов в окне {len(W)}, снимков записи {len(feed)}, новостей xnews {len(nw)}, "
+                  f"разлоков {sum(len(v) for v in (unl or {}).values())}, монет с сектором {sum(1 for S_ in ALL.values() if S_.get('сектор'))}")
             def base_fn(mv):
                 S_ = ALL.get(mv["c"]); i_ = int(np.searchsorted(S_["T"], mv["начало"])) if S_ else None
                 m_ = LAB.metrics_at(S_, i_) if S_ else None
                 return LAB.base_rate(W, LAB.flagset(m_), mv["side"]) if m_ else None
             R = BL.missed_report(coins[:101], now, sh, cards, btc6, ask, jparse2, base_fn, LAB.FAILED_TXT, ", ".join(LAB.METRICS))
             reg = led.setdefault("реестр", {})
+            n0 = LAB.registry_seed(reg, now)
             n1 = LAB.registry_add(reg, R.get("признаки"), "разбор", now)
             CC = LAB.case_control(ALL, R.get("движения") or [], ask, jparse2, now)
             n2 = LAB.registry_add(reg, CC.get("признаки"), "случай-контроль", now)
             LAB.registry_day(reg, W, day)
             led.setdefault("слепые", []).append(CC); led["слепые"] = led["слепые"][-200:]
+            if any(r.get("пустышка_прошла") for r in LAB.registry_score(reg)):
+                B1.tg("⚠️ Лаборатория мозга: признак-пустышка прошёл проверку — метод сломан, разбираюсь. Новых предложений не будет до починки.")
             txt = BL.missed_text(R)
             if CC.get("групп"):
                 txt += (f"\n🎯 Случай — контроль вслепую: Opus угадал победителя {CC['угадал']} из {CC['групп']} (случайно — 1 из 5). "
                         f"Отличие не нашлось: {sum('не нашл' in str(g.get('отличие', '')).lower() for g in CC['группы'])}. "
-                        f"Новых признаков в реестр: {n1 + n2} (всего {len(reg)}).")
+                        f"Новых признаков в реестр: {n0 + n1 + n2} (всего {len(reg)}).")
             B1.tg(txt); st["разбор_движений"] = txt
             led.setdefault("разборы", []).append(R); K.log("разбор движений:", R.get("движений"), "групп:", CC.get("групп"))
         except Exception as e:
@@ -754,6 +761,21 @@ def main(out):
     kr = [c for c in x24 if any(str(n).lower().startswith(B1.KR) for n, *_ in c.get("голоса") or [])]
     if x24 and len(kr) * 2 > len(x24): B1.tg(f"⚠️ Эксперт: больше половины карточек за сутки связаны с Кореей ({len(kr)} из {len(x24)}) — ошибка модуля, разбираюсь.")
     if B1.LIMIT: st["пауза_до"] = now + 3600; K.log("лимит подписки — пауза 1 ч")
+    # 6) запись вперёд раз в час (минуты :40–:59 Мск), по монетам лаборатории; бесплатно, на GitHub
+    tn = int(time.time()); ht = time.gmtime(tn + 3 * 3600); hk = time.strftime("%Y-%m-%d %H", ht)
+    if ht.tm_min >= 40 and st.get("запись_час") != hk and tn - now < 900:
+        try:
+            meta = FEED.meta_step(FEED.load_meta(tn), coins[:101], tn)
+            snap = FEED.snapshot(coins[:101], tn, meta, B1.bot); FEED.save(snap, out)
+            json.dump(meta, open(os.path.join(out, "meta.json"), "w"), ensure_ascii=False)
+            R_ = snap["_рынок"]; st["запись_час"] = hk
+            st["запись_вперёд"] = {"час": hk, "монет": R_.get("монет"), "со_стаканом": R_.get("со_стаканом"), "с_DEX": R_.get("с_DEX"),
+                                   "новостей": R_.get("новостей_за_час"), "секунд": R_.get("секунд"),
+                                   "источники_не_отвечают": [k for k, v in (R_.get("источники") or {}).items() if v < 0],
+                                   "секторов_готово": len(meta.get("категории_t") or {}), "пулов_DEX": len(meta.get("пул") or {})}
+            K.log("запись вперёд:", st["запись_вперёд"])
+        except Exception as e:
+            K.log("запись вперёд:", str(e)[:120])
     cards = (cards + new)[-2000:]
     st["последний_запуск"] = now; st["диагностика"] = B1.DIAG[-12:]
     st["веса_источников"] = {n: own_weight(st, n)[0] for n in MKT_SRC}
