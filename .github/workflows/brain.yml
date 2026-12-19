@@ -70,6 +70,7 @@ jobs:
               cp research/out/brain/cards.json /tmp/rr/brain/cards.json 2>/dev/null || true
               cp research/out/brain/chart_*.png /tmp/rr/brain/ 2>/dev/null || true
               cp research/out/run_log_brain.json /tmp/rr/brain/run_log.json 2>/dev/null || true
+              cp research/out/brain/page.json /tmp/rr/brain/page.json 2>/dev/null || true
               (cd /tmp/rr && git add -A && (git commit -q -m "brain ${GITHUB_SHA::7}" || echo "нечего публиковать") && git push -q origin HEAD:refs/heads/research-results) && break
               sleep 20
             done
