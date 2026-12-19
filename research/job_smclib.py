@@ -7,7 +7,7 @@
 
 Признаки: пара, сторона, тренд старшего ТФ (в сторону сделки +1/0/−1), снятие в зоне (0/1), риск R в %, цель 1 и цель 2 в R,
 волатильность (ст. откл. доходностей 48 свечей, %), ход за 24 свечи в сторону сделки (%), BTC за 24 ч в сторону сделки (%), час UTC.
-Исход: цель 1 раньше стопа, цель 2, стоп, чистый итог в %.
+Исход: цель 1 раньше стопа, цель 2, стоп, чистый итог в %. (19.12 вечер: + монета — для «памяти случаев».)
 Файл: research/out/smclib/lib.json → {"cols": [...], "rows": [[...], ...], "t": ...}.
 """
 import json, os, time, math
@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 import mapkit as K
 import job_smc as M
 
-COLS = ["пара", "сторона", "тренд", "зона", "R%", "ц1R", "ц2R", "вол%", "ход24%", "btc24%", "час", "ц1", "ц2", "стоп", "итог%", "t"]
+COLS = ["пара", "сторона", "тренд", "зона", "R%", "ц1R", "ц2R", "вол%", "ход24%", "btc24%", "час", "ц1", "ц2", "стоп", "итог%", "t", "монета"]
 
 def feats(T, cl, j, side, btc, st):
     a = cl[max(0, j - 49):j]
@@ -53,7 +53,7 @@ def run_coin(c, now, btc):
                     vol, m24, b24, hr = feats(T, cl, s["j"], side, btc, st)
                     out.append([pp, side, int(s["trend"]), int(bool(s["zone"])), round(100 * R / E, 3), round((s["t1"] - s["e"]) / R, 2),
                                 round((s["t2"] - s["e"]) / R, 2), round(vol, 3), round(m24, 2), round(b24, 2), hr, int(a1), int(a2), int(stp),
-                                round(100 * net, 3), int(s["t"])])
+                                round(100 * net, 3), int(s["t"]), c[:-5]])
     except Exception as ex:
         K.log("ошибка", c, str(ex)[:120])
     return out

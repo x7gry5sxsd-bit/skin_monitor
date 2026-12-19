@@ -26,6 +26,7 @@ import mapkit as K
 import job_snap as SN
 import job_smc as M
 import job_brain1 as B1
+import job_brainlearn as BL
 
 LEDGER_URL = B1.LEDGER_URL
 LIVE = {"P1": ("1h", 3600, "4h", 14400, 72, 1), "P2": ("15m", 900, "1h", 3600, 24, 1), "P3": ("5m", 300, "15m", 900, 8, 2)}
@@ -110,7 +111,8 @@ def core_weight(code):
 
 # (19.12) рыночные голоса, чьи идеи уже провалены в журнале (ТОЛПА-1, 13–14.12, Gate): вес 0, пока ТОЛПА-2 (Binance) не докажет обратное
 MKT_FAILED = {"толпа": "идея провалена (ТОЛПА-1: Т2/Т2з)", "крупные": "идея провалена (ТОЛПА-1: Т1/Т1з)",
-              "фандинг": "идея провалена (ТОЛПА-1: Ф1/Ф2; в ядре — знак наоборот)", "ликвидации": "идея провалена (ТОЛПА-1: К1/К1з)"}
+              "фандинг": "идея провалена (ТОЛПА-1: Ф1/Ф2; в ядре — знак наоборот)", "ликвидации": "идея провалена (ТОЛПА-1: К1/К1з)",
+              "ОИ": "не прошёл ТОЛПА-2 (Binance, 12 мес.: t 2,8, после комиссий 0)"}
 
 def own_weight(st, name):
     if name in MKT_FAILED: return 0.0, MKT_FAILED[name] + " — вес 0"
@@ -217,6 +219,7 @@ def lib():
             LIB["pair"] = np.array([r[ix["пара"]] for r in R_]); LIB["side"] = np.array([r[ix["сторона"]] for r in R_], int)
             LIB["X"] = np.array([[r[ix[k]] for k in FK] for r in R_], float)
             LIB["Y"] = np.array([[r[ix["ц1"]], r[ix["ц2"]], r[ix["стоп"]], r[ix["итог%"]]] for r in R_], float)
+            LIB["coin"] = [r[ix["монета"]] if "монета" in ix else "?" for r in R_]; LIB["t"] = [r[ix["t"]] for r in R_]
             K.log(f"библиотека случаев: {len(R_)}")
         except Exception as e:
             LIB["rows"] = []; K.log("библиотеки случаев нет:", str(e)[:80])
@@ -239,6 +242,11 @@ def mathx(sp):
             mu, sd = np.nanmean(X, 0), np.nanstd(X, 0) + 1e-9
             D = np.sqrt(np.nansum((((X - mu) / sd - (x - mu) / sd) * FW) ** 2, 1))
             k = np.argsort(D)[:60]; Yk = Y[k]
+            idx = np.where(sel)[0][k[:8]]
+            m["случаи"] = [{"дата": time.strftime("%d.%m.%Y", time.gmtime(L["t"][q])), "монета": str(L["coin"][q]).replace("_USDT", ""),
+                            "сторона": int(L["side"][q]), "R%": round(float(L["X"][q][2]), 2), "тренд": int(L["X"][q][0]),
+                            "зона": int(L["X"][q][1]), "ц1": int(L["Y"][q][0]), "ц2": int(L["Y"][q][1]), "стоп": int(L["Y"][q][2]),
+                            "итог%": float(L["Y"][q][3])} for q in idx]
             m.update({"похожих": int(len(k)), "похожие_цель1_%": round(100 * Yk[:, 0].mean()), "похожие_цель2_%": round(100 * Yk[:, 1].mean()),
                       "похожие_стоп_%": round(100 * Yk[:, 2].mean()), "похожие_итог_%": round(float(Yk[:, 3].mean()), 2),
                       "цель2_если_цель1_%": round(100 * Yk[:, 1].sum() / max(1, Yk[:, 0].sum()))})
@@ -339,10 +347,12 @@ SYSTEM = """Ты — председатель совета экспертов м
 (диапазон), цель 1 (ближайшая ликвидность), цель 2 (уровень старшего ТФ), стоп (там, где идея ломается); цель 1 / стоп ≥ 1,0.
 НЕ ВХОДИТЬ, если: эксперты сильно спорят, ожидаемый результат после комиссий 0,2% не в плюсе, движение уже прошло, мутно.
 Свои прошлые ошибки на похожих сетапах (даны ниже) не повторяй.
+Не зацикливайся на одном сценарии: перед решением опиши 3–4 картины (продолжение, разворот, боковик, пробой) с вероятностями
+(сумма 100) и выбери. Сверься с памятью случаев (похожие прошлые графики и их итог) и с подтверждёнными уроками.
 
 Ответ — ТОЛЬКО JSON, по-русски, простыми словами. Внутри текста не используй двойные кавычки " — только «ёлочки»."""
 
-def deep_prompt(sp, V, verdict, pack, hist, mistakes, m=None):
+def deep_prompt(sp, V, verdict, pack, hist, mistakes, m=None, memory="", lessons=None):
     vt = "\n".join(f"- {n}: {'ЗА' if v > 0 else 'ПРОТИВ' if v < 0 else 'нейтрально'}, вес {w} ({sc}) — {why}" for n, v, w, why, sc in V)
     side = "ЛОНГ" if sp["side"] > 0 else "ШОРТ"
     return (f"ТОЧКА ВХОДА: {sp['c'][:-5]} · {LIVE_NAME[sp['pair']]} · {side} · сетап «{TYPE_NAME[sp['type']]}»\n"
@@ -352,11 +362,15 @@ def deep_prompt(sp, V, verdict, pack, hist, mistakes, m=None):
             f"Такие сетапы на истории: {hist}\n\nРАСЧЁТ МАТЕМАТИКА:\n{math_text(m) if m else 'нет'}\n\n"
             f"ГОЛОСА ИСТОЧНИКОВ (сумма с весами: {verdict}):\n{vt}\n\n"
             f"ВСЕ ДАННЫЕ ПО МОНЕТЕ:\n{pack}\n\nСВОИ ПРОШЛЫЕ ОШИБКИ НА ПОХОЖИХ СЕТАПАХ:\n{mistakes}\n\n"
+            f"ПАМЯТЬ СЛУЧАЕВ — похожие прошлые графики и чем закончились (история SMC и свои тени):\n{memory or 'пока нет'}\n\n"
+            f"ПОДТВЕРЖДЁННЫЕ УРОКИ (из теней, после комиссий):\n{chr(10).join('- ' + x for x in (lessons or [])) or 'пока нет'}\n\n"
             "Ответ JSON: {\"совет\": [{\"эксперт\": \"структура|психология|потоки|математик|рынок|риск|адвокат дьявола\", "
             "\"голос\": \"ЗА|ПРОТИВ|НЕЙТРАЛЬНО\", \"уверенность\": 0–100, \"довод\": \"одна строка\"}, … все 7], "
             "\"решение\": \"" + side + "\"|\"НЕ ВХОДИТЬ\", \"вход_от\": число, \"вход_до\": число, \"цель1\": число, "
             "\"цель2\": число, \"стоп\": число, \"вероятность_цели1\": 0–100, \"что_произошло\": [\"строка 1\", \"строка 2\"], "
-            "\"за\": \"кратко: какие эксперты и источники за\", \"против\": \"кратко: какие против\", \"главный_риск\": \"одна строка\"}")
+            "\"за\": \"кратко: какие эксперты и источники за\", \"против\": \"кратко: какие против\", \"главный_риск\": \"одна строка\", "
+            "\"сценарии\": [{\"картина\": \"продолжение|разворот|боковик|пробой\", \"вероятность\": 0–100, \"что_дальше\": \"одна строка\"}, … 3–4, "
+            "сумма вероятностей 100], \"выбранный_сценарий\": \"какая картина и почему — одна строка\"}")
 
 def ask_opus(system, user, png):
     """Claude Code -p, Opus, может открыть картинку (только инструмент Read), в отдельной папке."""
@@ -488,7 +502,7 @@ def shadow_add(sh, sp, score, why, now):
         return None
     x = {"t": now, "c": sp["c"], "pair": sp["pair"], "type": sp["type"], "side": sp["side"], "e": sp["last"], "stop": sp["stop"],
          "t1": sp["t1"], "t2": sp["t2"], "hold": sp["hold"], "сумма": score, "группа": "отсеяна голосами" if why else "прошла голоса",
-         "правило": why}
+         "правило": why, "feat": sp.get("feat")}
     sh.append(x); return x
 
 def shadow_resolve(sh, now, limit=30):
@@ -537,6 +551,10 @@ def council_text(cd):
     m = cd.get("математика") or {}
     if "похожих" in m:
         lines.append(f"📐 Похожие случаи ({m['похожих']}): цель 1 раньше стопа {m['похожие_цель1_%']}%, итог {m['похожие_итог_%']:+}% · без перевеса {m['без_перевеса_%']}%")
+    sc = cd.get("сценарии") or []
+    if sc:
+        lines.append("Сценарии: " + " · ".join(f"{x.get('картина')} {x.get('вероятность')}%" for x in sc[:4] if isinstance(x, dict))
+                     + (f" → {cd.get('выбранный_сценарий', '')[:120]}" if cd.get("выбранный_сценарий") else ""))
     lines.append(f"Главный риск: {cd.get('главный_риск', '')[:200]}")
     if cd.get("правило"): lines.append(f"Правило: {cd['правило']}")
     return "\n".join(lines)
@@ -596,6 +614,24 @@ def main(out):
     tk = K.get(f"{K.GATE}/futures/usdt/tickers") or []
     coins = [x["contract"] for x in sorted(tk, key=lambda x: -f(x.get("volume_24h_quote") or 0))
              if x.get("contract", "").endswith("_USDT") and f(x.get("volume_24h_quote") or 0) >= MIN_VOL][:N_COINS]
+    hh = time.gmtime(now + 3 * 3600)
+    if (hh.tm_hour > 8 or (hh.tm_hour == 8 and hh.tm_min >= 30)) and st.get("разбор_день") != day:
+        try:
+            bb = SN.candles("BTC_USDT", "1h", 40); bt = {x[0]: x[4] for x in bb}
+            btc6 = {t: round((bt[t] / bt[t - 6 * 3600] - 1) * 100, 1) for t in bt if t - 6 * 3600 in bt}
+            R = BL.missed_report(coins[:101], now, sh, cards, btc6, lambda m, s_, u: B1.ask_claude(m, s_, u, "high"), jparse2)
+            txt = BL.missed_text(R); B1.tg(txt); st["разбор_движений"] = txt
+            led.setdefault("разборы", []).append(R); K.log("разбор движений:", R.get("движений"))
+        except Exception as e:
+            K.log("разбор движений:", str(e)[:120])
+        st["разбор_день"] = day
+    if now >= 1798243200 and now - float((st.get("уроки") or {}).get("t") or 0) >= 7 * 86400:      # с 26.12, раз в неделю
+        try:
+            Lw = BL.weekly_lessons(sh, lambda m, s_, u: B1.ask_claude(m, s_, u, "high"), jparse2, now); st["уроки"] = Lw
+            B1.tg("📚 Свод уроков за неделю (только подтверждённое тенями после комиссий):\n" +
+                  ("\n".join("- " + x for x in Lw["уроки"]) or Lw.get("текст", "")))
+        except Exception as e:
+            K.log("уроки:", str(e)[:120])
     busy = {c["монета"] for c in cards if c.get("v") == 2 and not c.get("исход") and c.get("решение") in ("ЛОНГ", "ШОРТ")}
     busy |= {c["монета"] for c in cards if c.get("v") == 2 and c["t"] > now - 6 * 3600}
     try:
@@ -644,12 +680,14 @@ def main(out):
                 K.log("до совета отсеяно", sp["c"], skip)
                 if sp.get("тень"): sp["тень"]["группа"] = "отсеяна до совета (расчёт)"; sp["тень"]["правило"] = skip
                 continue
-        try: png = picture(sp, os.path.join(out, f"chart_{sp['c']}.png"))
+        pic = f"chart_{sp['c'][:-5]}_{time.strftime('%Y%m%d_%H%M', time.gmtime(now + 3 * 3600))}.png"
+        try: png = picture(sp, os.path.join(out, pic))
         except Exception as e: K.log("картинка", sp["c"], str(e)[:80]); continue
         pack, last, _, _ = B1.coin_pack(sp["c"])
         side = "ЛОНГ" if sp["side"] > 0 else "ШОРТ"
+        memory = BL.cases_text(mm.get("случаи") or [], BL.own_cases(sh, sp))
         ans, mdl = ask_opus(SYSTEM, deep_prompt(sp, V, f"{score}" + (f" — {why}" if why else ""), pack, hist_text(smc, sp),
-                                                mistakes(cards, sp["type"], side), mm), png)
+                                                mistakes(cards, sp["type"], side), mm, memory, (st.get("уроки") or {}).get("уроки")), png)
         st["решений"]["n"] += 1
         j = jparse2(ans) if ans else None
         if not j:
@@ -661,7 +699,8 @@ def main(out):
               "за": str(j.get("за") or ""), "против": str(j.get("против") or ""), "голоса": V, "сумма_голосов": score,
               "правило": why, "модель": mdl, "цена_при_решении": last or sp["last"], "срок_ч": sp["hold"], "демо": demo,
               "разметка": {k: sp[k] for k in ("entry", "stop", "t1", "t2", "R%", "zones")}, "счёт_типа": track(cards, sp["type"]),
-              "совет": j.get("совет") or [], "главный_риск": str(j.get("главный_риск") or ""), "математика": mm, "признаки": sp["feat"]}
+              "совет": j.get("совет") or [], "главный_риск": str(j.get("главный_риск") or ""), "математика": mm, "признаки": sp["feat"],
+              "сценарии": j.get("сценарии") or [], "выбранный_сценарий": str(j.get("выбранный_сценарий") or ""), "картинка": pic}
         if cd["решение"] in ("ЛОНГ", "ШОРТ") and cd["решение"] != side: cd["решение"] = "НЕ ВХОДИТЬ"; cd["правило"] = "Opus развернул сторону сетапа"
         if cd["решение"] in ("ЛОНГ", "ШОРТ"):
             if not valid(cd): cd["правило"] = "уровни не прошли проверку"; cd["решение"] = "НЕ ВХОДИТЬ"
@@ -694,6 +733,9 @@ def main(out):
     st["последний_запуск"] = now; st["диагностика"] = B1.DIAG[-12:]
     st["веса_источников"] = {n: own_weight(st, n)[0] for n in MKT_SRC}
     st["тени_итог"] = shadow_text(sh)
-    json.dump({"t": now, "cards": cards, "тени": sh[-6000:], "state": st, "счёт": track(cards), "журнал": K.LOG[-120:]},
+    try: json.dump(BL.page(cards, sh, st, shadow_text), open(os.path.join(out, "page.json"), "w"), ensure_ascii=False, default=float)
+    except Exception as e: K.log("page:", str(e)[:80])
+    json.dump({"t": now, "cards": cards, "тени": sh[-6000:], "разборы": (led.get("разборы") or [])[-30:], "state": st,
+               "счёт": track(cards), "журнал": K.LOG[-120:]},
               open(os.path.join(out, "cards.json"), "w"), ensure_ascii=False, indent=1, default=float)
     K.log("готово:", len(new), "решений")
