@@ -3,6 +3,7 @@
 # Расписание GitHub ненадёжно (19.12: за 5 ч ни одного запуска по */5), поэтому — ЦЕПОЧКА: один запуск крутит эксперта каждые
 # 10 минут ~5 ч 20 мин, в конце сам запускает следующий. Расписание раз в час — только резерв, если цепочка оборвалась.
 # Код берётся из ветки res на каждом круге (загрузки в res действуют без перезапуска). Запустить вручную: Actions → brain → Run workflow.
+# 19.12 вечер: публикуется и запись вперёд (brain/feed/ГГГГ-ММ-ДД/ЧЧ.json.gz, раз в час) и справочник brain/meta.json.
 name: brain
 on:
   schedule:
@@ -71,6 +72,8 @@ jobs:
               cp research/out/brain/chart_*.png /tmp/rr/brain/ 2>/dev/null || true
               cp research/out/run_log_brain.json /tmp/rr/brain/run_log.json 2>/dev/null || true
               cp research/out/brain/page.json /tmp/rr/brain/page.json 2>/dev/null || true
+              cp research/out/brain/meta.json /tmp/rr/brain/meta.json 2>/dev/null || true
+              if [ -d research/out/brain/feed ]; then cp -r research/out/brain/feed /tmp/rr/brain/; fi
               (cd /tmp/rr && git add -A && (git commit -q -m "brain ${GITHUB_SHA::7}" || echo "нечего публиковать") && git push -q origin HEAD:refs/heads/research-results) && break
               sleep 20
             done
