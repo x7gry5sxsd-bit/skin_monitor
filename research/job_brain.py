@@ -324,7 +324,7 @@ SYSTEM = """Ты — председатель совета экспертов м
 НЕ ВХОДИТЬ, если: эксперты сильно спорят, ожидаемый результат после комиссий 0,2% не в плюсе, движение уже прошло, мутно.
 Свои прошлые ошибки на похожих сетапах (даны ниже) не повторяй.
 
-Ответ — ТОЛЬКО JSON, по-русски, простыми словами."""
+Ответ — ТОЛЬКО JSON, по-русски, простыми словами. Внутри текста не используй двойные кавычки " — только «ёлочки»."""
 
 def deep_prompt(sp, V, verdict, pack, hist, mistakes, m=None):
     vt = "\n".join(f"- {n}: {'ЗА' if v > 0 else 'ПРОТИВ' if v < 0 else 'нейтрально'}, вес {w} ({sc}) — {why}" for n, v, w, why, sc in V)
@@ -418,6 +418,36 @@ def hist_text(smc, sp):
     s = t.get("поиск") or {}; b = t.get("разбивка_поиска") or {}
     return (f"{t.get('вердикт')}; на поиске {s.get('n')} сделок, в среднем {s.get('мера_%')}% после издержек, t {s.get('t')}, "
             f"цель 1 раньше стопа {b.get('цель1_раньше_стопа_%')}%")
+
+def jparse2(s):
+    """JSON из ответа: без ```-оград, с запасными попытками (лишние запятые, кавычки внутри текста)."""
+    if not s: return None
+    t = re.sub(r"<think>.*?</think>", "", s, flags=re.S)
+    t = re.sub(r"```(?:json)?", "", t).strip()
+    i = t.find("{")
+    if i < 0: return None
+    try: return json.JSONDecoder().raw_decode(t[i:])[0]
+    except Exception: pass
+    u = t[i:t.rfind("}") + 1]
+    u = re.sub(r",\s*([}\]])", r"\1", u)                                   # лишние запятые
+    u = u.replace("\u201c", "«").replace("\u201d", "»").replace("\u201e", "«")  # типографские кавычки
+    try: return json.loads(u)
+    except Exception: pass
+    # кавычка внутри текста: внутри строки " закрывает её, только если дальше идёт : , } ] — иначе экранируем
+    out, ins, k = [], False, 0
+    while k < len(u):
+        ch = u[k]
+        if ch == "\\" and ins: out.append(u[k:k + 2]); k += 2; continue
+        if ch == '"':
+            if not ins: ins = True; out.append(ch)
+            else:
+                nxt = u[k + 1:].lstrip()[:1]
+                if nxt in (":", ",", "}", "]", ""): ins = False; out.append(ch)
+                else: out.append('\\"')
+        else: out.append(ch)
+        k += 1
+    try: return json.loads("".join(out))
+    except Exception: return B1.jparse(s)
 
 def tg_photo(png, caption):
     t = os.environ.get("TG_BOT_TOKEN", "").strip(); ch = os.environ.get("TG_CHAT_ID", "").strip()
@@ -547,8 +577,9 @@ def main(out):
         ans, mdl = ask_opus(SYSTEM, deep_prompt(sp, V, f"{score}" + (f" — {why}" if why else ""), pack, hist_text(smc, sp),
                                                 mistakes(cards, sp["type"], side), mm), png)
         st["решений"]["n"] += 1
-        j = B1.jparse(ans) if ans else None
-        if not j: K.log("ответ Opus не разобран", sp["c"], str(ans)[:200]); continue
+        j = jparse2(ans) if ans else None
+        if not j:
+            K.log("ответ Opus не разобран", sp["c"], str(ans)[:200]); B1.DIAG.append({"где": f"разбор {sp['c']}", "ответ": str(ans)[:6000]}); continue
         dec = str(j.get("решение", "")).upper()
         cd = {"v": 2, "t": now, "монета": sp["c"], "пара": sp["pair"], "сетап": sp["type"], "решение": "ЛОНГ" if "ЛОНГ" in dec else "ШОРТ" if "ШОРТ" in dec else "НЕ ВХОДИТЬ",
               "вход_от": f(j.get("вход_от")), "вход_до": f(j.get("вход_до")), "цель1": f(j.get("цель1")), "цель2": f(j.get("цель2")),
