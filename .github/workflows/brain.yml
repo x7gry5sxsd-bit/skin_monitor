@@ -4,7 +4,7 @@
 name: brain
 on:
   schedule:
-    - cron: "7,37 * * * *"
+    - cron: "*/5 * * * *"        # GitHub часто пропускает запуски по расписанию: стучимся каждые 5 мин, работаем раз в ~30 мин
   workflow_dispatch:
 permissions:
   contents: write
@@ -17,19 +17,30 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
+      - name: пора? (не чаще раза в 28 мин; ручной запуск — всегда)
+        id: due
+        run: |
+          t=$(curl -s "https://raw.githubusercontent.com/${{ github.repository }}/research-results/brain/cards.json?$(date +%s)" | python3 -c "import json,sys; print(int(json.load(sys.stdin)['state'].get('последний_запуск', 0)))" 2>/dev/null || echo 0)
+          now=$(date +%s); echo "прошло $(( (now - t) / 60 )) мин"
+          if [ "${{ github.event_name }}" = "schedule" ] && [ $((now - t)) -lt 1680 ]; then echo "go=0" >> "$GITHUB_OUTPUT"; else echo "go=1" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
+        if: steps.due.outputs.go == '1'
         with:
           ref: res
           fetch-depth: 1
       - uses: actions/setup-python@v5
+        if: steps.due.outputs.go == '1'
         with:
           python-version: "3.12"
       - run: pip install requests numpy
+        if: steps.due.outputs.go == '1'
       - name: Claude Code (ИИ по подписке владельца, ключ — секрет CLAUDE_CODE_OAUTH_TOKEN)
+        if: steps.due.outputs.go == '1'
         run: |
           curl -fsSL https://claude.ai/install.sh | bash
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: brain
+        if: steps.due.outputs.go == '1'
         run: python research/run.py
         env:
           JOBS: brain
@@ -40,6 +51,7 @@ jobs:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         continue-on-error: true
       - name: publish (with retry)
+        if: steps.due.outputs.go == '1'
         run: |
           git config user.name "research-bot"
           git config user.email "research-bot@users.noreply.github.com"
