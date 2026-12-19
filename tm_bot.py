@@ -149,6 +149,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xfwd не загрузился")
 try:
+    import xbrainw  # 🐕 сторож эксперта на GitHub: молчит > 30 мин — тревога в Telegram; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xbrainw не загрузился")
+try:
     import xdaily  # 📋 ежедневная сводка всей системы в 09:00 Мск (Telegram) и /daily; ничего не торгует
 except Exception:
     logging.getLogger("tm").exception("xdaily не загрузился")
