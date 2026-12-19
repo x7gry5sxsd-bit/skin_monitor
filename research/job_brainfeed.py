@@ -48,6 +48,8 @@ EVENTS = {"листинг": r"\blist(s|ed|ing)\b|launchpool|launchpad|hodler air
 POS = r"surge|soar|rall|jump|bull|gain|record high|approv|launch|partner|upgrade|breakout|adopt"
 NEG = r"plunge|crash|dump|bear|drop|fall|hack|exploit|lawsuit|charges|delist|outflow|liquidat|scam|probe"
 EXCH = r"binance|coinbase|okx|okex|bybit|kraken|bitfinex|gate|kucoin|htx|huobi|bitget|mexc|upbit|bitstamp"
+NETS = {"eth", "bsc", "solana", "base", "arbitrum", "polygon_pos", "avax", "optimism", "sui-network", "ton", "tron", "aptos", "sonic",
+        "hyperevm", "berachain", "linea", "blast", "mantle", "zksync", "scroll", "cro", "ftm", "near", "osmosis", "injective", "sei-evm"}
 COMMON = {"THE", "FOR", "AND", "ONE", "ALL", "NEW", "NOW", "BIG", "TOP", "WIN", "GAS", "USD", "CEO", "ETF", "SEC", "API", "DAO", "NFT",
           "MOVE", "JUST", "PEOPLE", "TRUMP", "BANK", "SAFE", "REAL", "MAGIC", "BLUR", "PUMP", "SUN", "HIGH", "LOW", "BEST", "GOAT", "SOLV",
           "NOT", "CAT", "DOG", "MEME", "ACE", "ACT", "AUCTION", "BAND", "CHESS", "CYBER", "ICE", "JOE", "KEY", "LIT", "MASK", "MINA", "OM",
@@ -76,6 +78,8 @@ def fin(v): return isinstance(v, (int, float)) and math.isfinite(v)
 def load_meta(now):
     d = gj(RAW + f"meta.json?{int(now)}") or {}
     for k in ("сектор", "имя", "пул", "категории_t", "пул_t"): d.setdefault(k, {})
+    if not d.get("пулы_v2"):                                                   # 20.12: старый разбор сети был неверным — ищем заново
+        d["пул"], d["пул_t"], d["пулы_v2"] = {}, {}, 1
     return d
 
 def meta_step(meta, coins, now, budget_cg=4, budget_gt=20, tmax=110):
@@ -104,9 +108,10 @@ def meta_step(meta, coins, now, budget_cg=4, budget_gt=20, tmax=110):
         for p in d.get("data") or []:
             a = p.get("attributes") or {}; name = str(a.get("name", "")).upper()
             if not name.startswith(sym + " /"): continue
-            liq = f(a.get("reserve_in_usd")); pid = str(p.get("id", ""))
-            if "_" not in pid or not fin(liq): continue
-            if best is None or liq > best[2]: best = (pid.rsplit("_", 1)[0], a.get("address"), liq)
+            liq = f(a.get("reserve_in_usd")); pid = str(p.get("id", "")); adr = str(a.get("address", ""))
+            net = pid[:-len(adr) - 1] if adr and pid.endswith("_" + adr) else None
+            if net not in NETS or not fin(liq) or liq > 3e8: continue            # только обычные сети; мосты и «пулы» на $1 млрд — мимо
+            if best is None or liq > best[2]: best = (net, adr, liq)
         if best and best[2] >= 2e5: meta["пул"][sym] = {"сеть": best[0], "адрес": best[1], "ликв": round(best[2])}
         else: meta["пул"].pop(sym, None)
         time.sleep(2.2)
@@ -129,6 +134,7 @@ def news(now):
         src[k] = 0
         try:
             root = ET.fromstring(r.content)
+            src["всего:" + k] = len(list(root.iter("item")))
             for it in root.iter("item"):
                 t = _ts_rss(it.findtext("pubDate") or "")
                 if not t or not (now - 3600 <= t <= now + 300): continue
@@ -139,7 +145,8 @@ def news(now):
     for ch in TG:
         r = get(f"https://t.me/s/{ch}", timeout=15); src["tg:" + ch] = -1
         if r is None: continue
-        src["tg:" + ch] = 0
+        src["tg:" + ch] = 0; src["всего:tg:" + ch] = len(r.text.split('class="tgme_widget_message_wrap')) - 1
+        src["размер:tg:" + ch] = len(r.text)
         for blk in r.text.split('class="tgme_widget_message_wrap')[1:]:
             mt = re.search(r'<div class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>', blk, re.S)
             tm = re.search(r'<time[^>]*datetime="([^"]+)"', blk)
