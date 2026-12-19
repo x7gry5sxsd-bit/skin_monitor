@@ -472,8 +472,14 @@ def valid(cd):
 # ───────────────────────── главный цикл ─────────────────────────
 def main(out):
     now = int(time.time()); os.makedirs(out, exist_ok=True)
-    try: led = requests.get(LEDGER_URL + f"?{now}", timeout=30).json()
-    except Exception: led = {}
+    led = {}
+    lf = os.environ.get("LEDGER_FILE", "")
+    if lf and os.path.exists(lf) and os.path.getsize(lf) > 10:
+        try: led = json.load(open(lf))                               # свежий журнал из ветки (не кэш raw)
+        except Exception: led = {}
+    if not led:
+        try: led = requests.get(LEDGER_URL + f"?{now}", timeout=30).json()
+        except Exception: led = {}
     cards = led.get("cards") or []; st = led.get("state") or {}
     try:
         smc = requests.get(SMC_URL + f"?{now}", timeout=30).json(); smc["tests_by"] = {t["id"].replace("SMC1_", ""): t for t in smc.get("tests") or []}
