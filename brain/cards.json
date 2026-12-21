@@ -1,5 +1,5 @@
 {
- "t": 1797849251,
+ "t": 1797849851,
  "cards": [
   {
    "t": 1797667430,
@@ -29536,7 +29536,7 @@
  ],
  "state": {
   "day_sent": "2026-12-19",
-  "последний_запуск": 1797849251,
+  "последний_запуск": 1797849851,
   "модели": {
    "глубокая": [
     "opus",
@@ -29929,57 +29929,57 @@
    "доля_%": 20.0,
    "случайно_%": 20
   },
-  "запись_час": "2026-12-21 12",
+  "запись_час": "2026-12-21 13",
   "запись_вперёд": {
-   "час": "2026-12-21 12",
+   "час": "2026-12-21 13",
    "монет": 92,
    "со_стаканом": 92,
    "с_DEX": 59,
-   "новостей": 5,
-   "секунд": 41,
+   "новостей": 8,
+   "секунд": 50,
    "источники_не_отвечают": [
     "www.coindesk.com"
    ],
    "источники": {
     "www.coindesk.com": -1,
-    "cointelegraph.com": 1,
+    "cointelegraph.com": 3,
     "всего:cointelegraph.com": 30,
-    "decrypt.co": 0,
+    "decrypt.co": 2,
     "всего:decrypt.co": 37,
     "www.theblock.co": 0,
     "всего:www.theblock.co": 20,
     "cryptoslate.com": 1,
     "всего:cryptoslate.com": 10,
-    "cryptonews.com": 0,
+    "cryptonews.com": 1,
     "всего:cryptonews.com": 20,
     "bitcoinmagazine.com": 0,
     "всего:bitcoinmagazine.com": 10,
-    "u.today": 2,
+    "u.today": 0,
     "всего:u.today": 95,
-    "www.newsbtc.com": 0,
+    "www.newsbtc.com": 1,
     "всего:www.newsbtc.com": 10,
     "bitcoinist.com": 0,
     "всего:bitcoinist.com": 8,
     "tg:binance_announcements": 0,
     "всего:tg:binance_announcements": 20,
     "размер:tg:binance_announcements": 131927,
-    "tg:whale_alert_io": 1,
+    "tg:whale_alert_io": 0,
     "всего:tg:whale_alert_io": 20,
-    "размер:tg:whale_alert_io": 99578,
+    "размер:tg:whale_alert_io": 99583,
     "tg:WatcherGuru": 0,
     "всего:tg:WatcherGuru": 15,
-    "размер:tg:WatcherGuru": 102009,
+    "размер:tg:WatcherGuru": 102006,
     "tg:cointelegraph": 0,
     "всего:tg:cointelegraph": 17,
-    "размер:tg:cointelegraph": 114814,
+    "размер:tg:cointelegraph": 114952,
     "tg:coindesk": 0,
     "всего:tg:coindesk": 0,
-    "размер:tg:coindesk": 11031,
-    "бот:xnews": 2,
+    "размер:tg:coindesk": 11030,
+    "бот:xnews": 6,
     "бот:xflow": 0
    },
    "секторов_готово": 20,
-   "пулов_DEX": 67
+   "пулов_DEX": 68
   },
   "неделя_лаб_строки": [
    "Признаки копятся: 31 в реестре; лучшие — +монета_к_сектору_24ч_%<-3 & сектор_24ч_%>5 (1 дн., 18 раз, сверх контроля -4.556%, t 0.0); +монета_к_сектору_24ч_%~р>0.9 & сектор_24ч_%<0 (1 дн., 5 раз, сверх контроля +3.626%, t 0.0); +монета_к_сектору_6ч_%<0 & сектор_6ч_%~р>0.9 (1 дн., 25 раз, сверх контроля +0.335%, t 0.0)",
@@ -29990,10 +29990,8 @@
  },
  "счёт": "сигналов этого типа ещё не было",
  "журнал": [
-  "монет 92, точек входа 3 за 13 с",
+  "монет 92, точек входа 0 за 13 с",
   "наша система: есть",
-  "точка AKE_USDT P3 S4 шорт сумма 0.07 → эксперту",
-  "точка W_USDT P3 S3 шорт сумма 0.4 → эксперту",
-  "точка TSLA_USDT P3 S3 лонг сумма -0.4 НЕ ВХОДИТЬ: кроме графика никто не за"
+  "запись вперёд: {'час': '2026-12-21 13', 'монет': 92, 'со_стаканом': 92, 'с_DEX': 59, 'новостей': 8, 'секунд': 50, 'источники_не_отвечают': ['www.coindesk.com'], 'источники': {'www.coindesk.com': -1, 'cointelegraph.com': 3, 'всего:cointelegraph.com': 30, 'decrypt.co': 2, 'всего:decrypt.co': 37, 'www.theblock.co': 0, 'всего:www.theblock.co': 20, 'cryptoslate.com': 1, 'всего:cryptoslate.com': 10, 'cr"
  ]
 }
