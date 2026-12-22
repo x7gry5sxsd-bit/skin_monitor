@@ -1,5 +1,5 @@
 {
- "t": 1797898540,
+ "t": 1797899140,
  "cards": [
   {
    "t": 1797667430,
@@ -34972,7 +34972,7 @@
  ],
  "state": {
   "day_sent": "2026-12-19",
-  "последний_запуск": 1797898540,
+  "последний_запуск": 1797899140,
   "модели": {
    "глубокая": [
     "opus",
@@ -34993,19 +34993,7 @@
     "ошибка": "Failed to authenticate: OAuth token revoked. Set CLAUDE_CODE_OAUTH_TOKEN to a new token from `claude setup-token`, or unset it and run `claude auth login`."
    },
    {
-    "где": "разбор FIGHT_USDT",
-    "ответ": "None"
-   },
-   {
-    "где": "opus opus",
-    "ошибка": "Failed to authenticate: OAuth token revoked. Set CLAUDE_CODE_OAUTH_TOKEN to a new token from `claude setup-token`, or unset it and run `claude auth login`."
-   },
-   {
-    "где": "opus sonnet",
-    "ошибка": "Failed to authenticate: OAuth token revoked. Set CLAUDE_CODE_OAUTH_TOKEN to a new token from `claude setup-token`, or unset it and run `claude auth login`."
-   },
-   {
-    "где": "разбор SKHYNIX_USDT",
+    "где": "разбор AVAX_USDT",
     "ответ": "None"
    }
   ],
@@ -35022,7 +35010,7 @@
   "день_строки": "2026-12-21",
   "решений": {
    "день": "2026-12-22",
-   "n": 22
+   "n": 23
   },
   "force_done": "3 карточки по текущим графикам 19.12 (владелец)",
   "веса_источников": {
@@ -35451,18 +35439,15 @@
  },
  "счёт": "сигналов этого типа ещё не было",
  "журнал": [
-  "монет 101, точек входа 9 за 20 с",
+  "монет 101, точек входа 5 за 24 с",
   "наша система: есть",
   "точка SQQQ_USDT P1 S4 шорт сумма 0.1 → эксперту",
   "точка PENGU_USDT P2 S4 шорт сумма -0.18 НЕ ВХОДИТЬ: сумма голосов -0.18",
   "точка AVAX_USDT P2 S4 шорт сумма 0.33 → эксперту",
-  "точка SKHYNIX_USDT P3 S3 шорт сумма 0.42 → эксперту",
-  "точка SKHY_USDT P3 S3 шорт сумма -0.03 НЕ ВХОДИТЬ: сумма голосов -0.03",
-  "точка QQQ_USDT P1 S3 лонг сумма -0.45 НЕ ВХОДИТЬ: кроме графика никто не за",
-  "точка FIGHT_USDT P3 S1 шорт сумма 0.5 → эксперту",
+  "точка QQQ_USDT P1 S3 лонг сумма -0.15 НЕ ВХОДИТЬ: кроме графика никто не за",
   "точка XAG_USDT P1 S1 лонг сумма 0.2 → эксперту",
   "библиотека случаев: 46019",
-  "ответ Opus не разобран FIGHT_USDT None",
-  "ответ Opus не разобран SKHYNIX_USDT None"
+  "ответ Opus не разобран AVAX_USDT None",
+  "до совета отсеяно XAG_USDT даже с запасом +15 п. к расчёту ожидание -0.03% — не в плюсе"
  ]
 }
