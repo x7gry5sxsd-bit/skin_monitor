@@ -1,5 +1,5 @@
 {
- "t": 1798065010,
+ "t": 1798065610,
  "cards": [
   {
    "t": 1797667430,
@@ -53410,6 +53410,32 @@
     "btc24%": -3.1608210830828543,
     "час": 22
    }
+  },
+  {
+   "t": 1798065610,
+   "c": "KAITO_USDT",
+   "pair": "P3",
+   "type": "S3",
+   "side": -1,
+   "e": 0.1103,
+   "stop": 0.11085539999999999,
+   "t1": 0.1097446,
+   "t2": 0.1094669,
+   "hold": 8,
+   "сумма": 0.1,
+   "группа": "прошла голоса",
+   "правило": null,
+   "feat": {
+    "тренд": -1,
+    "зона": 1,
+    "R%": 0.5035358114233885,
+    "ц1R": 1.0,
+    "ц2R": 1.4999999999999876,
+    "вол%": 0.19778318344040477,
+    "ход24%": 0.7200720072007227,
+    "btc24%": 3.3376760599501454,
+    "час": 22
+   }
   }
  ],
  "разборы": [
@@ -56348,7 +56374,7 @@
  ],
  "state": {
   "day_sent": "2026-12-19",
-  "последний_запуск": 1798065010,
+  "последний_запуск": 1798065610,
   "модели": {
    "глубокая": [
     "opus",
@@ -56369,19 +56395,7 @@
     "ошибка": "Failed to authenticate: OAuth token revoked. Set CLAUDE_CODE_OAUTH_TOKEN to a new token from `claude setup-token`, or unset it and run `claude auth login`."
    },
    {
-    "где": "разбор INJ_USDT",
-    "ответ": "None"
-   },
-   {
-    "где": "opus opus",
-    "ошибка": "Failed to authenticate: OAuth token revoked. Set CLAUDE_CODE_OAUTH_TOKEN to a new token from `claude setup-token`, or unset it and run `claude auth login`."
-   },
-   {
-    "где": "opus sonnet",
-    "ошибка": "Failed to authenticate: OAuth token revoked. Set CLAUDE_CODE_OAUTH_TOKEN to a new token from `claude setup-token`, or unset it and run `claude auth login`."
-   },
-   {
-    "где": "разбор ARM_USDT",
+    "где": "разбор ARB_USDT",
     "ответ": "None"
    }
   ],
@@ -56398,7 +56412,7 @@
   "день_строки": "2026-12-23",
   "решений": {
    "день": "2026-12-24",
-   "n": 16
+   "n": 17
   },
   "force_done": "3 карточки по текущим графикам 19.12 (владелец)",
   "веса_источников": {
@@ -56782,24 +56796,24 @@
    "доля_%": 6.5,
    "случайно_%": 20
   },
-  "запись_час": "2026-12-24 00",
+  "запись_час": "2026-12-24 01",
   "запись_вперёд": {
-   "час": "2026-12-24 00",
-   "монет": 101,
-   "со_стаканом": 101,
-   "с_DEX": 55,
-   "новостей": 9,
+   "час": "2026-12-24 01",
+   "монет": 100,
+   "со_стаканом": 100,
+   "с_DEX": 57,
+   "новостей": 4,
    "секунд": 50,
    "источники_не_отвечают": [
     "www.coindesk.com"
    ],
    "источники": {
     "www.coindesk.com": -1,
-    "cointelegraph.com": 1,
+    "cointelegraph.com": 0,
     "всего:cointelegraph.com": 30,
-    "decrypt.co": 1,
+    "decrypt.co": 0,
     "всего:decrypt.co": 37,
-    "www.theblock.co": 1,
+    "www.theblock.co": 0,
     "всего:www.theblock.co": 19,
     "cryptoslate.com": 1,
     "всего:cryptoslate.com": 10,
@@ -56807,28 +56821,28 @@
     "всего:cryptonews.com": 20,
     "bitcoinmagazine.com": 0,
     "всего:bitcoinmagazine.com": 10,
-    "u.today": 1,
+    "u.today": 0,
     "всего:u.today": 94,
-    "www.newsbtc.com": 1,
+    "www.newsbtc.com": 0,
     "всего:www.newsbtc.com": 10,
-    "bitcoinist.com": 1,
+    "bitcoinist.com": 0,
     "всего:bitcoinist.com": 8,
     "tg:binance_announcements": 0,
     "всего:tg:binance_announcements": 20,
     "размер:tg:binance_announcements": 132633,
-    "tg:whale_alert_io": 1,
+    "tg:whale_alert_io": 3,
     "всего:tg:whale_alert_io": 20,
-    "размер:tg:whale_alert_io": 104665,
-    "tg:WatcherGuru": 1,
+    "размер:tg:whale_alert_io": 105272,
+    "tg:WatcherGuru": 0,
     "всего:tg:WatcherGuru": 16,
-    "размер:tg:WatcherGuru": 106392,
+    "размер:tg:WatcherGuru": 106397,
     "tg:cointelegraph": 0,
     "всего:tg:cointelegraph": 15,
-    "размер:tg:cointelegraph": 110230,
+    "размер:tg:cointelegraph": 110228,
     "tg:coindesk": 0,
     "всего:tg:coindesk": 0,
-    "размер:tg:coindesk": 11030,
-    "бот:xnews": 4,
+    "размер:tg:coindesk": 11029,
+    "бот:xnews": 3,
     "бот:xflow": 0
    },
    "секторов_готово": 20,
@@ -56845,13 +56859,14 @@
  "журнал": [
   "монет 100, точек входа 5 за 22 с",
   "наша система: есть",
-  "точка MRVL_USDT P3 S2 лонг сумма -0.2 НЕ ВХОДИТЬ: сумма голосов -0.2",
-  "точка ARM_USDT P1 S3 лонг сумма 0.45 → эксперту",
-  "точка INJ_USDT P3 S3 лонг сумма 0.51 → эксперту",
+  "точка ARM_USDT P1 S3 лонг сумма 0.15 → эксперту",
+  "точка ARB_USDT P3 S3 лонг сумма 0.68 → эксперту",
   "точка ADA_USDT P2 S3 лонг сумма 0.08 → эксперту",
-  "точка ETC_USDT P2 S1 лонг сумма 0.38 → эксперту",
+  "точка KAITO_USDT P3 S3 шорт сумма 0.1 → эксперту",
+  "точка ETC_USDT P2 S1 лонг сумма 0.68 → эксперту",
   "библиотека случаев: 46019",
-  "ответ Opus не разобран INJ_USDT None",
-  "ответ Opus не разобран ARM_USDT None"
+  "ответ Opus не разобран ARB_USDT None",
+  "до совета отсеяно ETC_USDT даже с запасом +15 п. к расчёту ожидание -0.10% — не в плюсе",
+  "запись вперёд: {'час': '2026-12-24 01', 'монет': 100, 'со_стаканом': 100, 'с_DEX': 57, 'новостей': 4, 'секунд': 50, 'источники_не_отвечают': ['www.coindesk.com'], 'источники': {'www.coindesk.com': -1, 'cointelegraph.com': 0, 'всего:cointelegraph.com': 30, 'decrypt.co': 0, 'всего:decrypt.co': 37, 'www.theblock.co': 0, 'всего:www.theblock.co': 19, 'cryptoslate.com': 1, 'всего:cryptoslate.com': 10, '"
  ]
 }
