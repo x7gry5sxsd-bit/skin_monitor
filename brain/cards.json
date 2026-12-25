@@ -1,5 +1,5 @@
 {
- "t": 1798220061,
+ "t": 1798220685,
  "cards": [
   {
    "t": 1797667430,
@@ -73466,7 +73466,7 @@
  ],
  "state": {
   "day_sent": "2026-12-19",
-  "последний_запуск": 1798220061,
+  "последний_запуск": 1798220685,
   "модели": {
    "глубокая": [
     "opus",
@@ -73875,28 +73875,28 @@
    "доля_%": 4.5,
    "случайно_%": 20
   },
-  "запись_час": "2026-12-25 19",
+  "запись_час": "2026-12-25 20",
   "запись_вперёд": {
-   "час": "2026-12-25 19",
-   "монет": 73,
-   "со_стаканом": 73,
-   "с_DEX": 51,
-   "новостей": 7,
-   "секунд": 44,
+   "час": "2026-12-25 20",
+   "монет": 72,
+   "со_стаканом": 72,
+   "с_DEX": 50,
+   "новостей": 3,
+   "секунд": 42,
    "источники_не_отвечают": [
     "www.coindesk.com"
    ],
    "источники": {
     "www.coindesk.com": -1,
-    "cointelegraph.com": 1,
+    "cointelegraph.com": 0,
     "всего:cointelegraph.com": 30,
-    "decrypt.co": 1,
+    "decrypt.co": 0,
     "всего:decrypt.co": 36,
     "www.theblock.co": 0,
     "всего:www.theblock.co": 19,
     "cryptoslate.com": 1,
     "всего:cryptoslate.com": 10,
-    "cryptonews.com": 2,
+    "cryptonews.com": 0,
     "всего:cryptonews.com": 20,
     "bitcoinmagazine.com": 0,
     "всего:bitcoinmagazine.com": 10,
@@ -73911,17 +73911,17 @@
     "размер:tg:binance_announcements": 132188,
     "tg:whale_alert_io": 0,
     "всего:tg:whale_alert_io": 20,
-    "размер:tg:whale_alert_io": 100136,
+    "размер:tg:whale_alert_io": 100141,
     "tg:WatcherGuru": 1,
     "всего:tg:WatcherGuru": 17,
-    "размер:tg:WatcherGuru": 109058,
+    "размер:tg:WatcherGuru": 109689,
     "tg:cointelegraph": 0,
     "всего:tg:cointelegraph": 13,
-    "размер:tg:cointelegraph": 100654,
+    "размер:tg:cointelegraph": 100796,
     "tg:coindesk": 0,
     "всего:tg:coindesk": 0,
-    "размер:tg:coindesk": 11029,
-    "бот:xnews": 3,
+    "размер:tg:coindesk": 11030,
+    "бот:xnews": 1,
     "бот:xflow": 0
    },
    "секторов_готово": 20,
@@ -73937,6 +73937,7 @@
  "счёт": "сигналов этого типа ещё не было",
  "журнал": [
   "монет 72, точек входа 0 за 14 с",
-  "наша система: есть"
+  "наша система: есть",
+  "запись вперёд: {'час': '2026-12-25 20', 'монет': 72, 'со_стаканом': 72, 'с_DEX': 50, 'новостей': 3, 'секунд': 42, 'источники_не_отвечают': ['www.coindesk.com'], 'источники': {'www.coindesk.com': -1, 'cointelegraph.com': 0, 'всего:cointelegraph.com': 30, 'decrypt.co': 0, 'всего:decrypt.co': 36, 'www.theblock.co': 0, 'всего:www.theblock.co': 19, 'cryptoslate.com': 1, 'всего:cryptoslate.com': 10, 'cr"
  ]
 }
