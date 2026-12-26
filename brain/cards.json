@@ -1,5 +1,5 @@
 {
- "t": 1798244108,
+ "t": 1798244709,
  "cards": [
   {
    "t": 1797667430,
@@ -75250,7 +75250,7 @@
  ],
  "state": {
   "day_sent": "2026-12-19",
-  "последний_запуск": 1798244108,
+  "последний_запуск": 1798244709,
   "модели": {
    "глубокая": [
     "opus",
@@ -75262,6 +75262,18 @@
    ]
   },
   "диагностика": [
+   {
+    "где": "opus opus",
+    "ошибка": "Failed to authenticate: OAuth token revoked. Set CLAUDE_CODE_OAUTH_TOKEN to a new token from `claude setup-token`, or unset it and run `claude auth login`."
+   },
+   {
+    "где": "opus sonnet",
+    "ошибка": "Failed to authenticate: OAuth token revoked. Set CLAUDE_CODE_OAUTH_TOKEN to a new token from `claude setup-token`, or unset it and run `claude auth login`."
+   },
+   {
+    "где": "разбор PIEVERSE_USDT",
+    "ответ": "None"
+   },
    {
     "где": "opus opus",
     "ошибка": "Failed to authenticate: OAuth token revoked. Set CLAUDE_CODE_OAUTH_TOKEN to a new token from `claude setup-token`, or unset it and run `claude auth login`."
@@ -75288,7 +75300,7 @@
   "день_строки": "2026-12-25",
   "решений": {
    "день": "2026-12-26",
-   "n": 14
+   "n": 16
   },
   "force_done": "3 карточки по текущим графикам 19.12 (владелец)",
   "веса_источников": {
@@ -75930,14 +75942,12 @@
  },
  "счёт": "сигналов этого типа ещё не было",
  "журнал": [
-  "монет 67, точек входа 4 за 10 с",
+  "монет 68, точек входа 2 за 15 с",
   "наша система: есть",
-  "точка PENGU_USDT P1 S4 лонг сумма 0.4 → эксперту",
-  "точка PIEVERSE_USDT P2 S3 шорт сумма 0.16 → эксперту",
-  "точка NEAR_USDT P3 S3 шорт сумма 0.22 → эксперту",
-  "точка EVAA_USDT P3 S1 лонг сумма -0.06 НЕ ВХОДИТЬ: сумма голосов -0.06",
+  "точка PENGU_USDT P1 S4 лонг сумма 0.1 → эксперту",
+  "точка PIEVERSE_USDT P2 S3 шорт сумма 0.46 → эксперту",
   "библиотека случаев: 46019",
-  "ответ Opus не разобран PENGU_USDT None",
-  "до совета отсеяно NEAR_USDT риск меньше 0,8% — комиссия съедает ход"
+  "ответ Opus не разобран PIEVERSE_USDT None",
+  "ответ Opus не разобран PENGU_USDT None"
  ]
 }
