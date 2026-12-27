@@ -1,5 +1,5 @@
 {
- "t": 1798339064,
+ "t": 1798339665,
  "cards": [
   {
    "t": 1797667430,
@@ -82569,7 +82569,7 @@
  ],
  "state": {
   "day_sent": "2026-12-19",
-  "последний_запуск": 1798339064,
+  "последний_запуск": 1798339665,
   "модели": {
    "глубокая": [
     "opus",
@@ -82590,7 +82590,7 @@
     "ошибка": "Failed to authenticate: OAuth token revoked. Set CLAUDE_CODE_OAUTH_TOKEN to a new token from `claude setup-token`, or unset it and run `claude auth login`."
    },
    {
-    "где": "разбор VVV_USDT",
+    "где": "разбор INIT_USDT",
     "ответ": "None"
    }
   ],
@@ -82607,7 +82607,7 @@
   "день_строки": "2026-12-26",
   "решений": {
    "день": "2026-12-27",
-   "n": 23
+   "n": 24
   },
   "force_done": "3 карточки по текущим графикам 19.12 (владелец)",
   "веса_источников": {
@@ -82991,14 +82991,14 @@
    "доля_%": 4.2,
    "случайно_%": 20
   },
-  "запись_час": "2026-12-27 04",
+  "запись_час": "2026-12-27 05",
   "запись_вперёд": {
-   "час": "2026-12-27 04",
-   "монет": 55,
-   "со_стаканом": 55,
-   "с_DEX": 9,
-   "новостей": 2,
-   "секунд": 29,
+   "час": "2026-12-27 05",
+   "монет": 53,
+   "со_стаканом": 53,
+   "с_DEX": 33,
+   "новостей": 1,
+   "секунд": 28,
    "источники_не_отвечают": [
     "www.coindesk.com"
    ],
@@ -83016,7 +83016,7 @@
     "всего:cryptonews.com": 20,
     "bitcoinmagazine.com": 0,
     "всего:bitcoinmagazine.com": 10,
-    "u.today": 1,
+    "u.today": 0,
     "всего:u.today": 94,
     "www.newsbtc.com": 0,
     "всего:www.newsbtc.com": 10,
@@ -83024,19 +83024,19 @@
     "всего:bitcoinist.com": 8,
     "tg:binance_announcements": 0,
     "всего:tg:binance_announcements": 20,
-    "размер:tg:binance_announcements": 132188,
+    "размер:tg:binance_announcements": 132190,
     "tg:whale_alert_io": 0,
     "всего:tg:whale_alert_io": 20,
-    "размер:tg:whale_alert_io": 101033,
+    "размер:tg:whale_alert_io": 101036,
     "tg:WatcherGuru": 0,
     "всего:tg:WatcherGuru": 16,
-    "размер:tg:WatcherGuru": 108057,
+    "размер:tg:WatcherGuru": 108055,
     "tg:cointelegraph": 1,
-    "всего:tg:cointelegraph": 19,
-    "размер:tg:cointelegraph": 124129,
+    "всего:tg:cointelegraph": 17,
+    "размер:tg:cointelegraph": 114397,
     "tg:coindesk": 0,
     "всего:tg:coindesk": 0,
-    "размер:tg:coindesk": 11029,
+    "размер:tg:coindesk": 11030,
     "бот:xnews": 0,
     "бот:xflow": 0
    },
@@ -83249,12 +83249,15 @@
  },
  "счёт": "сигналов этого типа ещё не было",
  "журнал": [
-  "монет 52, точек входа 3 за 10 с",
+  "монет 53, точек входа 5 за 11 с",
   "наша система: есть",
+  "точка INIT_USDT P3 S2 лонг сумма 0.33 → эксперту",
   "точка VVV_USDT P1 S1 шорт сумма 0.02 → эксперту",
+  "точка BLESS_USDT P3 S1 лонг сумма 0.0 НЕ ВХОДИТЬ: кроме графика никто не за",
   "точка SKHY_USDT P1 S1 лонг сумма -0.35 НЕ ВХОДИТЬ: кроме графика никто не за",
   "точка SAMSUNG_USDT P1 S1 лонг сумма -0.3 НЕ ВХОДИТЬ: кроме графика никто не за",
   "библиотека случаев: 46019",
-  "ответ Opus не разобран VVV_USDT None"
+  "ответ Opus не разобран INIT_USDT None",
+  "запись вперёд: {'час': '2026-12-27 05', 'монет': 53, 'со_стаканом': 53, 'с_DEX': 33, 'новостей': 1, 'секунд': 28, 'источники_не_отвечают': ['www.coindesk.com'], 'источники': {'www.coindesk.com': -1, 'cointelegraph.com': 0, 'всего:cointelegraph.com': 30, 'decrypt.co': 0, 'всего:decrypt.co': 36, 'www.theblock.co': 0, 'всего:www.theblock.co': 19, 'cryptoslate.com': 0, 'всего:cryptoslate.com': 10, 'cr"
  ]
 }
