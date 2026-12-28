@@ -1,5 +1,5 @@
 {
- "t": 1798417798,
+ "t": 1798418398,
  "cards": [
   {
    "t": 1797667430,
@@ -88753,7 +88753,7 @@
  ],
  "state": {
   "day_sent": "2026-12-19",
-  "последний_запуск": 1798417798,
+  "последний_запуск": 1798418398,
   "модели": {
    "глубокая": [
     "opus",
@@ -88776,18 +88776,6 @@
    {
     "где": "разбор BZ_USDT",
     "ответ": "None"
-   },
-   {
-    "где": "opus opus",
-    "ошибка": "Failed to authenticate: OAuth token revoked. Set CLAUDE_CODE_OAUTH_TOKEN to a new token from `claude setup-token`, or unset it and run `claude auth login`."
-   },
-   {
-    "где": "opus sonnet",
-    "ошибка": "Failed to authenticate: OAuth token revoked. Set CLAUDE_CODE_OAUTH_TOKEN to a new token from `claude setup-token`, or unset it and run `claude auth login`."
-   },
-   {
-    "где": "разбор SUI_USDT",
-    "ответ": "None"
    }
   ],
   "наша_система": {
@@ -88803,7 +88791,7 @@
   "день_строки": "2026-12-27",
   "решений": {
    "день": "2026-12-28",
-   "n": 23
+   "n": 24
   },
   "force_done": "3 карточки по текущим графикам 19.12 (владелец)",
   "веса_источников": {
@@ -89187,14 +89175,14 @@
    "доля_%": 3.8,
    "случайно_%": 20
   },
-  "запись_час": "2026-12-28 02",
+  "запись_час": "2026-12-28 03",
   "запись_вперёд": {
-   "час": "2026-12-28 02",
+   "час": "2026-12-28 03",
    "монет": 66,
    "со_стаканом": 66,
-   "с_DEX": 43,
-   "новостей": 2,
-   "секунд": 40,
+   "с_DEX": 41,
+   "новостей": 3,
+   "секунд": 41,
    "источники_не_отвечают": [
     "www.coindesk.com"
    ],
@@ -89206,13 +89194,13 @@
     "всего:decrypt.co": 36,
     "www.theblock.co": 0,
     "всего:www.theblock.co": 19,
-    "cryptoslate.com": 1,
+    "cryptoslate.com": 0,
     "всего:cryptoslate.com": 10,
     "cryptonews.com": 0,
     "всего:cryptonews.com": 20,
     "bitcoinmagazine.com": 0,
     "всего:bitcoinmagazine.com": 10,
-    "u.today": 0,
+    "u.today": 1,
     "всего:u.today": 95,
     "www.newsbtc.com": 0,
     "всего:www.newsbtc.com": 10,
@@ -89220,24 +89208,24 @@
     "всего:bitcoinist.com": 8,
     "tg:binance_announcements": 0,
     "всего:tg:binance_announcements": 20,
-    "размер:tg:binance_announcements": 132193,
-    "tg:whale_alert_io": 0,
+    "размер:tg:binance_announcements": 132195,
+    "tg:whale_alert_io": 1,
     "всего:tg:whale_alert_io": 20,
-    "размер:tg:whale_alert_io": 100520,
+    "размер:tg:whale_alert_io": 100314,
     "tg:WatcherGuru": 0,
     "всего:tg:WatcherGuru": 17,
-    "размер:tg:WatcherGuru": 111315,
+    "размер:tg:WatcherGuru": 111312,
     "tg:cointelegraph": 1,
     "всего:tg:cointelegraph": 17,
-    "размер:tg:cointelegraph": 115057,
+    "размер:tg:cointelegraph": 115161,
     "tg:coindesk": 0,
     "всего:tg:coindesk": 0,
     "размер:tg:coindesk": 11029,
-    "бот:xnews": 0,
+    "бот:xnews": 6,
     "бот:xflow": 0
    },
    "секторов_готово": 20,
-   "пулов_DEX": 45
+   "пулов_DEX": 47
   },
   "неделя_лаб_строки": [
    "Признаки копятся: 31 в реестре; лучшие — −оборот_3ч_к_суткам>2.0 & тейкер_перекос_1ч<0.0 & ход_6ч_%>25.0 (3 дн., 3 раз, сверх контроля +13.321%, t 13.35); −глубина_1%_к_обороту_‰~р<0.2 & тейкер_перекос_1ч~р<0.2 (7 дн., 78 раз, сверх контроля +2.584%, t 4.06); +доля_спота_в_обороте~р>0.9 & ход_6ч_%>0 (7 дн., 39 раз, сверх контроля +4.021%, t 3.22)",
@@ -89447,14 +89435,14 @@
  "журнал": [
   "монет 66, точек входа 6 за 13 с",
   "наша система: есть",
-  "точка WLD_USDT P1 S4 шорт сумма 0.32 → эксперту",
+  "точка WLD_USDT P1 S4 шорт сумма 0.62 → эксперту",
   "точка APT_USDT P1 S4 шорт сумма 0.09 → эксперту",
   "точка SUI_USDT P1 S2 шорт сумма 0.69 → эксперту",
   "точка BTC_USDT P1 S3 шорт сумма 0.01 → эксперту",
   "точка BZ_USDT P1 S3 шорт сумма 1.04 → эксперту",
-  "точка MSTR_USDT P1 S1 шорт сумма 0.3 → эксперту",
+  "точка MSTR_USDT P1 S1 шорт сумма 0.6 → эксперту",
   "библиотека случаев: 46019",
   "ответ Opus не разобран BZ_USDT None",
-  "ответ Opus не разобран SUI_USDT None"
+  "запись вперёд: {'час': '2026-12-28 03', 'монет': 66, 'со_стаканом': 66, 'с_DEX': 41, 'новостей': 3, 'секунд': 41, 'источники_не_отвечают': ['www.coindesk.com'], 'источники': {'www.coindesk.com': -1, 'cointelegraph.com': 0, 'всего:cointelegraph.com': 30, 'decrypt.co': 0, 'всего:decrypt.co': 36, 'www.theblock.co': 0, 'всего:www.theblock.co': 19, 'cryptoslate.com': 0, 'всего:cryptoslate.com': 10, 'cr"
  ]
 }
