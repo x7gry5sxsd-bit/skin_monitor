@@ -430,7 +430,7 @@ def tm_stats():
 def history():
     if not authed():
         return "forbidden", 403
-    days, game, tok = days_arg(), request.args.get("game", ""), request.args.get("t", "")
+    days, game, tok = days_arg(), request.args.get("game", ""), mm.given_key()   # (30.12) не request.args["t"]: там главный ключ
     since = int(time.time()) - days * 86400
     flt = " AND game = %s" if game in mm.GAMES else ""
     rows = q(f"""SELECT game, name, COUNT(*), MIN(ts), MAX(ts), AVG(edge), MIN(edge), MAX(edge),
@@ -536,7 +536,7 @@ def all_report():
     ?links=0 — без проверки ссылок (быстрее)."""
     if not authed():
         return "forbidden", 403
-    tok = request.args.get("t")
+    tok = mm.given_key()                               # (30.12) с ключом чтения страницы проверяются тоже ключом чтения
     cl = mm.app.test_client()
     rules = sorted({r.rule for r in mm.app.url_map.iter_rules()
                     if "GET" in r.methods and "<" not in r.rule and r.rule.startswith("/") and r.rule != "/"
