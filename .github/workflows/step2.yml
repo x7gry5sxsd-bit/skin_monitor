@@ -8,7 +8,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: step2
+  group: step2-${{ github.run_id }}
   cancel-in-progress: false
 jobs:
   plan:
