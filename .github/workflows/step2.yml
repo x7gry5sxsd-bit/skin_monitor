@@ -1,0 +1,44 @@
+# Шаг 2 (30.12.2026): расчёты по новым причинам. Только ветка claude/step2-causes. Без ключей и сделок: читает публичные данные бирж
+# и пишет результаты обратно в эту же ветку (step2/out). main, res и Render не трогает.
+name: step2
+on:
+  push:
+    branches: [claude/step2-causes]
+    paths: ["step2/JOBS"]
+permissions:
+  contents: write
+concurrency:
+  group: step2
+  cancel-in-progress: false
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      jobs: ${{ steps.p.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: echo "jobs=$(python3 -c "import json;print(json.dumps(open('step2/JOBS').read().split()))")" >> "$GITHUB_OUTPUT"
+  run:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJson(needs.plan.outputs.jobs) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q requests numpy pandas scipy scikit-learn
+      - name: расчёт
+        run: mkdir -p step2/out/${{ matrix.job }} && python step2/${{ matrix.job }}.py 2>&1 | tail -c 60000 | tee step2/out/${{ matrix.job }}/log.txt
+      - name: результат — в эту же ветку
+        if: always()
+        run: |
+          git config user.name "research-bot"
+          git config user.email "research-bot@users.noreply.github.com"
+          git add -A step2/out && git commit -q -m "step2: ${{ matrix.job }}" || exit 0
+          for i in 1 2 3 4 5 6 7 8; do git pull -q --rebase origin claude/step2-causes && git push -q origin HEAD:claude/step2-causes && break; sleep $((RANDOM % 10 + 3)); done
