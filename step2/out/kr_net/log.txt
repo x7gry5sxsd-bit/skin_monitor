@@ -1,0 +1,6 @@
+событий 290
+Traceback (most recent call last):
+  File "/home/runner/work/skin_monitor/skin_monitor/step2/kr_net.py", line 23, in <module>
+    a = [x for x in (one(e, H, sl) for e in E) if x and x[6]]; t, r, fu, n, s, pr = np.array([x[:6] for x in a], float).T; g = t//604800; o = np.argsort(t); h = len(o)//2
+                                                               ^^^^^^^^^^^^^^^^^^
+ValueError: not enough values to unpack (expected 6, got 0)
