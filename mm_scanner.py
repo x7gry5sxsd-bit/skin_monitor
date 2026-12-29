@@ -1,5 +1,6 @@
 # mm_scanner.py — v2: спред «заявка → продажа» на MC + спрос и стабильность по Skinport (только данные)
-import os, sys, time, threading, logging
+import os, re, sys, time, hmac, html, threading, logging
+from urllib.parse import parse_qs, quote
 import requests
 import psycopg2
 from psycopg2.extras import execute_values
@@ -13,7 +14,8 @@ TG_TOKEN = env("TG_BOT_TOKEN")
 if TG_TOKEN.startswith("bot"):
     TG_TOKEN = TG_TOKEN[3:]
 TG_CHAT = env("TG_CHAT_ID")
-STATS_TOKEN = env("STATS_TOKEN")
+STATS_TOKEN = env("STATS_TOKEN")                # главный ключ: страницы и управление
+READ_TOKEN = env("READ_TOKEN")                  # ключ только для чтения отчётов (см. _read_only_token ниже)
 
 GAMES = {"cs2": ("https://market.csgo.com", 730), "dota2": ("https://market.dota2.net", 570),
          "rust": ("https://rust.tm", 252490), "tf2": ("https://tf2.tm", 440)}
@@ -31,6 +33,38 @@ REPORT_H = float(env("REPORT_H", "6"))
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("mm")
+
+# ───── (30.12) Ключи не выходят наружу: ни в журнал Render, ни в ответы страниц ─────
+#   Было: ключ чтения подменялся на главный, и /history вставляла главный в ссылки; ключи из адресов (?t=…) писались в журнал;
+#   ошибка сети при отправке в Telegram содержала адрес с ключом бота. Теперь всё, что уходит в журнал, и каждый ответ проходят чистку.
+_SECRET_NAME = re.compile(r"KEY|SECRET|TOKEN|PASS|PRIVATE|SEED|MNEMONIC|DATABASE_URL")
+_SECRETS = sorted({v.strip() for k, v in os.environ.items() if _SECRET_NAME.search(k.upper()) and len(v.strip()) >= 12}
+                  - {STATS_TOKEN, READ_TOKEN}, key=len, reverse=True)
+_RX_BOT = re.compile(r"bot\d{6,}:[A-Za-z0-9_\-]+")                                        # и обрезанный ключ Telegram тоже
+_RX_ARG = re.compile(r"([?&](?:api[_-]?key|token|auth_token|signature|sign)=)[^&\s\"'<>]+", re.I)
+_RX_T = re.compile(r"([?&]t=)[^&\s\"'<>]+")
+
+def mask(text):
+    """Текст без ключей — для журнала и сообщений об ошибках."""
+    text = str(text)
+    for v in _SECRETS:
+        if v in text: text = text.replace(v, "***")
+    for v in (STATS_TOKEN, READ_TOKEN):
+        if len(v) >= 6 and v in text: text = text.replace(v, "***")
+    return _RX_T.sub(r"\1***", _RX_ARG.sub(r"\1***", _RX_BOT.sub("bot***", text)))
+
+class _SafeFormatter(logging.Formatter):
+    def format(self, record):
+        return mask(super().format(record))            # вместе с текстом ошибки (traceback)
+
+for _h in logging.getLogger().handlers:
+    _h.setFormatter(_SafeFormatter("%(asctime)s %(levelname)s %(message)s"))
+for _n, _v in (("STATS_TOKEN", STATS_TOKEN), ("READ_TOKEN", READ_TOKEN)):
+    if _v and len(_v) < 24:
+        log.warning("%s короткий — замените на 32 знака и больше", _n)
+if STATS_TOKEN and STATS_TOKEN == READ_TOKEN:
+    log.error("READ_TOKEN совпадает с STATS_TOKEN — это должны быть два разных ключа")
+
 if not DB_URL:
     raise SystemExit("DATABASE_URL пустой")
 S = requests.Session()
@@ -75,14 +109,14 @@ def tg_send(text, tries=5):
                               json={"chat_id": TG_CHAT, "text": text, "disable_web_page_preview": True}, timeout=15)
             if r.status_code == 200:
                 return True, (r.json().get("result") or {}).get("message_id"), None
-            why = f"HTTP {r.status_code}: {r.text[:150]}"
+            why = f"HTTP {r.status_code}: {mask(r.text)[:150]}"
             if r.status_code == 429:
                 wait = float(((r.json() or {}).get("parameters") or {}).get("retry_after") or 5)
                 time.sleep(min(60, wait + 1)); continue
             if 400 <= r.status_code < 500:
                 break                                  # ошибка запроса (чат, токен, текст) — повтор не поможет
         except (requests.RequestException, ValueError) as e:
-            why = f"{type(e).__name__}: {str(e)[:120]}"
+            why = f"{type(e).__name__}: {mask(e)[:120]}"
         time.sleep(min(30, 2 ** k))
     return False, None, why
 
@@ -282,23 +316,52 @@ app = Flask(__name__)
 
 # READ_TOKEN — второй ключ только для чтения отчётов (можно давать ассистенту/другим).
 # Пускает лишь GET без побочных действий; управление (close/pause/resume/test, ключи,
-# отправка в Telegram) по-прежнему только с STATS_TOKEN.
-READ_TOKEN = env("READ_TOKEN")
+# отправка в Telegram, сброс счётчиков) по-прежнему только с STATS_TOKEN.
+# (30.12) Ключ можно прислать и заголовком X-Key — тогда он не попадает в адрес и в журнал запросов Render.
 _RO_DENY_LAST = {"close", "pause", "resume", "test", "ask", "keys", "dump", "myip", "config"}
-_RO_DENY_ARGS = {"tg", "go", "day"}
+_RO_DENY_ARGS = {"tg", "go", "day", "set", "reset"}          # (30.12) set — /balance?set=1 меняет точку отсчёта капитала
+
+def _same(a, b):
+    return bool(a and b) and hmac.compare_digest(a.encode(), b.encode())
+
+def given_key():
+    """Ключ так, как его прислали. Только его можно вставлять в ссылки страниц: request.args["t"] для ключа чтения подменён."""
+    return ((parse_qs(request.environ.get("QUERY_STRING", "")).get("t") or [""])[0] or request.headers.get("X-Key", "")).strip()
 
 @app.before_request
 def _read_only_token():
-    if not (READ_TOKEN and STATS_TOKEN) or request.args.get("t") != READ_TOKEN:
-        return None
-    path = request.path.rstrip("/")
-    if (request.method != "GET" or path.rsplit("/", 1)[-1] in _RO_DENY_LAST
-            or path.startswith(("/data", "/hedge")) or _RO_DENY_ARGS & set(request.args)):
-        return "forbidden (read-only token)", 403
-    args = request.args.copy()
-    args["t"] = STATS_TOKEN
-    request.args = args
+    key = given_key(); ro = _same(key, READ_TOKEN) and bool(STATS_TOKEN)
+    request.environ["skin.ro"] = ro
+    if ro:
+        path = request.path.rstrip("/")
+        if (request.method != "GET" or path.rsplit("/", 1)[-1] in _RO_DENY_LAST
+                or path.startswith(("/data", "/hedge")) or _RO_DENY_ARGS & set(request.args)):
+            return "forbidden (read-only token)", 403
+    if ro or (_same(key, STATS_TOKEN) and "t" not in request.args):
+        args = request.args.copy()
+        args["t"] = STATS_TOKEN                          # страницы сверяют только главный ключ
+        request.args = args
     return None
+
+@app.after_request
+def _no_secrets_out(resp):
+    """Последний рубеж: главный ключ не уходит тому, кто пришёл с ключом чтения; прочие ключи не уходят никому."""
+    resp.headers["Referrer-Policy"] = "no-referrer"          # чужие сайты (картинки, ссылки) не видят адрес с ключом
+    resp.headers["Cache-Control"] = "no-store"
+    if resp.direct_passthrough or resp.is_streamed:
+        return resp
+    old = body = resp.get_data()
+    if request.environ.get("skin.ro") and len(STATS_TOKEN) >= 6:
+        for f in (str, quote, html.escape):
+            body = body.replace(f(STATS_TOKEN).encode(), f(READ_TOKEN).encode())
+        if body != old:
+            log.warning("страница %s пыталась показать главный ключ — заменён на ключ чтения", request.path)
+    for v in _SECRETS:
+        if v.encode() in body: body = body.replace(v.encode(), b"***")
+    if b"bot" in body: body = re.sub(rb"bot\d{6,}:[A-Za-z0-9_\-]+", b"bot***", body)
+    if body != old:
+        resp.set_data(body)
+    return resp
 
 @app.route("/")
 def health():
