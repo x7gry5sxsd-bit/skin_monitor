@@ -1,15 +1,15 @@
 from lib import *
 E = json.load(open("step2/out/kr/events.json"))["переплата5"]; print("событий", len(E)); cs = sorted({e[0] for e in E}); now = int(time.time())
-A0 = min(e[1] for e in E) - 9*86400; K = dict(zip(cs, pmap(lambda c: gcandles(c, "1h", A0, now), cs, 8)))
+A0 = min(e[1] for e in E) - 9*86400; K = dict(zip(cs, pmap(lambda c: gcandles(c + "_USDT", "1h", A0, now), cs, 8)))
 def fr(c):
     o = {}; a = A0
     while a < now:
-        for x in get(f"{G}/futures/usdt/funding_rate", contract=c, limit=1000, **{"from": a, "to": min(now, a+30*86400)}) or []: o[int(x["t"])] = float(x["r"])
+        for x in get(f"{G}/futures/usdt/funding_rate", contract=c + "_USDT", limit=1000, **{"from": a, "to": min(now, a+30*86400)}) or []: o[int(x["t"])] = float(x["r"])
         a += 30*86400
     return np.array(sorted(o.items()))
 F = dict(zip(cs, pmap(fr, cs, 8)))
 def one(e, H, sl):
-    c, t, p = e; k = K[c]; t0 = t + 3600
+    c, t, p = e; k = K[c] or {}; t0 = t + 3600
     if t0 not in k or t0 + H*3600 not in k: return None
     p0 = k[t0][0]; r = None; end = t0 + H*3600
     for q in range(t0, end, 3600):
