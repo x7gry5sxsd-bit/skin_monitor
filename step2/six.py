@@ -45,3 +45,13 @@ ch = np.array(ch); k = np.isfinite(ch[:, 1]); print("   самый сильны�
 ls = P["lsr"]; ts_ = P["q"]/np.maximum(P["n"], 1); print("   ход по часам от решения (медианы): взлёт | обычные"); 
 for a, b in ((-48, -24), (-24, -12), (-12, -6), (-6, 0), (1, 6), (6, 12), (12, 24), (24, 48), (48, 72)):
     f = lambda Z: [100*np.nanmedian([np.expm1(lc[i, h+b]-lc[i, h+a]) for i, h in Z]), 100*np.nanmedian([np.log(P["oi"][i, h+b]/P["oi"][i, h+a]) for i, h in Z]), np.nanmedian([np.nanmean(G2[i, 0, h+a:h+b]) for i, h in Z])*100, np.nanmedian([ls[i, h+b] for i, h in Z]), 1e4*np.nanmedian([np.nanmean(P["prem"][i, h+a:h+b]) for i, h in Z]), 100*np.nanmedian([np.nansum(P["tb"][i, h+a:h+b])/max(np.nansum(P["q"][i, h+a:h+b]), 1) for i, h in Z]), np.nanmedian([np.nanmean(ts_[i, h+a:h+b])/np.nanmean(ts_[i, h-168:h]) for i, h in Z])]; print("      часы %d…%d: цена %+.1f%%, ОИ %+.1f%%, приток %.1f%%/ч, лонг/шорт %.2f, премия %.1f, покупки %.1f%%, размер сделки ×%.2f | %+.1f%%, %+.1f%%, %.1f%%, %.2f, %.1f, %.1f%%, ×%.2f" % (a, b, *f(E), *f(F)))
+print("\n=== Ш7. Знак в деньги ==="); F7 = "step2/out/six/th7.pkl"
+if not OLD: m = Y["2025"]; TH7 = [float(np.quantile(pu[m], .5)), float(np.quantile(pv[m], .8)), float(np.quantile(pv[m], .2))]; pickle.dump(TH7, open(F7, "wb"))
+else: TH7 = pickle.load(open(F7, "rb"))
+s50, _ = pay(P, lc, cf, I, t, 24, -1, .5)
+for k, m in Y.items():
+    for lab, u, v in (("лонг: сильный ход, знак вверх", m & (pu >= TH7[0]) & (pv >= TH7[1]), l0), ("шорт: сильный ход, знак вниз", m & (pu >= TH7[0]) & (pv <= TH7[2]), s50)): print(money(f"{lab}, {k}"+(" (обучение!)" if k == "2025" else ""), v[u], d[u])+" | взлётов %.1f%%, обвалов %.1f%%" % (100*up[u].mean(), 100*dn[u].mean()))
+if OLD:
+    for lab, u, v in (("лонг, 2023–2024", (pu >= TH7[0]) & (pv >= TH7[1]), l0), ("шорт, 2023–2024", (pu >= TH7[0]) & (pv <= TH7[2]), s50)): print(money(lab, v[u], d[u]))
+    a, b = np.array(e_).T; v, _ = pay(P, lc, cf, a, b, 24, 1); print(money("д) лонг в эпидемии, 2023–2024 вместе", v, b//24))
+    z = up | dn; print("   знак сильного хода, 2023–2024 вместе: AUC %.3f, t %.2f, n %d" % auct(pv[z], up[z], d[z])); a, ta, _ = auct(pu, up, d); b, tb, _ = auct(X[:, 22], up, d); print("   взлёт, вместе: модель %.3f (t %.1f), размах %.3f (t %.1f)" % (a, ta, b, tb))
