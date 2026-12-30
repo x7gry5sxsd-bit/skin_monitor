@@ -62,6 +62,6 @@ for x in live:
     print("  ", x["c"], day(x["t"]), "держать %+.1f%% (%s)" % (r["итог"], r["исход"]), "|", ", ".join("%s: %+.1f%% (%s, %d ч)" % (nm[:2], a["итог"], a["исход"], (a["t"]-x["t"])//3600) for nm, f in RU.items() for a in [sim(x, f)]))
 for c in ("STRN", "BLESS"):
     for x in live:
-        if x["c"] == c:
-            r = sim(x); print("\n", c); [print("   ч %3d цена %.5g, от минимума %+.0f%%, волна %s, без минимума 36 ч %s, фандинг дорогой %s" % (s["k"], s["p"], 100*(s["p"]/min(H_[2] for q, H_ in x["H"].items() if x["t"] <= q < t)-1), s["b"], s["v"], s["g"])) for t, s in r["S"] if s["k"] % 12 == 0]
+        if x["c"] == c and sim(x):
+            r = sim(x); print("\n", c); [print("   ч %3d цена %.5g, от минимума %+.0f%%, волна %s, без минимума 36 ч %s, фандинг дорогой %s" % (s["k"], s["p"], 100*(s["p"]/min([H_[2] for q, H_ in x["H"].items() if x["t"] <= q < t] or [s["p"]])-1), s["b"], s["v"], s["g"])) for t, s in r["S"] if s["k"] % 12 == 0]
 out("listing_exit", "rows", [{"c": x["c"], "t": x["t"], "итог": r["итог"], "исход": r["исход"]} for x, r in B])
