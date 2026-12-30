@@ -1,0 +1,39 @@
+BWEnews coinbase 22 2026-02-04
+BWEnews Coinbase roadmap 22 2025-11-03
+TreeNewsFeed coinbase 22 2024-09-18
+TreeNewsFeed Coinbase roadmap 1 2024-11-13
+NewListingsFeed coinbase 22 2026-08-14
+NewListingsFeed Coinbase roadmap 22 2026-04-15
+cryptolistings coinbase 9 2022-10-31
+cryptolistings Coinbase roadmap 0 
+wublockchainenglish coinbase 22 2026-12-01
+wublockchainenglish Coinbase roadmap 22 2025-08-12
+theblockbeats coinbase 22 2026-12-28
+theblockbeats Coinbase roadmap 1 2026-06-10
+постов о Coinbase 174 про добавление 76
+   2026-08-21 NewListingsFeed  &#036;BASECAT, &#036;DRB, &#036;POD, &#036;GRASS added to Coinbase roadmap 
+   2026-08-28 wublockchainenglish WuBlockchain Weekly U.S. Treasury liquidity expectations and rising debt strengthened Bitcoin’s macro case, while Solana advanced proposals to reduce token issuance and i
+   2026-09-08 NewListingsFeed  &#036;CT added to Coinbase roadmap 
+   2026-09-16 NewListingsFeed  &#036;BLUECHIP, &#036;RITUAL added to Coinbase roadmap ・ 
+   2026-10-06 NewListingsFeed  &#036;PONS, &#036;WHUF added to Coinbase roadmap ・ 
+   2026-10-07 BWEnews  COINBASE LISTING: Spot trading for Pons (PONS) will go live on 7 October 2026. The opening of our PONS-USD trading pair will begin later today if liquidity conditions ar
+   2026-10-07 BWEnews  COINBASE LISTING: Coinbase will add support for Whuffie (WHUF). You can now generate a deposit address for WHUF on coinbase ․com, the Coinbase app, and Coinbase Exchange
+   2026-10-19 NewListingsFeed  &#036;AXIS, &#036;PEARL, &#036;STABLE added to Coinbase roadmap ・ 
+   2026-10-19 BWEnews  COINBASE LISTING: New additions to the Coinbase asset listing roadmap : AXIS, PEARL, and STABLE. Follow @CoinbaseAssets for the latest listing updates. https://t.co/y2HR
+   2026-10-19 BWEnews  COINBASE LISTING: New additions to the Coinbase asset listing roadmap: AXIS, PEARL, and STABLE. Follow @CoinbaseAssets for the latest listing updates. https://t.co/y2HRr
+   2026-10-29 wublockchainenglish  Coinbase Derivatives Head on Deribit Integration, Crypto Options, and What Comes Next Luuk explains why Deribit chose to join Coinbase , how its upgraded matching engine
+   2026-11-03 NewListingsFeed  &#036;CARDS added to Coinbase roadmap ・ 
+   2026-12-23 NewListingsFeed  &#036;DAWN added to Coinbase roadmap ・ 
+   2026-12-29 theblockbeats  ⚡️ CFTC主席回应「单只股票永续期货交易被叫停」：感到失望，将上诉 BlockBeats 消息，12 月 30 日，CFTC 主席 Mike Selig 于 X 平台发文回应纽约联邦法官叫停 Kalshi、 Coinbase 的单只股票永续期货交易一事。 其表示，美国商品期货交易委员会 (CFTC) 对地区法院的裁决感到失望。该法院
+монет 48 с фьючерсом и ценой 18
+
+дорожная карта: n 18, сутки до +1.8%, вокруг поста (час) +1.5%
+    24 ч: n 13, сверх корзины -2.19% (медиана +0.13%), вверх 62%, t -0.88, половины -0.83 / -3.36
+    72 ч: n 13, сверх корзины +0.72% (медиана +0.41%), вверх 54%, t 0.65, половины +0.20 / +1.17
+   168 ч: n 13, сверх корзины -0.33% (медиана +0.85%), вверх 54%, t -0.14, половины -1.67 / +0.82
+листинг мало 0
+
+вместе: n 18, сутки до +1.8%, вокруг поста (час) +1.5%
+    24 ч: n 13, сверх корзины -2.19% (медиана +0.13%), вверх 62%, t -0.88, половины -0.83 / -3.36
+    72 ч: n 13, сверх корзины +0.72% (медиана +0.41%), вверх 54%, t 0.65, половины +0.20 / +1.17
+   168 ч: n 13, сверх корзины -0.33% (медиана +0.85%), вверх 54%, t -0.14, половины -1.67 / +0.82
