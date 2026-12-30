@@ -12,17 +12,18 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 14
       matrix:
         ym: ["2025-01", "2025-02", "2025-03", "2025-04", "2025-05", "2025-06", "2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]
+        set: ["liq", "thin"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -q requests numpy pandas
-      - run: PYTHONPATH=minute python -u minute/hist.py ${{ matrix.ym }}
+      - run: PYTHONPATH=minute python -u minute/hist.py ${{ matrix.ym }} ${{ matrix.set }}
       - uses: actions/upload-artifact@v4
-        with: {name: "day-${{ matrix.ym }}", path: out/*.npz, retention-days: 7}
+        with: {name: "day-${{ matrix.ym }}-${{ matrix.set }}", path: out/*.npz, retention-days: 7}
   train:
     needs: day
     if: ${{ !cancelled() }}
@@ -35,9 +36,9 @@ jobs:
       - run: pip install -q requests numpy pandas scikit-learn==1.10.0 joblib
       - uses: actions/download-artifact@v4
         with: {path: data, pattern: "day-*"}
-      - run: PYTHONPATH=minute python -u minute/train.py 2>&1 | tee train.log
+      - run: PYTHONPATH=minute python -u minute/train2.py 2>&1 | tee train2.log
       - run: |
           git config user.name research-bot; git config user.email research-bot@users.noreply.github.com
-          mkdir -p minute/train_out; cp train.log result.json minute/train_out/; cp model.joblib minute/
-          git add -f minute/model.joblib minute/train_out; git commit -qm "минута: модель и проверка"
+          mkdir -p minute/train_out; cp train2.log result2.json minute/train_out/; cp model2.joblib minute/
+          git add -f minute/model2.joblib minute/train_out; git commit -qm "минута: модель и проверка"
           for i in 1 2 3 4 5; do git pull -q --rebase origin claude/minute-run && git push -q origin HEAD:claude/minute-run && break; sleep 5; done

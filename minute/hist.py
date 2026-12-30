@@ -3,7 +3,9 @@ import sys, io, os, time, numpy as np, pandas as pd, requests
 from concurrent.futures import ProcessPoolExecutor
 from feat import RAW, WARM, feats, ffill
 ym = sys.argv[1]; day = ym + "-01"; T0 = int(pd.Timestamp(day, tz="UTC").timestamp()); N = 86400
+SET = sys.argv[2] if len(sys.argv) > 2 else "liq"
 COINS = "BTC ETH SOL DOGE XRP SUI ADA LINK AVAX LTC BNB PEPE WIF ENA TRUMP AAVE WLD ARB FARTCOIN PENGU ONDO TAO INJ TIA".split()
+if SET == "thin": COINS = "BTC JASMY GALA CHZ APE MASK GMT BLUR SUSHI CRV LDO ORDI BOME PNUT NEIRO TURBO MEME IO ZK STRK W".split()
 def dl(ex, ty, s):
     for k in range(4):
         try:
@@ -35,8 +37,9 @@ if __name__ == "__main__":
     with ProcessPoolExecutor(4) as ex: R = {c: D for c, D in ex.map(one, COINS) if D is not None}
     X, Y, M, C = [], [], [], []; B = R.get("BTC")
     for c, D in R.items():
+        if SET == "thin" and c == "BTC": continue
         first = np.argmax(np.isfinite(D["bid"])); i = np.arange(max(WARM, first + WARM), N - 65, 15)
         if len(i) < 500 or np.isfinite(D["bid"]).mean() < .05: print(c, "мало стакана"); continue
         x, mid = feats(D, i, B); lm = np.log(mid); y = lm[i + 61] - lm[i + 1]; X.append(x); Y.append(y); M.append(np.column_stack([T0 + i, lm[i] - lm[i - 60], ((ffill(D["ask"]) - ffill(D["bid"])) / mid)[i]])); C += [c] * len(i)
         print(c, len(i), "верно по перекосу %.3f" % ((np.sign(x[:, 0]) == np.sign(y))[(abs(x[:, 0]) > .8)].mean()), "стоит %.2f" % (y == 0).mean(), flush=True)
-    os.makedirs("out", exist_ok=True); np.savez_compressed(f"out/{ym}.npz", X=np.vstack(X).astype(np.float16), Y=np.concatenate(Y).astype(np.float32), M=np.vstack(M), C=np.array(C)); print("монет", len(R), "строк", len(C))
+    os.makedirs("out", exist_ok=True); np.savez_compressed(f"out/{ym}{'_thin' if SET == 'thin' else ''}.npz", X=np.vstack(X).astype(np.float16), Y=np.concatenate(Y).astype(np.float32), M=np.vstack(M), C=np.array(C)); print("монет", len(R), "строк", len(C))
