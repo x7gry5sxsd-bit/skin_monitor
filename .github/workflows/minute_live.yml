@@ -1,0 +1,190 @@
+name: minute-live
+# Живая минута: публичные потоки Gate, OKX, Binance спот. Только ветка claude/minute-run. Без ключей и сделок. Цепочка частей по ~5 ч 20 мин.
+on:
+  push:
+    branches: [claude/minute-run]
+    paths: ["minute/LIVE"]
+permissions:
+  contents: write
+concurrency:
+  group: minute-live
+  cancel-in-progress: true
+jobs:
+  part1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: claude/minute-run, fetch-depth: 50}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
+      - run: PYTHONPATH=minute PART=${{ github.job }} python -u minute/live.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "feat-${{ github.job }}", path: /tmp/feat_*.npz, if-no-files-found: ignore}
+  part2:
+    needs: part1
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: claude/minute-run, fetch-depth: 50}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
+      - run: PYTHONPATH=minute PART=${{ github.job }} python -u minute/live.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "feat-${{ github.job }}", path: /tmp/feat_*.npz, if-no-files-found: ignore}
+  part3:
+    needs: part2
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: claude/minute-run, fetch-depth: 50}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
+      - run: PYTHONPATH=minute PART=${{ github.job }} python -u minute/live.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "feat-${{ github.job }}", path: /tmp/feat_*.npz, if-no-files-found: ignore}
+  part4:
+    needs: part3
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: claude/minute-run, fetch-depth: 50}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
+      - run: PYTHONPATH=minute PART=${{ github.job }} python -u minute/live.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "feat-${{ github.job }}", path: /tmp/feat_*.npz, if-no-files-found: ignore}
+  part5:
+    needs: part4
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: claude/minute-run, fetch-depth: 50}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
+      - run: PYTHONPATH=minute PART=${{ github.job }} python -u minute/live.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "feat-${{ github.job }}", path: /tmp/feat_*.npz, if-no-files-found: ignore}
+  part6:
+    needs: part5
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: claude/minute-run, fetch-depth: 50}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
+      - run: PYTHONPATH=minute PART=${{ github.job }} python -u minute/live.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "feat-${{ github.job }}", path: /tmp/feat_*.npz, if-no-files-found: ignore}
+  part7:
+    needs: part6
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: claude/minute-run, fetch-depth: 50}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
+      - run: PYTHONPATH=minute PART=${{ github.job }} python -u minute/live.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "feat-${{ github.job }}", path: /tmp/feat_*.npz, if-no-files-found: ignore}
+  part8:
+    needs: part7
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: claude/minute-run, fetch-depth: 50}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
+      - run: PYTHONPATH=minute PART=${{ github.job }} python -u minute/live.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "feat-${{ github.job }}", path: /tmp/feat_*.npz, if-no-files-found: ignore}
+  part9:
+    needs: part8
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: claude/minute-run, fetch-depth: 50}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
+      - run: PYTHONPATH=minute PART=${{ github.job }} python -u minute/live.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "feat-${{ github.job }}", path: /tmp/feat_*.npz, if-no-files-found: ignore}
+  part10:
+    needs: part9
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: claude/minute-run, fetch-depth: 50}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
+      - run: PYTHONPATH=minute PART=${{ github.job }} python -u minute/live.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "feat-${{ github.job }}", path: /tmp/feat_*.npz, if-no-files-found: ignore}
+  part11:
+    needs: part10
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: claude/minute-run, fetch-depth: 50}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
+      - run: PYTHONPATH=minute PART=${{ github.job }} python -u minute/live.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "feat-${{ github.job }}", path: /tmp/feat_*.npz, if-no-files-found: ignore}
+  part12:
+    needs: part11
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: claude/minute-run, fetch-depth: 50}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
+      - run: PYTHONPATH=minute PART=${{ github.job }} python -u minute/live.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "feat-${{ github.job }}", path: /tmp/feat_*.npz, if-no-files-found: ignore}
