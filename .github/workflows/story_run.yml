@@ -7,11 +7,11 @@ permissions: {contents: write, actions: read}
 jobs:
   plan:
     runs-on: ubuntu-latest
-    outputs: {jobs: "${{ steps.p.outputs.jobs }}", run: "${{ steps.p.outputs.run }}"}
+    outputs: {jobs: "${{ steps.p.outputs.jobs }}", run: "${{ steps.p.outputs.run }}", pat: "${{ steps.p.outputs.pat }}"}
     steps:
       - uses: actions/checkout@v4
       - id: p
-        run: python3 -c "l=open('step2/SJOBS').read().split();import json;print('run='+l[0]);print('jobs='+json.dumps(l[1:]))" >> "$GITHUB_OUTPUT"
+        run: python3 -c "l=open('step2/SJOBS').read().split();import json;print('run='+l[0]);print('pat='+l[1]);print('jobs='+json.dumps(l[2:]))" >> "$GITHUB_OUTPUT"
   run:
     needs: plan
     runs-on: ubuntu-latest
@@ -23,8 +23,8 @@ jobs:
         with: {python-version: "3.12"}
       - run: pip install -q requests numpy pandas scipy scikit-learn numba
       - uses: actions/download-artifact@v4
-        with: {path: data, pattern: "story-*", run-id: "${{ needs.plan.outputs.run }}", github-token: "${{ github.token }}"}
-      - run: mkdir -p step2/out/${{ matrix.job }} && python -u step2/${{ matrix.job }}.py 2>&1 | grep -v Warning | tail -c 200000 | tee step2/out/${{ matrix.job }}/log.txt
+        with: {path: data, pattern: "${{ needs.plan.outputs.pat }}", run-id: "${{ needs.plan.outputs.run }}", github-token: "${{ github.token }}"}
+      - run: mkdir -p step2/out/${{ matrix.job }} && export ERA=$([ "${{ needs.plan.outputs.pat }}" = "old-*" ] && echo old || echo new) && python -u step2/${{ matrix.job }}.py 2>&1 | grep -v Warning | tail -c 200000 | tee step2/out/${{ matrix.job }}/log.txt
       - if: always()
         run: |
           git config user.name "research-bot"; git config user.email "research-bot@users.noreply.github.com"
