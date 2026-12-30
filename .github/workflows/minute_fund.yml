@@ -1,0 +1,154 @@
+name: minute-fund
+# Минута выплаты фандинга: прогноз до выплаты, сверка после. Только ветка claude/minute-run. Без ключей и сделок. Цепочка частей по ~5 ч 25 мин.
+on:
+  push:
+    branches: [claude/minute-run]
+    paths: ["minute/FUND"]
+permissions:
+  contents: write
+concurrency:
+  group: minute-fund
+  cancel-in-progress: true
+jobs:
+  part1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: claude/minute-run, fetch-depth: 50}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
+      - run: PYTHONPATH=minute PART=p1 python -u minute/fund_live.py
+  part2:
+    needs: part1
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: claude/minute-run, fetch-depth: 50}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
+      - run: PYTHONPATH=minute PART=p2 python -u minute/fund_live.py
+  part3:
+    needs: part2
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: claude/minute-run, fetch-depth: 50}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
+      - run: PYTHONPATH=minute PART=p3 python -u minute/fund_live.py
+  part4:
+    needs: part3
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: claude/minute-run, fetch-depth: 50}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
+      - run: PYTHONPATH=minute PART=p4 python -u minute/fund_live.py
+  part5:
+    needs: part4
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: claude/minute-run, fetch-depth: 50}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
+      - run: PYTHONPATH=minute PART=p5 python -u minute/fund_live.py
+  part6:
+    needs: part5
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: claude/minute-run, fetch-depth: 50}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
+      - run: PYTHONPATH=minute PART=p6 python -u minute/fund_live.py
+  part7:
+    needs: part6
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: claude/minute-run, fetch-depth: 50}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
+      - run: PYTHONPATH=minute PART=p7 python -u minute/fund_live.py
+  part8:
+    needs: part7
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: claude/minute-run, fetch-depth: 50}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
+      - run: PYTHONPATH=minute PART=p8 python -u minute/fund_live.py
+  part9:
+    needs: part8
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: claude/minute-run, fetch-depth: 50}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
+      - run: PYTHONPATH=minute PART=p9 python -u minute/fund_live.py
+  part10:
+    needs: part9
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: claude/minute-run, fetch-depth: 50}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
+      - run: PYTHONPATH=minute PART=p10 python -u minute/fund_live.py
+  part11:
+    needs: part10
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: claude/minute-run, fetch-depth: 50}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
+      - run: PYTHONPATH=minute PART=p11 python -u minute/fund_live.py
+  part12:
+    needs: part11
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: claude/minute-run, fetch-depth: 50}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
+      - run: PYTHONPATH=minute PART=p12 python -u minute/fund_live.py

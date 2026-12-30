@@ -1,5 +1,5 @@
 name: minute-live
-# Живая минута: публичные потоки Gate, OKX, Binance спот. Только ветка claude/minute-run. Без ключей и сделок. Цепочка частей по ~5 ч 20 мин.
+# Живая минута: публичные потоки Gate, OKX, Binance спот. Только ветка claude/minute-run. Без ключей и сделок. Цепочка частей по ~5 ч 25 мин.
 on:
   push:
     branches: [claude/minute-run]
@@ -19,10 +19,10 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
-      - run: PYTHONPATH=minute PART=${{ github.job }} python -u minute/live.py
+      - run: PYTHONPATH=minute PART=p1 python -u minute/live.py
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: "feat-${{ github.job }}", path: /tmp/feat_*.npz, if-no-files-found: ignore}
+        with: {name: "feat-p1", path: /tmp/feat_*.npz, if-no-files-found: ignore}
   part2:
     needs: part1
     if: ${{ !cancelled() }}
@@ -34,10 +34,10 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
-      - run: PYTHONPATH=minute PART=${{ github.job }} python -u minute/live.py
+      - run: PYTHONPATH=minute PART=p2 python -u minute/live.py
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: "feat-${{ github.job }}", path: /tmp/feat_*.npz, if-no-files-found: ignore}
+        with: {name: "feat-p2", path: /tmp/feat_*.npz, if-no-files-found: ignore}
   part3:
     needs: part2
     if: ${{ !cancelled() }}
@@ -49,10 +49,10 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
-      - run: PYTHONPATH=minute PART=${{ github.job }} python -u minute/live.py
+      - run: PYTHONPATH=minute PART=p3 python -u minute/live.py
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: "feat-${{ github.job }}", path: /tmp/feat_*.npz, if-no-files-found: ignore}
+        with: {name: "feat-p3", path: /tmp/feat_*.npz, if-no-files-found: ignore}
   part4:
     needs: part3
     if: ${{ !cancelled() }}
@@ -64,10 +64,10 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
-      - run: PYTHONPATH=minute PART=${{ github.job }} python -u minute/live.py
+      - run: PYTHONPATH=minute PART=p4 python -u minute/live.py
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: "feat-${{ github.job }}", path: /tmp/feat_*.npz, if-no-files-found: ignore}
+        with: {name: "feat-p4", path: /tmp/feat_*.npz, if-no-files-found: ignore}
   part5:
     needs: part4
     if: ${{ !cancelled() }}
@@ -79,10 +79,10 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
-      - run: PYTHONPATH=minute PART=${{ github.job }} python -u minute/live.py
+      - run: PYTHONPATH=minute PART=p5 python -u minute/live.py
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: "feat-${{ github.job }}", path: /tmp/feat_*.npz, if-no-files-found: ignore}
+        with: {name: "feat-p5", path: /tmp/feat_*.npz, if-no-files-found: ignore}
   part6:
     needs: part5
     if: ${{ !cancelled() }}
@@ -94,10 +94,10 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
-      - run: PYTHONPATH=minute PART=${{ github.job }} python -u minute/live.py
+      - run: PYTHONPATH=minute PART=p6 python -u minute/live.py
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: "feat-${{ github.job }}", path: /tmp/feat_*.npz, if-no-files-found: ignore}
+        with: {name: "feat-p6", path: /tmp/feat_*.npz, if-no-files-found: ignore}
   part7:
     needs: part6
     if: ${{ !cancelled() }}
@@ -109,10 +109,10 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
-      - run: PYTHONPATH=minute PART=${{ github.job }} python -u minute/live.py
+      - run: PYTHONPATH=minute PART=p7 python -u minute/live.py
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: "feat-${{ github.job }}", path: /tmp/feat_*.npz, if-no-files-found: ignore}
+        with: {name: "feat-p7", path: /tmp/feat_*.npz, if-no-files-found: ignore}
   part8:
     needs: part7
     if: ${{ !cancelled() }}
@@ -124,10 +124,10 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
-      - run: PYTHONPATH=minute PART=${{ github.job }} python -u minute/live.py
+      - run: PYTHONPATH=minute PART=p8 python -u minute/live.py
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: "feat-${{ github.job }}", path: /tmp/feat_*.npz, if-no-files-found: ignore}
+        with: {name: "feat-p8", path: /tmp/feat_*.npz, if-no-files-found: ignore}
   part9:
     needs: part8
     if: ${{ !cancelled() }}
@@ -139,10 +139,10 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
-      - run: PYTHONPATH=minute PART=${{ github.job }} python -u minute/live.py
+      - run: PYTHONPATH=minute PART=p9 python -u minute/live.py
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: "feat-${{ github.job }}", path: /tmp/feat_*.npz, if-no-files-found: ignore}
+        with: {name: "feat-p9", path: /tmp/feat_*.npz, if-no-files-found: ignore}
   part10:
     needs: part9
     if: ${{ !cancelled() }}
@@ -154,10 +154,10 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
-      - run: PYTHONPATH=minute PART=${{ github.job }} python -u minute/live.py
+      - run: PYTHONPATH=minute PART=p10 python -u minute/live.py
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: "feat-${{ github.job }}", path: /tmp/feat_*.npz, if-no-files-found: ignore}
+        with: {name: "feat-p10", path: /tmp/feat_*.npz, if-no-files-found: ignore}
   part11:
     needs: part10
     if: ${{ !cancelled() }}
@@ -169,10 +169,10 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
-      - run: PYTHONPATH=minute PART=${{ github.job }} python -u minute/live.py
+      - run: PYTHONPATH=minute PART=p11 python -u minute/live.py
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: "feat-${{ github.job }}", path: /tmp/feat_*.npz, if-no-files-found: ignore}
+        with: {name: "feat-p11", path: /tmp/feat_*.npz, if-no-files-found: ignore}
   part12:
     needs: part11
     if: ${{ !cancelled() }}
@@ -184,7 +184,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -q requests numpy pandas scikit-learn==1.10.0 websockets joblib
-      - run: PYTHONPATH=minute PART=${{ github.job }} python -u minute/live.py
+      - run: PYTHONPATH=minute PART=p12 python -u minute/live.py
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: "feat-${{ github.job }}", path: /tmp/feat_*.npz, if-no-files-found: ignore}
+        with: {name: "feat-p12", path: /tmp/feat_*.npz, if-no-files-found: ignore}
