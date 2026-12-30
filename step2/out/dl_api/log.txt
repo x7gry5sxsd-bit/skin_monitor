@@ -1,0 +1,49 @@
+okx|announcements-delistings 24 записей ('2025-09-01', '2026-12-30') | пример: OKX to delist SOPH and LRC spot trading pairs
+https://www.okx.com/api/v5/support/announcements HTTP 400 {"code":"51000","msg":"Parameter annType error","data":[]}
+okx|announcements-others 0 записей  | пример: 
+https://www.okx.com/api/v5/support/announcements HTTP 400 {"code":"51000","msg":"Parameter annType error","data":[]}
+okx|announcements-trading-updates 0 записей  | пример: 
+https://www.okx.com/api/v5/support/announcements HTTP 429 {"msg":"Too Many Requests","code":"50011"}
+okx|announcements-deposit-withdrawal-suspension-resumption 0 записей  | пример: 
+https://api.bybit.com/v5/announcements/index HTTP 403 {
+    error:The Amazon CloudFront distribution is configured to block access from your country
+}
+bybit|delistings 0 записей  | пример: 
+https://api.bybit.com/v5/announcements/index HTTP 403 {
+    error:The Amazon CloudFront distribution is configured to block access from your country
+}
+bybit|maintenance_updates 0 записей  | пример: 
+https://api.bybit.com/v5/announcements/index HTTP 403 {
+    error:The Amazon CloudFront distribution is configured to block access from your country
+}
+bybit|product_updates 0 записей  | пример: 
+kucoin|delistings 217 записей ('2024-06-01', '2026-12-24') | пример: KuCoin Futures Will Delist the FLEXUSDT Perpetual Contract and Related Services (2026-12-29) || KuCoin Futures Will Delist the FLEXUSDT Perp
+kucoin|maintenance-updates 65 записей ('2024-06-06', '2026-12-29') | пример: Announcement of KuCoin API Upgrade (2026-12-29) || To further enhance the performance of KuCoin API, KuCoin will conduct non-disruptive upgr
+kucoin|futures-announcements 1066 записей ('2024-09-04', '2026-12-30') | пример: KuCoin Futures Will Adjust the Maximum Leverage and Risk Limit of Multiple Perpetual Contracts (2026-12-31) || KuCoin Futures Will Adjust th
+bithumb|notices 25 записей ('2026-12-29', '2026-12-30') | пример: 비트텐서(TAO) 거래유의종목 지정
+bitget|symbol_delisting стр 1 TypeError("string indices must be integers, not 'str'")
+bitget|symbol_delisting 0 записей  | пример: 
+binance|cms161 300 записей ('2023-12-22', '2026-12-23') | пример: Binance Futures Will Delist USDⓈ-M FLEXUSDT TradFi Perpetual Contract (2026-12-29)
+Gate фьючерсы в снятии 11 [('AGT_USDT', 1798788600, 1798790400), ('BROCCOLIF3B_USDT', 1798702200, 1798704000), ('BULLA_USDT', 1798702200, 1798704000), ('FLR_USDT', 1798788600, 1798790400), ('KII_USDT', 1798788600, 1798790400), ('KOMA_USDT', 1798702200, 1798704000), ('MTL_USDT', 1798788600, 1798790400), ('PAPER_USDT', 1798723800, 1798725600), ('PLAY_USDT', 1798788600, 1798790400), ('PROMPT_USDT', 1798788600, 1798790400), ('UP_USDT', 1798788600, 1798790400)]
+архив список 404
+Gate спот с датой снятия 17 [('EGAME_USDT', '2027-01-06'), ('JANET_USDT', '2027-01-06'), ('ZOON_USDT', '2027-01-06'), ('APU_USDT', '2027-01-06'), ('FOURCOIN_USDT', '2027-01-06'), ('BATCH_USDT', '2027-01-06'), ('VAI_USDT', '2027-01-06'), ('OBT_USDT', '2027-01-06'), ('TUNE_USDT', '2027-01-06'), ('REN_USDT', '2027-01-06'), ('PAAL_USDT', '2027-01-06'), ('FAR_USDT', '2027-01-06'), ('ACX_USDT', '2027-01-01'), ('PEPECOIN_USDT', '2027-01-06'), ('JFI_USDT', '2027-01-06')]
+Bybit закрытые фьючерсы 0 []
+Binance fapi False
+tg binance_announcements 200 20 id ['9286'] ['2026-12-30T11:32:01+00:00']
+tg OKXAnnouncements 200 20 id ['7476'] ['2026-12-29T12:11:21+00:00']
+tg Bybit_Announcements 200 20 id ['10322'] ['2026-12-30T10:00:02+00:00']
+tg Kucoin_News 200 20 id ['37773'] ['2026-12-30T09:04:16+00:00']
+tg KuCoin_Announcements 200 5 id ['6'] ['2018-03-14T19:25:11+00:00']
+tg Bitget_Announcements 200 13 id ['18919'] ['2026-12-30T12:24:19+00:00']
+tg MEXC_Announcements 200 0 id [] []
+tg MEXCofficialNews 200 18 id ['39121'] ['2026-12-30T11:17:14+00:00']
+tg GateioOfficialNews 200 1 id ['1'] ['2025-05-23T03:57:29+00:00']
+tg GateAnnouncements 200 1 id ['1'] ['2026-08-25T18:51:30+00:00']
+tg gate_announcements 200 20 id ['736'] ['2025-10-18T02:54:59+00:00']
+tg HTXAnnouncements 200 20 id ['775'] ['2026-12-30T10:01:18+00:00']
+tg bithumb_official 200 0 id [] []
+tg BithumbNotice 200 0 id [] []
+tg Bithumb_Announcement 200 0 id [] []
+tg upbit_news 200 20 id ['2429'] ['2026-12-30T10:30:02+00:00']
+tg coinone_official 200 0 id [] []
+tg BinanceFuturesAnnouncements 200 20 id ['63'] ['2022-09-19T10:20:38+00:00']
