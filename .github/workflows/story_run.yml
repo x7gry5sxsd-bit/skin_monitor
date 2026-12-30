@@ -1,0 +1,32 @@
+name: story-run
+on:
+  push:
+    branches: [claude/step2-causes]
+    paths: ["step2/SJOBS"]
+permissions: {contents: write, actions: read}
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: {jobs: "${{ steps.p.outputs.jobs }}", run: "${{ steps.p.outputs.run }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: python3 -c "l=open('step2/SJOBS').read().split();import json;print('run='+l[0]);print('jobs='+json.dumps(l[1:]))" >> "$GITHUB_OUTPUT"
+  run:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy: {fail-fast: false, matrix: {job: "${{ fromJson(needs.plan.outputs.jobs) }}"}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy pandas scipy scikit-learn numba
+      - uses: actions/download-artifact@v4
+        with: {path: data, pattern: "story-*", run-id: "${{ needs.plan.outputs.run }}", github-token: "${{ github.token }}"}
+      - run: mkdir -p step2/out/${{ matrix.job }} && python -u step2/${{ matrix.job }}.py 2>&1 | grep -v Warning | tail -c 200000 | tee step2/out/${{ matrix.job }}/log.txt
+      - if: always()
+        run: |
+          git config user.name "research-bot"; git config user.email "research-bot@users.noreply.github.com"
+          git add -A step2/out && git commit -q -m "story: ${{ matrix.job }}" || exit 0
+          for i in 1 2 3 4 5 6 7 8; do git pull -q --rebase origin claude/step2-causes && git push -q origin HEAD:claude/step2-causes && break; sleep $((RANDOM % 10 + 3)); done
