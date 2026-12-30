@@ -10,6 +10,9 @@
 #   ЧТО НЕ ПРОШЛО и потому рассказывается БЕЗ стороны: запертые лонги (50,7%), запертые шорты (53,8%), усталые держатели (48,3%).
 #   СИЛЬНЕЕ ИСТОРИИ — причина из xmind (Корея, снятие): если она есть, главный участник берётся из неё.
 #   КРУГ: раз в сутки (первый расчёт после 03:00 Мск) прогнозы записываются до исхода → через 24 ч сверка с медианой рынка → доверие по суткам → крупный промах уходит загадкой команде.
+#   ВСПЫШКА (v1.1, docs/SIX.md). У «новичков» видно, НАСКОЛЬКО опасна монета: взлёт за сутки 3 из 100 на обычной ступени и 12 из 100 на высокой (AUC 0,657 против 0,594 у размаха, t 5,2; на 2023–2024 +0,051, t 2,5).
+#     Но обвалов на высокой ступени ещё больше (17 из 100), а средний доход держателя везде около нуля: рынок ставит билету честную цену. Поэтому опасность — про размер риска, а не про сторону.
+#     Фазы каждый час: разгорается, горит, угасает. История сменилась — записываю, когда и почему; через сутки проверяю, был ли поворот прав.
 #   Нет истории — так и пишу. Страницы: /story, /story/brief, /story/coin?c=BTC, /story/log. Выключатель XST_ON=0.
 import html, json, logging, math, os, statistics, sys, threading, time
 import requests
@@ -18,7 +21,7 @@ import mm_scanner as mm
 import xpaper
 
 log = logging.getLogger("xstory")
-VERSION = "xstory v1.0 · 30.12"
+VERSION = "xstory v1.1 · 31.12"
 ON = os.environ.get("XST_ON", "1") == "1"
 TOP = int(os.environ.get("XST_TOP", "160"))                                     # монет с наибольшим оборотом
 GAP = 0.35                                                                       # пауза между запросами, с
@@ -45,6 +48,16 @@ WHO = {
     "усталые держатели": dict(куда=0, p=None, кто="Усталые держатели: почти все в убытке, новых покупателей нет", чувство="усталость, ждут своей цены", вынужден="Их никто не торопит: терпеть можно бесконечно",
                               когда="срока нет", риск="Сторона не видна: 48,3%", отмена=""),
 }
+# Мерка опасности (step2/PREREG_SIX.md, Ш9): линейная, обучена на 2025, проверена на 2026 и на 2023–2024. Порядок признаков: приток ускоряется, возраст вспышки, лонги в убытке, счета лонг/шорт,
+# премия (бот её не видит — ставлю обычную), шорты в убытке, ход суток, ход недели, рыночные покупки, рост ОИ, размах, вошли за сутки.
+GAUGE = {"lo": [-1.9832, 0.0, 0.0, -0.9197, -173.2648, 0.0, -0.3557, -0.6547, -0.045, -0.4045, -2.7462, 0.298],
+         "hi": [2.1626, 4.8828, 0.8895, 1.2084, 19.8912, 0.8684, 0.7144, 2.1753, 0.0201, 1.0684, -0.8513, 0.9992],
+         "md": [-0.5094, 0.0, 0.2461, 0.3214, -3.1821, 0.0903, 0.0065, 0.0984, -0.0078, 0.0048, -2.1461, 0.6289],
+         "mu": [-0.4448, 1.3061, 0.2958, 0.2805, -9.1587, 0.1914, 0.0285, 0.1655, -0.0087, 0.0463, -2.0938, 0.6501],
+         "sd": [0.7411, 1.6956, 0.267, 0.4393, 26.4866, 0.2307, 0.1632, 0.4565, 0.0129, 0.2287, 0.3918, 0.1925],
+         "w": [-3.0436, 0.1629, 0.0271, 0.2277, -0.1343, -0.0299, 0.2996, -0.0019, 0.1276, -0.012, 0.1702, 0.538, 0.2839], "q": [0.0407, 0.1327]}
+# ступень: взлётов ≥ 25% и обвалов ≤ −20% за сутки на проверке 2026 (7517 случаев), средний доход держателя
+TIER = {"обычная": dict(взлёт=.030, обвал=.013), "заметная": dict(взлёт=.054, обвал=.055), "высокая": dict(взлёт=.118, обвал=.169)}
 CAUSE_WHO = {"листинг": ("Корейские покупатели первых часов", "азарт первого дня"), "делистинг": ("Держатели, которым скоро закроют дверь", "отрицание, потом спешка"), "тег": ("Держатели предупреждённой монеты", "тревога"),
              "переплата": ("Корейская розница, которая платит дороже мира", "жадность"), "памп": ("Корейская толпа, пришедшая за час", "азарт")}
 
@@ -56,14 +69,14 @@ def lt(t, f="%d.%m %H:%M"): return time.strftime(f, time.gmtime(t + 3 * 3600))
 def ledger(rows, keep=K):
     """rows — [(цена часа, закрытие, оборот $, доля рыночных покупок, открытый интерес $)] подряд по часам. → состояние или None.
     Те же правила, что в проверке (step2/slib.py): доли поровну из всех цен, 10% оборота меняет владельца, но не больше половины позиций за час."""
-    E, A, B = [], [], []; ga = gb = 1.0; last = None; n = 0                      # цена входа, лонги, шорты; общие множители вместо пересчёта каждой строки
+    E, A, B, R = [], [], [], []; ga = gb = 1.0; last = None; n = 0                      # цена входа, лонги, шорты; общие множители вместо пересчёта каждой строки
     for p, c, q, x, oi in rows:
-        if not (p and c and oi and p > 0 and c > 0 and oi > 0): E.append(0.0); A.append(0.0); B.append(0.0); continue
+        if not (p and c and oi and p > 0 and c > 0 and oi > 0): E.append(0.0); A.append(0.0); B.append(0.0); R.append(0.0); continue
         o = oi / c; x = min(max(x if x is not None else .5, 0.0), 1.0); i = len(E) - keep
         if i >= 0: A[i] = B[i] = 0.0                                             # старше 30 дней — вне журнала
         ta, tb = sum(A[-keep:]) * ga, sum(B[-keep:]) * gb; E.append(p)
-        if last is None or ta + tb <= 0: ga = gb = 1.0; A = [0.0] * len(A) + [o * x]; B = [0.0] * len(B) + [o * (1 - x)]; last = o; n = 0; continue
-        f = min(.5, .1 * (q or 0) / p / o); T = ta + tb; ga *= 1 - f; gb *= 1 - f; ta *= 1 - f; tb *= 1 - f; na, nb = f * T * x, f * T * (1 - x); d = o - (ta + tb + na + nb)
+        if last is None or ta + tb <= 0: ga = gb = 1.0; A = [0.0] * len(A) + [o * x]; B = [0.0] * len(B) + [o * (1 - x)]; last = o; n = 0; R.append(0.0); continue
+        f = min(.5, .1 * (q or 0) / p / o); T = ta + tb; ga *= 1 - f; gb *= 1 - f; ta *= 1 - f; tb *= 1 - f; na, nb = f * T * x, f * T * (1 - x); d = o - (ta + tb + na + nb); R.append((f * T + max(d, 0.0)) / o)
         if d >= 0: na += d * x; nb += d * (1 - x)
         else:
             sa, sb = ta + na, tb + nb; a, b = -d * (1 - x), -d * x
@@ -77,7 +90,24 @@ def ledger(rows, keep=K):
     if ta <= 0 or tb <= 0: return None
     return {"боль_лонгов": sum(v[2] for v in z if v[1] * .95 > c) / ta, "боль_шортов": sum(v[3] for v in z if v[1] * 1.05 < c) / tb,
             "заперты_лонги": sum(v[2] for v in z if v[1] * .95 > c and v[0] <= 168) / T, "заперты_шорты": sum(v[3] for v in z if v[1] * 1.05 < c and v[0] <= 168) / T,
-            "вход_лонгов": sum(v[1] * v[2] for v in z) / ta / c - 1, "вход_шортов": sum(v[1] * v[3] for v in z) / tb / c - 1, "новых_за_сутки": sum(v[2] + v[3] for v in z if v[0] < 24) / T}
+            "вход_лонгов": sum(v[1] * v[2] for v in z) / ta / c - 1, "вход_шортов": sum(v[1] * v[3] for v in z) / tb / c - 1, "новых_за_сутки": sum(v[2] + v[3] for v in z if v[0] < 24) / T, "приток": R}
+
+def flare(R):
+    """Приток по часам → (ускорение, возраст вспышки в часах, фаза). Вспышка: за сутки входит вдвое больше обычного (среднее за 30 дней, кончая тремя сутками назад)."""
+    n = len(R); C = [0.0]
+    for v in R: C.append(C[-1] + v)
+    m = lambda a, b: (C[b] - C[a]) / max(b - a, 1); acc = math.log((m(n - 6, n) + 1e-5) / (m(n - 24, n - 6) + 1e-5)); age = 0
+    for i in range(n, max(n - 240, 96), -1):
+        a = max(0, i - 72 - 720)
+        if i - 72 - a < 96 or m(i - 24, i) <= 2 * m(a, i - 72): break
+        age += 1
+    six = m(n - 6, n); peak = max(m(i - 6, i) for i in range(max(6, n - 48), n + 1)); return acc, age, None if not age else "угасает" if six < .5 * peak else "разгорается" if acc > 0 else "горит"
+
+def danger(f):
+    """→ (вероятность сильного хода, ступень). Только для «новичков»: на других монетах мерка не проверялась."""
+    v = [f.get("ускорение"), math.log1p(f.get("возраст_вспышки") or 0), f.get("боль_лонгов"), math.log(f["толпа"]) if f.get("толпа") else None, None, f.get("боль_шортов"), f.get("ход24"), f.get("ход7д"), f.get("покупки"), f.get("рост_ОИ"), math.log(f["размах"]) if f.get("размах") else None, f.get("новых_за_сутки")]
+    g = GAUGE; x = g["w"][0] + sum(w * (min(max(a if a is not None and a == a else md, lo), hi) - mu) / sd for w, a, md, lo, hi, mu, sd in zip(g["w"][1:], v, g["md"], g["lo"], g["hi"], g["mu"], g["sd"]))
+    p = 1 / (1 + math.exp(-x)); return p, "обычная" if p < g["q"][0] else "заметная" if p < g["q"][1] else "высокая"
 
 def ranks(v):
     """Ранг 0…1, одинаковым — средний."""
@@ -159,14 +189,16 @@ def tell(c, now=None):
     x = WHO[w]; go, st = trust(w); p = prob(w)
     o.update(история=True, тип=w, кто=x["кто"], чувство=x["чувство"], вынужден=x["вынужден"], когда=x["когда"], куда=("слабее рынка" if x["куда"] < 0 else "сильнее рынка") if go else "сторону не вижу", мера="против медианы рынка за 24 ч",
              вероятность=round(p, 3) if go else None, отмена=x["отмена"], риск=x["риск"], источник="журнал входов", состояние=st)
+    if f.get("фаза"): o["вспышка"] = f"{f['фаза']}, началась {f['возраст_вспышки']} ч назад" + ("" if f["возраст_вспышки"] < 240 else " или раньше")
+    if f.get("опасность"): k = TIER[f["опасность"]]; o["опасность"] = f"{f['опасность']}: на истории за сутки взлёт на 25% и больше у {k['взлёт'] * 100:.0f} из 100, обвал на 20% и больше у {k['обвал'] * 100:.0f} из 100. Сторону это не говорит"
     g = next((v for v in reversed(L.get("log") or []) if v["c"] == c and now < v["T"]), None)
-    if g: o["записано"] = f"{lt(g['t'])}: «{g['кто']}», {'слабее' if g['куда'] < 0 else 'сильнее'} рынка до {lt(g['T'])}" + ("" if g["кто"] == w else ". С тех пор история сменилась, запись не меняю")
+    if g: o["записано"] = f"{lt(g['t'])}: «{g['кто']}», {'слабее' if g['куда'] < 0 else 'сильнее'} рынка до {lt(g['T'])}" + ("" if g["кто"] == w else ". С тех пор история сменилась, запись не меняю") + (f". Передумал {lt(g['поворот']['t'])}: {g['поворот']['почему']}" if g.get("поворот") else "")
     return o
 
 def words(o):
     if not o.get("история"): return f"{o['монета']}: истории нет. {o['почему'][0].upper()}{o['почему'][1:]}."
     return (f"{o['монета']}. {o['кто']}. Чувство: {o['чувство']}. {o['вынужден']}. Когда: {o['когда']}. Куда: {o['куда']}" + (f", {o['вероятность']:.0%}" if o["вероятность"] else "") + f". {o['журнал'][0].upper()}{o['журнал'][1:]}."
-            + (f" Отменит: {o['отмена']}." if o["отмена"] else ""))
+            + (f" Вспышка: {o['вспышка']}." if o.get("вспышка") else "") + (f" Опасность {o['опасность']}." if o.get("опасность") else "") + (f" Отменит: {o['отмена']}." if o["отмена"] else ""))
 
 # ───────────── данные и круг ─────────────
 def stats(c, frm=None):
@@ -220,17 +252,62 @@ def scene(C, TK, h, get=pull, gap=GAP, paid=paid24):
         try: d = get(c, h)
         except Exception: L["err_n"] = L.get("err_n", 0) + 1; continue
         if gap: time.sleep(gap)
-        z = ledger(rows_of(C[c], d, h)); s_ = day_range(C[c]["c"])
+        rw = rows_of(C[c], d, h); z = ledger(rw); s_ = day_range(C[c]["c"])
         if not z or not s_: continue
+        acc, age, ph = flare(z.pop("приток")); a, b = rw[-1], rw[-25]; q = [(r[2] or 0, r[3]) for r in rw[-24:] if r[3] is not None]; sq = sum(u for u, _ in q)
         x = d.get(h - 3600) or d.get(h - 7200); cl = C[c]["c"]
-        F[c] = dict({k: round(v, 4) for k, v in z.items()}, размах=round(s_, 4), фандинг_сутки=0.0, толпа=round(x[2], 2) if x and x[2] else None, ход24=round(cl[-1] / cl[-25] - 1, 4), px=TK[c][0])
+        F[c] = dict({k: round(v, 4) for k, v in z.items()}, размах=round(s_, 4), фандинг_сутки=0.0, толпа=round(x[2], 2) if x and x[2] else None, ход24=round(cl[-1] / cl[-25] - 1, 4), px=TK[c][0],
+                    ход7д=round(cl[-1] / cl[-169] - 1, 4) if len(cl) > 169 else None, ускорение=round(acc, 3), возраст_вспышки=age, фаза=ph, покупки=round(sum(u * v for u, v in q) / sq - .5, 4) if sq else None,
+                    рост_ОИ=round(math.log(a[4] / a[1] / (b[4] / b[1])), 4) if a[1] and b[1] and a[4] and b[4] else None)
         if TK[c][1] < 0:
             try: v = paid(c, h); F[c]["фандинг_сутки"] = round(v, 5) if v is not None else 0.0
             except Exception: pass
             if gap: time.sleep(gap)
     W = cast(F)
-    for c in F: F[c]["кто"] = W.get(c)
+    for c in F:
+        F[c]["кто"] = W.get(c)
+        if F[c]["кто"] == "новички": p, F[c]["опасность"] = danger(F[c]); F[c]["опасность_p"] = round(p, 3)
     return F
+
+def bases():
+    """Цены рынка в момент записи. Храню трое суток: в 1.0 новая запись стирала прежнюю базу до сверки, и прогнозы терялись."""
+    b = L.get("base") or []; return [b] if isinstance(b, dict) else b
+
+def market(TK, t):
+    B = next((b for b in bases() if b["t"] == t), None); r = [TK[c][0] / p - 1 for c, p in B["px"].items() if c in TK and TK[c][0] > 0] if B else []
+    return statistics.median(r) if len(r) >= MINC * .8 else None
+
+def turns(F, TK, now):
+    """История сменилась, пока прогноз жив. Прогноз не переписываю: отмечаю поворот с ценой и временем, правоту поворота покажет сверка. Два часа подряд — чтобы не дёргаться на границе ранга."""
+    new = False
+    for g in L.get("log") or []:
+        if g.get("факт") or g.get("поворот") or now >= g["T"] - 4 * 3600: continue
+        f = F.get(g["c"])
+        if not f: continue
+        why = f"теперь главный — {f['кто'] or 'никто'}" if f["кто"] != g["кто"] else None
+        if not why: g.pop("сомнение", None); continue
+        if not g.get("сомнение"): g["сомнение"] = int(now); new = True; continue
+        if now - g["сомнение"] < 3600: continue
+        mk, p = market(TK, g["t"]), TK.get(g["c"], (0,))[0]
+        if mk is None or not p: continue
+        g["поворот"] = {"t": int(now), "px": p, "рынок": round(mk, 4), "почему": why + f"; новых {f['новых_за_сутки'] * 100:.0f}% вместо {(g['след'].get('новых_за_сутки') or 0) * 100:.0f}%"}; new = True
+    return new
+
+def turned():
+    """Сводка поворотов: прав, если после него монета перестала идти по прежнему прогнозу. Сутки — один голос."""
+    d = {}
+    for g in L.get("log") or []:
+        q = (g.get("поворот") or {}).get("прав")
+        if q is not None: d.setdefault(g["t"] // 86400, []).append(q)
+    return {"поворотов": sum(len(v) for v in d.values()), "суток": len(d), "прав": f"{sum(sum(v) / len(v) for v in d.values()) / len(d):.0%}" if d else None}
+
+def ladder():
+    """Сбывается ли опасность: доля взлётов и обвалов по ступеням вживую против обещанной."""
+    o = {}
+    for k, x in TIER.items():
+        v = [g["факт"]["ход"] for g in L.get("log") or [] if g.get("опасность") == k and (g.get("факт") or {}).get("ход") is not None]
+        o[k] = {"обещаю_взлёт": f"{x['взлёт']:.0%}", "обещаю_обвал": f"{x['обвал']:.0%}", "сверено": len(v), "взлётов": sum(a >= .25 for a in v), "обвалов": sum(a <= -.2 for a in v)}
+    return o
 
 def record(F, now):
     """Раз в сутки — все стороны разом, до исхода. Одна монета — одна запись."""
@@ -239,8 +316,8 @@ def record(F, now):
     for c, f in F.items():
         w = f.get("кто")
         if not w or not trust(w)[0] and not WHO[w]["куда"]: continue
-        G.append({"c": c, "кто": w, "куда": WHO[w]["куда"], "p": round(prob(w), 3), "t": int(now), "T": int(now) + 86400, "px": f["px"], "след": {k: f.get(k) for k in ("новых_за_сутки", "размах", "ход24", "толпа", "фандинг_сутки", "заперты_шорты")}, "v": 1})
-    L["base"] = {"t": int(now), "px": {c: f["px"] for c, f in F.items() if f["px"] > 0}}; L["day"] = d; L["log"] = G[-LOG_MAX:]; return True
+        G.append({"c": c, "кто": w, "куда": WHO[w]["куда"], "p": round(prob(w), 3), "t": int(now), "T": int(now) + 86400, "px": f["px"], "след": {k: f.get(k) for k in ("новых_за_сутки", "размах", "ход24", "толпа", "фандинг_сутки", "заперты_шорты", "ускорение", "возраст_вспышки", "фаза", "боль_лонгов", "боль_шортов", "покупки", "рост_ОИ", "ход7д")}, "опасность": f.get("опасность"), "v": 2})
+    L["base"] = [b for b in bases() if b["t"] > now - 3 * 86400] + [{"t": int(now), "px": {c: f["px"] for c, f in F.items() if f["px"] > 0}}]; L["day"] = d; L["log"] = G[-LOG_MAX:]; return True
 
 def fund_sum(c, a, b):
     try: r = S.get(f"{GATE}/funding_rate", params={"contract": f"{c}_USDT", "limit": 100, "from": int(a), "to": int(b)}, timeout=15); return sum(float(x["r"]) for x in r.json() if a < int(x["t"]) <= b) if r.status_code == 200 else None
@@ -248,15 +325,16 @@ def fund_sum(c, a, b):
 
 def settle(TK, now, fund=fund_sum):
     """Сверка: полный доход держателя (ход минус выплаты, как в проверке) против медианы монет, записанных в тот же час. Не раньше срока; опоздал больше чем на 2 часа — не сверяю."""
-    B = L.get("base") or {}; Q = [f for f in L.get("log") or [] if not f.get("факт") and now >= f["T"]]
+    Q = [f for f in L.get("log") or [] if not f.get("факт") and now >= f["T"]]
     if not Q: return False
-    r = [TK[c][0] / p - 1 for c, p in (B.get("px") or {}).items() if c in TK and TK[c][0] > 0]; mk = statistics.median(r) if len(r) >= MINC * .8 else None
+    MK = {t: market(TK, t) for t in {f["t"] for f in Q}}
     for f in Q:
-        p = (TK.get(f["c"]) or (0,))[0]
-        if now - f["T"] > 7200 or f["t"] != B.get("t") or mk is None or not p: f["факт"] = {"t": int(now), "сбылось": None, "почему": "не сверил вовремя или нет цены"}; continue
+        p = (TK.get(f["c"]) or (0,))[0]; mk = MK[f["t"]]
+        if now - f["T"] > 7200 or mk is None or not p: f["факт"] = {"t": int(now), "сбылось": None, "почему": "не сверил вовремя или нет цены"}; continue
         u = fund(f["c"], f["t"], f["T"])
         if u is None: f["факт"] = {"t": int(now), "сбылось": None, "почему": "не узнал фандинг"}; continue
-        v = p / f["px"] - 1 - u; f["факт"] = {"t": int(now), "ход": round(v, 4), "фандинг": round(u, 5), "рынок": round(mk, 4), "сбылось": int(f["куда"] * (v - mk) > 0)}
+        v = p / f["px"] - 1 - u; f["факт"] = {"t": int(now), "ход": round(v, 4), "фандинг": round(u, 5), "рынок": round(mk, 4), "сбылось": int(f["куда"] * (v - mk) > 0)}; g = f.get("поворот")
+        if g: g["прав"] = int(f["куда"] * ((p / g["px"] - 1) - ((1 + mk) / (1 + g["рынок"]) - 1)) <= 0)
     return True
 
 def puzzles(n=20):
@@ -279,7 +357,7 @@ def step(now=None, C=None, TK=None, get=pull, gap=GAP, paid=paid24, fund=fund_su
     if len(C) < MINC: L["err"] = f"свечей мало: {len(C)} монет"; return new
     F = scene(C, TK, h, get, gap, paid)
     if len(F) < MINC: L["err"] = f"журнал собран у {len(F)} монет, нужно {MINC}"; return new
-    with LOCK: L["now"], L["t"], L["h"] = F, int(now), h; L.pop("err", None); new = record(F, now) or new
+    with LOCK: L["now"], L["t"], L["h"] = F, int(now), h; L.pop("err", None); new = turns(F, TK, now) or new; new = record(F, now) or new
     return new
 
 def load():
@@ -324,7 +402,7 @@ def brief():
     t = f"📖 ИСТОРИИ МОНЕТ · {VERSION}. Расчёт {lt(L['t'])} Мск, монет {len(F)}: " + ", ".join(f"{k} {v}" for k, v in sorted(n.items(), key=lambda q: -q[1])) + ".\nСторона — против рынка, не «вверх или вниз». Это знание, а не доход: в среднем издержки его съедают.\n"
     for w in ("новички", "платящие шорты", "старожилы"):
         v = [c for c in ordered() if F[c]["кто"] == w][:8]
-        if v: t += f"\n{WHO[w]['кто']} → {'слабее' if WHO[w]['куда'] < 0 else 'сильнее'} рынка, {prob(w):.0%} ({trust(w)[1]}):\n  " + ", ".join(f"{c} (новых {F[c]['новых_за_сутки'] * 100:.0f}%, размах {F[c]['размах'] * 100:.0f}%)" for c in v)
+        if v: t += f"\n{WHO[w]['кто']} → {'слабее' if WHO[w]['куда'] < 0 else 'сильнее'} рынка, {prob(w):.0%} ({trust(w)[1]}):\n  " + ", ".join(f"{c} (новых {F[c]['новых_за_сутки'] * 100:.0f}%, размах {F[c]['размах'] * 100:.0f}%" + (f", опасность {F[c]['опасность']}" if F[c].get("опасность") else "") + ")" for c in v)
     pz = puzzles(3)
     if pz: t += "\n\nЗагадки: " + "; ".join(f"{p['монета']} {p['ход_%']:+.0f}% — {p['вопрос']}" for p in pz)
     return t + (f"\nОшибка: {L['err']}" if L.get("err") else "")
@@ -334,7 +412,7 @@ CSS = "<style>:root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-se
 def card(o):
     if not o.get("история"): return f"<div class=c><b>{esc(o['монета'])}</b> — истории нет. {esc(o['почему'])}</div>"
     d = [f"<span class=p>{o['вероятность']:.0%}</span>" if o["вероятность"] else "", f"<b>{esc(o['монета'])}</b> — {esc(o['куда'])}<br>", f"<b>Кто:</b> {esc(o['кто'])}<br><b>Что чувствует:</b> {esc(o['чувство'])}<br><b>Что будет вынужден:</b> {esc(o['вынужден'])}<br><b>Когда:</b> {esc(o['когда'])}<br>",
-         f"<b>Отменит:</b> {esc(o['отмена'])}<br>" if o["отмена"] else "", f"<b>Риск:</b> {esc(o['риск'])}<br>", f"<span class=m>{esc(o['журнал'])}<br>{esc(o['размах'])}", "<br>Фон: " + esc("; ".join(o["слышно"])) if o["слышно"] else "", f"<br>{esc(o['источник'])}, {esc(o['состояние'])}", f"<br>Записано {esc(o['записано'])}" if o.get("записано") else "", "</span>"]
+         f"<b>Отменит:</b> {esc(o['отмена'])}<br>" if o["отмена"] else "", f"<b>Вспышка:</b> {esc(o['вспышка'])}<br>" if o.get("вспышка") else "", f"<b>Опасность:</b> {esc(o['опасность'])}<br>" if o.get("опасность") else "", f"<b>Риск:</b> {esc(o['риск'])}<br>", f"<span class=m>{esc(o['журнал'])}<br>{esc(o['размах'])}", "<br>Фон: " + esc("; ".join(o["слышно"])) if o["слышно"] else "", f"<br>{esc(o['источник'])}, {esc(o['состояние'])}", f"<br>Записано {esc(o['записано'])}" if o.get("записано") else "", "</span>"]
     return "<div class=c>" + "".join(d) + "</div>"
 
 @mm.app.route("/story")
@@ -348,6 +426,7 @@ def story_page():
         if c: b += card(tell(c))
         b += "<h2>Самые выраженные истории</h2>" + ("".join(card(tell(x)) for x in ordered()[:24]) or "<p>Пока нет.</p>")
         s_ = summary(); b += "<h2>Сбываются ли</h2>" + "".join(f"<p><b>{esc(k)}</b>: обещаю {v['обещаю']}, сверено {v['сверено']}" + (f", сбылось {v['сбылось']}" if v["сбылось"] else "") + f". {esc(v['состояние'])}</p>" for k, v in s_.items())
+        q = turned(); b += "<h2>Опасность и повороты</h2>" + "".join(f"<p><b>{esc(k)}</b>: обещаю взлёт {v['обещаю_взлёт']}, обвал {v['обещаю_обвал']}; сверено {v['сверено']}, взлётов {v['взлётов']}, обвалов {v['обвалов']}</p>" for k, v in ladder().items()) + f"<p>Поворотов сверено {q['поворотов']}" + (f", прав в {q['прав']}" if q["прав"] else "") + "</p>"
         if L.get("err"): b += f"<p class=m>Ошибка: {esc(L['err'])}</p>"
     return b
 
@@ -364,7 +443,7 @@ def story_coin():
 @mm.app.route("/story/log")
 def story_log():
     if not ok(): return "forbidden", 403
-    with LOCK: return jsonify({"версия": VERSION, "типы": WHO, "сбываются": summary(), "загадки": puzzles(), "прогнозы": (L.get("log") or [])[-400:]})
+    with LOCK: return jsonify({"версия": VERSION, "типы": WHO, "сбываются": summary(), "опасность": ladder(), "повороты": turned(), "загадки": puzzles(), "прогнозы": (L.get("log") or [])[-400:]})
 
 if ON:
     threading.Thread(target=loop, daemon=True, name="xstory").start()

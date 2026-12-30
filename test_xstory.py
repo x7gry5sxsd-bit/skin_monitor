@@ -70,6 +70,20 @@ class Story(unittest.TestCase):
         self.TK["C40"] = (self.TK["C40"][0], -.01); self.step(); f = self.M.L["now"]["C40"]; self.assertEqual(f["кто"], "платящие шорты"); self.assertEqual(f["фандинг_сутки"], -.02)
     def test_big_miss_is_a_puzzle(self):
         self.step(); G = self.M.L["log"]; c = next(f["c"] for f in G if f["куда"] < 0); TK = dict(self.TK); TK[c] = (TK[c][0] * 3, 0); self.M.settle(TK, G[0]["T"] + 5); z = self.M.puzzles(); self.assertEqual([p["монета"] for p in z], [c]); json.dumps(z)
+    def test_flare_phases(self):
+        f = self.M.flare; q = [.02] * 600; self.assertEqual(f(q)[1:], (0, None)); a, age, ph = f(q + [.1] * 30); self.assertGreater(age, 10); self.assertEqual(ph, "горит"); self.assertEqual(f(q + [.1] * 20 + [.3] * 6)[2], "разгорается"); self.assertEqual(f(q + [.3] * 30 + [.05] * 8)[2], "угасает"); self.assertEqual(f([0.0] * 720)[1], 0)
+    def test_danger_ladder(self):
+        d = self.M.danger; calm = d({"размах": .07, "новых_за_сутки": .35, "толпа": 1.6}); hot = d({"размах": .4, "новых_за_сутки": .97, "толпа": .5, "боль_шортов": .8, "ход7д": 1.5, "рост_ОИ": .6, "возраст_вспышки": 60, "ускорение": .5}); self.assertLess(calm[0], hot[0]); self.assertEqual((calm[1], hot[1]), ("обычная", "высокая")); self.assertTrue(0 < d({})[0] < 1)
+        self.step(); F = self.M.L["now"]; self.assertTrue(all(("опасность" in F[c]) == (F[c]["кто"] == "новички") for c in F))
+    def test_turn_is_recorded_not_rewritten(self):
+        self.step(); M = self.M; G = M.L["log"]; g = next(f for f in G if f["кто"] == "новички"); c, was = g["c"], (g["px"], g["t"], g["куда"]); F = {k: dict(v) for k, v in M.L["now"].items()}; F[c]["кто"] = None; t = g["t"]
+        M.turns(F, self.TK, t + 3600); self.assertNotIn("поворот", g); M.turns(M.L["now"], self.TK, t + 7200); self.assertNotIn("сомнение", g); M.turns(F, self.TK, t + 9000); M.turns(F, self.TK, t + 13000); self.assertIn("никто", g["поворот"]["почему"]); self.assertEqual((g["px"], g["t"], g["куда"]), was)
+        TK = dict(self.TK); TK[c] = (TK[c][0] * 1.2, 0); M.settle(TK, g["T"] + 5); self.assertEqual((g["факт"]["сбылось"], g["поворот"]["прав"]), (0, 1)); self.assertEqual(M.turned()["поворотов"], 1); self.assertIn("Передумал", M.tell(c, t + 14000)["записано"])
+    def test_base_survives_next_record(self):
+        M = self.M; self.step(H + 3000); a = M.L["log"][0]["t"]; M.L["h"] = None; self.step(a - a % 86400 + 86400 + 60); n = sum(f["t"] == a for f in M.L["log"]); M.settle(self.TK, a + 86400 + 60); self.assertEqual(sum(f["t"] == a and f["факт"]["сбылось"] is not None for f in M.L["log"] if "факт" in f), n); json.dumps(M.L["base"])
+    def test_old_base_format(self): self.M.L["base"] = {"t": 5, "px": {}}; self.assertEqual(self.M.bases(), [{"t": 5, "px": {}}]); self.assertIsNone(self.M.market({}, 5))
+    def test_ladder_counts(self):
+        self.M.L["log"] = [{"опасность": "высокая", "факт": {"ход": v}} for v in (.3, -.3, 0)]; self.assertEqual([self.M.ladder()["высокая"][k] for k in ("сверено", "взлётов", "обвалов")], [3, 1, 1])
     def test_pages(self):
         c = self.mm.app.test_client(); self.assertIn("собирается", c.get("/story/brief?t=S").get_data(as_text=True)); self.step()
         for u in ("/story", "/story/brief", "/story/coin", "/story/log"): self.assertEqual(c.get(u).status_code, 403); self.assertEqual(c.get(u + "?t=S").status_code, 200, u)
