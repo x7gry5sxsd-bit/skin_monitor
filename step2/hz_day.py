@@ -2,6 +2,7 @@
 import sys, os; sys.path.insert(0, "step2/minute")
 import numpy as np
 from hist import *                                              # тот же сборщик, что и у минуты
+from feat import cs
 H = (60, 300, 900, 3600)
 if __name__ == "__main__":
     with ProcessPoolExecutor(4) as ex: R = {c: D for c, D in ex.map(one, COINS) if D is not None}
