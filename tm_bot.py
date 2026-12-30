@@ -141,6 +141,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xchart не загрузился")
 try:
+    import xmind  # 🧠 /mind — новый «мозг» рядом со старым: причина → сторона, отдельно размах, запись до исхода и самообучение; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xmind не загрузился")
+try:
     import xreg  # 🗺 /map — карта перевеса: реестр сигналов, ночная охота за вынужденными участниками, размер «было бы так»
 except Exception:
     logging.getLogger("tm").exception("xreg не загрузился")

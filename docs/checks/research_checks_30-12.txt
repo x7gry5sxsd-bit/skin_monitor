@@ -1,0 +1,259 @@
+# ==================== a1 ====================
+# тени: независимость, утечка первой свечи, реестр, стакан
+import json,glob,gzip,numpy as np,collections,time,math
+from scipy import stats
+c=json.load(open('/home/claude/w/rr/brain/cards.json'));S=c['тени']
+R=[x for x in S if x.get('исход') and x['исход']['итог']!='ошибка' and x.get('feat')]
+print('теней',len(S),'с итогом',len(R),'ошибка',sum(1 for x in S if (x.get('исход') or {}).get('итог')=='ошибка'))
+print('период',time.strftime('%d.%m %H:%M',time.gmtime(R[0]['t'])),time.strftime('%d.%m %H:%M',time.gmtime(R[-1]['t'])))
+print(collections.Counter(x['исход']['итог'] for x in R))
+r=np.array([x['исход']['р'] for x in R])*100;t=np.array([x['t'] for x in R]);side=np.array([x['side'] for x in R]);pair=np.array([x['pair'] for x in R])
+hit=np.array(['цель 1' in x['исход']['итог'] for x in R]);stop=np.array([x['исход']['итог']=='стоп' for x in R])
+print('среднее %.3f, sd %.2f, доля лонгов %.2f, пары %s'%(r.mean(),r.std(),(side>0).mean(),collections.Counter(pair)))
+day=t//86400
+for nm,g in (('наивно',np.arange(len(r))),('монета-день',np.array([hash((x['c'],x['t']//86400)) for x in R])),('4 часа',t//14400),('день',day)):
+    G=collections.defaultdict(float)
+    for a,b in zip(r-r.mean(),g): G[b]+=a
+    se=math.sqrt(sum(v*v for v in G.values()))/len(r);k=len(G)
+    print('кластер %-12s k=%d se=%.4f t=%.2f  эфф.n=%.0f'%(nm,k,se,r.mean()/se,(r.std()/se)**2))
+print('по дням, сторона: средний итог и n')
+for d in sorted(set(day)):
+    print(time.strftime('%d.%m',time.gmtime(d*86400)),*['%s %+.2f (%d)'%(n,r[(day==d)&(side==s)].mean(),((day==d)&(side==s)).sum()) if ((day==d)&(side==s)).any() else '-' for n,s in(('лонг',1),('шорт',-1))])
+D=np.array([[r[(day==d)&(side==1)].mean(),r[(day==d)&(side==-1)].mean()] for d in sorted(set(day)) if ((day==d)&(side==1)).sum()>=10 and ((day==d)&(side==-1)).sum()>=10])
+print('корр дневных итогов лонг/шорт',np.corrcoef(D.T)[0,1],len(D))
+# доля дисперсии исхода (цель/стоп) объясняемая днём×сторона
+key=np.array([f'{a}{b}' for a,b in zip(day,side)]);y=r/np.array([x['feat']['R%'] for x in R])
+ssb=sum((key==k).sum()*(y[key==k].mean()-y.mean())**2 for k in set(key));print('R^2 день×сторона по R-кратным: %.3f, случайно ожидаемо %.3f'%(ssb/((y-y.mean())**2).sum(),(len(set(key))-1)/len(y)))
+# утечка: смещение решения внутри 5-мин свечи
+off=t%300;print('\nутечка первой свечи: чем позже решение внутри свечи, тем больше прошлого в проверке')
+Rp=np.array([x['feat']['R%'] for x in R])
+for p in ('P1','P2','P3'):
+    m=pair==p;q=np.quantile(off[m],[0,1/3,2/3,1])
+    print(p,[('%d-%dс n%d цель1 %.0f%% стоп %.0f%% итог %+.2f'%(q[i],q[i+1],((off[m]>=q[i])&(off[m]<=q[i+1])).sum(),100*hit[m][(off[m]>=q[i])&(off[m]<=q[i+1])].mean(),100*stop[m][(off[m]>=q[i])&(off[m]<=q[i+1])].mean(),r[m][(off[m]>=q[i])&(off[m]<=q[i+1])].mean())) for i in range(3)],'спирмен стоп/смещ',np.round(stats.spearmanr(off[m],stop[m]),3))
+# группы
+for g in ('прошла голоса','отсеяна голосами','отсеяна до совета (расчёт)'):
+    m=np.array([x['группа']==g and not x.get('совет_решение') for x in R]);print(g,m.sum(),'%.3f'%r[m].mean(),'цель1 %.1f'%(100*hit[m].mean()))
+sc=np.array([x['сумма'] for x in R],float);print('спирмен сумма голосов ~ итог/R',stats.spearmanr(sc,y),'внутри дня×стороны',np.mean([stats.spearmanr(sc[key==k],y[key==k])[0] for k in set(key) if (key==k).sum()>=20]))
+
+# ==================== a2 ====================
+import json,glob,gzip,numpy as np,collections,time,math
+from scipy import stats
+rng=np.random.default_rng(1)
+c=json.load(open('/home/claude/w/rr/brain/cards.json'));Rg=c['реестр']
+print('РЕЕСТР: t по дням — нормальный порог против честного')
+out=[]
+for k,v in Rg.items():
+    d=[(x['доход']-x['контроль']) for x in v['дни'].values() if x.get('доход') is not None and x['n']]
+    if len(d)<5: continue
+    d=np.array(d);t=d.mean()/(d.std(ddof=1)/math.sqrt(len(d)));p=2*stats.t.sf(abs(t),len(d)-1)
+    # все перестановки знаков
+    n=len(d);sg=np.array([[1 if (i>>j)&1 else -1 for j in range(n)] for i in range(2**n)]);pm=(np.abs((sg*d).mean(1))>=abs(d.mean())-1e-15).mean()
+    out.append((t,k,len(d),p,2*stats.norm.sf(abs(t)),pm,100*d.mean(),sum(x['n'] for x in v['дни'].values())))
+out.sort(key=lambda x:-abs(x[0]));print('признаков',len(out))
+for o in out[:8]: print('t %.2f дней %d n %d сверх %.2f%% p_t %.4f p_норм %.6f p_знаки %.4f | %s'%(o[0],o[2],o[7],o[6],o[3],o[4],o[5],o[1]))
+print('порог Бонферрони по знакам при 9 днях недостижим: мин p =',2/2**9)
+# последовательная связь: дневные окна 24 ч доходов на пересекающихся часах
+F=sorted(glob.glob('/home/claude/w/rr/brain/feed/*/*.json.gz'));tr=[];tot=0;same=0;ex=collections.Counter();N=collections.Counter();price=0
+for f in F:
+    d=json.load(gzip.open(f))
+    for k,m in d['монеты'].items():
+        if 'глубина_1%_тыс' in m:
+            tot+=1;N[k]+=1
+            if abs(m['глубина_1%_тыс']-m['глубина_2%_тыс'])<1e-6: same+=1;ex[k]+=1
+        price+=any(q in m for q in('цена','last','px'))
+print('снимков',len(F),'монето-часов со стаканом',tot,'глубина 1%% = глубина 2%%: %.1f%%'%(100*same/tot),'цена записана в',price)
+print('всегда усечено:',[k for k in N if ex[k]==N[k] and N[k]>100][:30], 'доля монет с усечением>90%%: %.2f'%np.mean([ex[k]/N[k]>.9 for k in N if N[k]>50]))
+ts=[json.load(gzip.open(f))['_t'] for f in F[:3]+F[-3:]];print([time.strftime('%d %H:%M',time.gmtime(t)) for t in ts])
+
+# ==================== a3 ====================
+# библиотека случаев: издержки как барьер, предсказуемость цели, размаха и стороны; kNN «математик» вне выборки
+import json,numpy as np,math,time,collections
+from scipy import stats
+from sklearn.linear_model import LogisticRegression
+from sklearn.ensemble import HistGradientBoostingClassifier,HistGradientBoostingRegressor
+from sklearn.metrics import roc_auc_score
+L=json.load(open('/home/claude/w/rr/smclib/lib.json'));C=L['cols'];ix={c:i for i,c in enumerate(C)};rows=L['rows']
+P=np.array([r[0] for r in rows]);A=np.array([[float(x) if x is not None else np.nan for x in r[1:16]] for r in rows]);g=lambda k:A[:,ix[k]-1]
+coin=np.array([r[16] for r in rows]);t=g('t');day=t//86400
+print(len(rows),{p:((P==p).sum(),time.strftime('%d.%m.%y',time.gmtime(t[P==p].min())),time.strftime('%d.%m.%y',time.gmtime(t[P==p].max()))) for p in('P1','P2','P3')})
+for p in('P1','P2','P3'):
+    m=P==p;R=g('R%')[m];h=g('ц1')[m];q=g('ц1R')[m];net=g('итог%')[m]
+    rw=1/(1+q)
+    print(p,'медиана R%% %.2f'%np.median(R),'цель1 факт %.2f%%'%(100*h.mean()),'случайное блуждание %.2f%%'%(100*rw.mean()),'итог %.3f до издержек(+0.2) %.3f'%(net.mean(),net.mean()+.2),'издержки в R: %.2f'%np.mean(.2/R))
+    G=collections.defaultdict(float)
+    for a,b in zip(net+.2-(net+.2).mean(),day[m]):G[b]+=a
+    print('   t(валовый итог, дни)=%.2f'%((net+.2).mean()/(math.sqrt(sum(v*v for v in G.values()))/m.sum())))
+    for a,b in((0,.5),(.5,1),(1,2),(2,4),(4,9)):
+        k=(R>=a)&(R<b)
+        if k.sum()>150: print('   R %.1f-%.1f%%: n %d итог %.3f валовый %.3f  цель1 %.1f%% vs СБ %.1f%%'%(a,b,k.sum(),net[k].mean(),net[k].mean()+.2,100*h[k].mean(),100*rw[k].mean()))
+# предсказуемость вне выборки: 70/30 по времени
+F=['сторона','тренд','зона','R%','ц1R','ц2R','вол%','ход24%','btc24%','час'];X=np.column_stack([g(k) for k in F])
+FK=["тренд","зона","R%","ц1R","ц2R","вол%","ход24%","btc24%"];FW=np.array([1,1,1,1.5,.5,1,1,1.]);XK=np.column_stack([g(k) for k in FK])
+rng=np.random.default_rng(0)
+for p in('P1','P2','P3'):
+    m=np.where(P==p)[0];m=m[np.argsort(t[m])];n=len(m);cut=t[m[int(.7*n)]];hold={'P1':72,'P2':24,'P3':8}[p]*3600
+    tr=m[t[m]<cut-hold];te=m[t[m]>=cut]
+    y=g('ц1');rw=1/(1+g('ц1R'))
+    gb=HistGradientBoostingClassifier(max_iter=120,learning_rate=.04,max_leaf_nodes=8,min_samples_leaf=200,l2_regularization=5).fit(X[tr],y[tr]);pr=gb.predict_proba(X[te])[:,1]
+    # kNN как в мозге
+    S=rng.choice(te,min(1500,len(te)),replace=False);pk=np.zeros(len(S));ek=np.zeros(len(S))
+    for i,s in enumerate(S):
+        sel=tr[g('сторона')[tr]==g('сторона')[s]];Q=XK[sel];mu,sd=np.nanmean(Q,0),np.nanstd(Q,0)+1e-9
+        D=np.nansum((((Q-mu)/sd-(XK[s]-mu)/sd)*FW)**2,1);k=np.argpartition(D,60)[:60];pk[i]=y[sel[k]].mean();ek[i]=g('итог%')[sel[k]].mean()
+    b=lambda a,q:np.mean((a-q)**2)
+    base=y[tr].mean()
+    print(p,'обучение',len(tr),'проверка',len(te),'| цель1: GB AUC %.3f'%roc_auc_score(y[te],pr),'формула СБ AUC %.3f'%roc_auc_score(y[te],rw[te]),
+      '| Брайер-навык к СБ-формуле: GB %.4f'%(1-b(y[te],pr)/b(y[te],rw[te])),'kNN %.4f'%(1-b(y[S],pk)/b(y[S],rw[S])),'(константа %.4f)'%(1-b(y[te],base)/b(y[te],rw[te])),'kNN: спирмен прогноз итога~факт %.3f p %.2f'%stats.spearmanr(ek,g('итог%')[S]))
+    # верхняя десятая по прогнозу
+    ngr=HistGradientBoostingRegressor(max_iter=120,learning_rate=.04,max_leaf_nodes=8,min_samples_leaf=200,l2_regularization=5).fit(X[tr],g('итог%')[tr]);e=ngr.predict(X[te]);q=np.quantile(e,.9)
+    print('    верхние 10%% по прогнозу итога: %.3f%% (n %d), остальные %.3f%%'%(g('итог%')[te][e>=q].mean(),(e>=q).sum(),g('итог%')[te][e<q].mean()))
+    # размах: |итог| в % — предсказуем?
+    r=np.abs(g('итог%')+.2);ok=stats.spearmanr(g('вол%')[te],r[te]);print('    |ход сделки| ~ волатильность до входа: спирмен %.2f'%ok[0])
+
+# ==================== a4 ====================
+# сделки ТОЛПА-1 (180 дней Gate): общий фактор, размах против стороны; корейские сделки с поправкой на рынок
+import json,numpy as np,collections,time,math,datetime as dt
+from scipy import stats
+T=[json.loads(l) for l in open('/home/claude/w/rr/crowd/02_trades.jsonl')]
+print(len(T),collections.Counter(x['code'] for x in T).most_common(30),collections.Counter((x['H'],x['lag']) for x in T))
+print(time.strftime('%d.%m.%y',time.gmtime(min(x['t'] for x in T))),time.strftime('%d.%m.%y',time.gmtime(max(x['t'] for x in T))))
+# рынок: r - x = средний итог случайной сделки той же стороны, того же дня/горизонта
+B=collections.defaultdict(list)
+for x in T: B[(x['side'],x['H'],int(x['t']//86400))].append(x['r']-x['x'])
+base={k:np.mean(v) for k,v in B.items()};print('базы согласованы: макс разброс',max(np.ptp(v) for v in B.values()))
+for s in(1,-1):
+    for H in(4,24,72):
+        v=[base[k] for k in base if k[0]==s and k[1]==H]
+        if v: print('случайная сделка',{1:'лонг',-1:'шорт'}[s],H,'ч: среднее %.2f%%, дней %d'%(100*np.mean(v),len(v)))
+J=json.load(open('/home/claude/w/rr/take/02_trades.json'));print({k:len(v) for k,v in J.items()})
+def ts(s): return dt.datetime.strptime(s,'%Y-%m-%d %H:%M').replace(tzinfo=dt.timezone.utc).timestamp()
+def clt(x,g):
+    x=np.array(x);G=collections.defaultdict(float)
+    for a,b in zip(x-x.mean(),g): G[b]+=a
+    k=len(G);return x.mean()/(math.sqrt(sum(v*v for v in G.values())*k/(k-1))/len(x)),k
+for nm,H in(('памп',72),('переплата',24),('переплата_+1ч',24)):
+    if nm not in J: continue
+    d=sorted((ts(x['t']),x['база']) for x in J[nm]);a=np.array([q[1] for q in d]);tt=np.array([q[0] for q in d])
+    wk=(tt//(7*86400)).astype(int);dy=(tt//86400).astype(int)
+    print('\n',nm,'n',len(a),time.strftime('%d.%m.%y',time.gmtime(tt[0])),time.strftime('%d.%m.%y',time.gmtime(tt[-1])),'ср %.2f мед %.2f'%(a.mean(),np.median(a)),'t нед %.2f (%d)'%clt(a,wk),'t дни %.2f (%d)'%clt(a,dy))
+    m=np.array([(-1,H,int(q)) in base for q in dy]);adj=np.array([a[i]-100*base[(-1,H,int(dy[i]))] for i in np.where(m)[0]])
+    if m.sum()>20: print('  в окне с базой: n %d сырой %.2f случайный шорт %.2f СВЕРХ %.2f'%(m.sum(),a[m].mean(),a[m].mean()-adj.mean(),adj.mean()),'t нед %.2f (%d)'%clt(adj,wk[m]))
+    s=np.sort(a);print('  без 5%% лучших %.2f; без 5%% худших %.2f; худшие 1%% %.1f'%(s[:int(.95*len(s))].mean(),s[int(.05*len(s)):].mean(),np.quantile(a,.01)))
+    # скученность: число сигналов в те же сутки
+    cnt=collections.Counter(dy);k=np.array([cnt[q] for q in dy]);qq=np.quantile(k,[0,1/3,2/3,1]);print('  по числу сигналов в сутки:',[('%d-%d'%(qq[i],qq[i+1]),int(((k>=qq[i])&(k<=qq[i+1])).sum()),round(a[(k>=qq[i])&(k<=qq[i+1])].mean(),2)) for i in range(3)],'спирмен дневн. средн.',np.round(stats.spearmanr([cnt[q] for q in sorted(cnt)],[a[dy==q].mean() for q in sorted(cnt)]),3))
+    h=len(a)//2;print('  половины %.2f / %.2f; тренд по времени спирмен %.3f p %.2f'%(a[:h].mean(),a[h:].mean(),*stats.spearmanr(tt,a)))
+# размах против стороны: контроль
+code=collections.Counter(x['code'] for x in T)
+R=[x for x in T if x['H']==24 and x['lag']==0]
+c=collections.defaultdict(list)
+for x in R:
+    if not x['stop']: c[x['c']].append((x['t'],x['side']*(x['r'])))
+pa=[];
+for k,v in c.items():
+    v.sort();last=None
+    for i in range(1,len(v)):
+        if 86400<=v[i][0]-v[i-1][0]<=4*86400: pa.append((v[i-1][1],v[i][1],v[i][0]))
+pa=np.array(pa);print('\nпары той же монеты через 1-4 дня n',len(pa),'спирмен |ход|: %.3f'%stats.spearmanr(abs(pa[:,0]),abs(pa[:,1]))[0],'знак хода: %.3f'%stats.spearmanr(pa[:,0],pa[:,1])[0])
+
+# ==================== a5 ====================
+import json,glob,gzip,numpy as np,collections,time,math
+from scipy import stats
+from sklearn.ensemble import HistGradientBoostingRegressor
+# A. верхняя десятая P1: настоящая находка или рынок/малое число дней?
+L=json.load(open('/home/claude/w/rr/smclib/lib.json'));C=L['cols'];ix={c:i for i,c in enumerate(C)}
+rows=[r for r in L['rows'] if r[0]=='P1'];rows.sort(key=lambda r:r[ix['t']])
+F=['сторона','тренд','зона','R%','ц1R','ц2R','вол%','ход24%','btc24%','час'];X=np.array([[np.nan if r[ix[k]] is None else r[ix[k]] for k in F] for r in rows],float)
+y=np.array([r[ix['итог%']] for r in rows]);t=np.array([r[ix['t']] for r in rows]);cut=t[int(.7*len(t))];tr=t<cut-72*3600;te=t>=cut
+def ct(x,g):
+    G=collections.defaultdict(float)
+    for a,b in zip(x-x.mean(),g):G[b]+=a
+    k=len(G);return x.mean()/(math.sqrt(sum(v*v for v in G.values())*k/(k-1))/len(x)),k
+print('P1 верхние 10%: разные настройки модели (зерно, листья)')
+for lv,ms in((8,200),(4,400),(16,100)):
+  for q in(.8,.9,.95):
+    m=HistGradientBoostingRegressor(max_iter=120,learning_rate=.04,max_leaf_nodes=lv,min_samples_leaf=ms,l2_regularization=5).fit(X[tr],y[tr]);e=m.predict(X[te]);k=e>=np.quantile(e,q);d=(t[te]//86400).astype(int)
+    a=y[te][k];print(lv,ms,q,'n',k.sum(),'ср %.3f'%a.mean(),'t дни %.2f (%d)'%ct(a,d[k]),'шортов %.2f'%(X[te][k][:,0]<0).mean(),'медиана %.2f'%np.median(a),'btc24 %.1f'%X[te][k][:,8].mean(), 'половины %.2f %.2f'%(a[:len(a)//2].mean(),a[len(a)//2:].mean()))
+# скользящая проверка: 6 окон
+print('скользящие окна (обучение на прошлом, проверка следующего месяца):')
+edges=np.linspace(t[0]+150*86400,t[-1],8)
+for a,b in zip(edges[:-1],edges[1:]):
+    tr=t<a-72*3600;te=(t>=a)&(t<b);m=HistGradientBoostingRegressor(max_iter=120,learning_rate=.04,max_leaf_nodes=8,min_samples_leaf=200,l2_regularization=5).fit(X[tr],y[tr]);e=m.predict(X[te]);k=e>=np.quantile(e,.9);print(time.strftime('%d.%m',time.gmtime(a)),'верх %.2f (%d) остальные %.2f'%(y[te][k].mean(),k.sum(),y[te][~k].mean()),'спирмен %.3f'%stats.spearmanr(e,y[te])[0])
+
+# ==================== a6 ====================
+# случай-контроль: что видно за час до начала сильного движения (запись вперёд 10 дней)
+import json,glob,gzip,numpy as np,collections,time,math
+from scipy import stats
+c=json.load(open('/home/claude/w/rr/brain/cards.json'))
+SN={}
+for f in sorted(glob.glob('/home/claude/w/rr/brain/feed/*/*.json.gz')):
+    d=json.load(gzip.open(f));SN[(int(d['_t'])//3600+1)*3600]=d['монеты']
+mv={}
+for r in c['разборы']:
+    for m in r.get('движения') or []: mv[(m['c'],m['side'],m['начало'])]=m
+print('движений',len(mv),'вверх',sum(k[1]>0 for k in mv),'видел эксперт',sum(m['эксперт'].startswith('видел') for m in mv.values()),collections.Counter(m['эксперт'][:40] for m in mv.values()).most_common(4))
+print('доля хода в первый час медиана',np.median([m['признаки']['доля_хода_в_первый_час_%'] for m in mv.values()]),'часов до пика',np.median([m['часов'] for m in mv.values()]))
+print('начало по часам: уникальных часов',len({k[2] for k in mv}),collections.Counter(time.strftime('%d %H',time.gmtime(k[2])) for k in mv).most_common(8))
+feats=['спред_бп','глубина_1%_тыс','глубина_1%_к_обороту_‰','перекос_1%','перекос_2%','стена_покупки_доля','стена_продажи_доля','тейкер_перекос_1ч','крупных_сделок_1ч','крупные_перекос_1ч','премия_марк_индекс_бп','базис_перп_спот_бп','доля_спота_в_обороте','фандинг_прогноз_%','HL_против_Gate_бп','HL_оборот_к_Gate','DEX_покупки_продажи_1ч','DEX_оборот_1ч_к_суткам','оборот_сутки_млн','упоминаний_1ч','xnews_1ч']
+ab=['перекос_2%','тейкер_перекос_1ч','премия_марк_индекс_бп','базис_перп_спот_бп','фандинг_прогноз_%','HL_против_Gate_бп','крупные_перекос_1ч']
+def val(H,c,f):
+    M=SN.get(H,{}).get(c)
+    if M is None: return None
+    if f.startswith('|'): v=M.get(f[1:]);return None if v is None else abs(v)
+    if f.startswith('Δ'):
+        a=M.get(f[2:]);o=(SN.get(H-6*3600,{}).get(c) or {}).get(f[2:])
+        return None if not a or not o or a<=0 or o<=0 else math.log(a/o)
+    return M.get(f)
+FF=feats+['|'+x for x in ab]+['Δ:глубина_1%_тыс','Δ:спред_бп','Δ:оборот_сутки_млн','Δ:крупных_сделок_1ч']
+def auc(sel,f):
+    pr=[]
+    for (co,s,H) in sel:
+        v=val(H,co,f)
+        if v is None: continue
+        o=[val(H,q,f) for q in SN[H] if q!=co and (q,1,H) not in mv and (q,-1,H) not in mv];o=np.array([x for x in o if x is not None])
+        if len(o)<20: continue
+        pr.append(((o<v).mean()+.5*(o==v).mean()))
+    return np.array(pr)
+up=[k for k in mv if k[1]>0 and k[2] in SN];dn=[k for k in mv if k[1]<0 and k[2] in SN];print('со снимком',len(up),len(dn))
+out=[]
+for f in FF:
+    a,b=auc(up,f),auc(dn,f)
+    if len(a)<10 or len(b)<6: continue
+    al=np.concatenate([a,b]);z=(al.mean()-.5)/(al.std(ddof=1)/math.sqrt(len(al)));zs=(a.mean()-b.mean())/math.sqrt(a.var(ddof=1)/len(a)+b.var(ddof=1)/len(b));out.append((f,len(a),len(b),a.mean(),b.mean(),al.mean(),z,zs))
+print('признак | n↑ n↓ | AUC вверх, вниз | РАЗМАХ AUC z | СТОРОНА z')
+for o in sorted(out,key=lambda o:-abs(o[6])): print('%-28s %3d %3d  %.2f %.2f | %.2f z%+.1f | z%+.1f'%o)
+print('проверок',len(out),'ожидаемый максимум |z| при случайности %.1f'%stats.norm.isf(.5/len(out)))
+
+# ==================== a7 ====================
+import json,glob,gzip,numpy as np,collections,time,math
+from scipy import stats
+rng=np.random.default_rng(3)
+L=json.load(open('/home/claude/w/rr/smclib/lib.json'));C=L['cols'];ix={c:i for i,c in enumerate(C)}
+rows=L['rows'];P=np.array([r[0] for r in rows]);g=lambda k:np.array([np.nan if r[ix[k]] is None else r[ix[k]] for r in rows],float)
+t=g('t');m24=g('ход24%') ;y=g('итог%')+.2;R=g('R%');side=g('сторона')
+# для P2/P3 'ход24%' = 24 свечи входного ТФ (6 ч / 2 ч), для P1 — сутки. Ребаланс считает СУТОЧНЫЙ ход -> только P1 честен
+h=((t%86400)//3600).astype(int)
+def ct(x,g):
+    G=collections.defaultdict(float)
+    for a,b in zip(x-x.mean(),g):G[b]+=a
+    k=len(G);return x.mean()/(math.sqrt(sum(v*v for v in G.values())*k/(k-1))/len(x)) if k>2 else np.nan
+print('пробный тест 16:00 UTC, P1 (вход 1ч, суточный ход известен), валовый итог в R')
+z=y/R
+for nm,cond in(('по суточному ходу (>+3%)',m24>3),('против суточного хода (<-3%)',m24<-3)):
+    a=(P=='P1')&cond;row=[]
+    for q in range(24):
+        k=a&(h==q);row.append((q,k.sum(),z[k].mean(),ct(z[k],(t[k]//86400).astype(int))))
+    r=np.array([x[2] for x in row]);print(nm,'все часы %.3f R'%z[a].mean(),{q:(int(n),round(m,3),round(tt,1)) for q,n,m,tt in row if q in(14,15,16,17,18)},'место 16-го часа среди 24: %d, 15-го: %d'%((r>=r[16]).sum(),(r>=r[15]).sum()))
+# глубина: сколько NAV нужно, чтобы ребаланс был заметен
+D=collections.defaultdict(list);V=collections.defaultdict(list)
+for f in glob.glob('/home/claude/w/rr/brain/feed/*/*.json.gz'):
+    for c,m in json.load(gzip.open(f))['монеты'].items():
+        if m.get('глубина_1%_тыс'):D[c].append(m['глубина_1%_тыс']);V[c].append(m.get('оборот_сутки_млн',np.nan))
+d={c:np.median(v) for c,v in D.items() if len(v)>60};v={c:np.nanmedian(V[c]) for c in d}
+o=sorted(d,key=lambda c:-v[c]);print('монет',len(d));
+for a,b in((0,10),(10,30),(30,60),(60,len(o))):
+    s=o[a:b];md=np.median([d[c] for c in s]);print('по обороту %d-%d: медиана оборота $%.0f млн, видимая глубина ±1%% (обе стороны, 50 уровней) $%.0f тыс.; NAV 3L+3S (поровну), при котором ребаланс после суток с ходом 5%% = одной стороне глубины 1%%: $%.0f тыс.'%(a,b,np.median([v[c] for c in s]),md,md/2/(.05*(6+12)/2)))
+# порог точности при издержках 0,2% и симметричном барьере B: p=0.5+c/(2B)
+print('нужная точность стороны при барьере ±B: ',{B:round(50+100*.2/(2*B),1) for B in(.5,1,2,3,5,10)})
+# сколько независимых сделок нужно, чтобы отличить p от 50% при t=2 и t=4
+for p in(.52,.55,.6): print(p,'t=2:',round((2/(2*(p-.5)))**2),'t=4,06:',round((4.06/(2*(p-.5)))**2))
+
