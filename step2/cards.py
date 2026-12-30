@@ -8,6 +8,7 @@ class App:
 fl = types.ModuleType("flask"); fl.request = None; fl.jsonify = lambda *a, **k: None; sys.modules["flask"] = fl
 mm = types.ModuleType("mm_scanner"); mm.app = App(); mm.STATS_TOKEN = ""; sys.modules["mm_scanner"] = mm; sys.modules["xpaper"] = types.ModuleType("xpaper")
 sp = importlib.util.spec_from_file_location("xmind", "step2/xmind_copy.py"); M = importlib.util.module_from_spec(sp); sp.loader.exec_module(M)
+os.environ["XMN_ON"] = "0"; sp2 = importlib.util.spec_from_file_location("xminute", "step2/xminute_copy.py"); MN = importlib.util.module_from_spec(sp2); sp2.loader.exec_module(MN); sys.modules["xminute"] = MN
 D = 14; T1 = int(time.time())//3600*3600; T0 = T1 - (D+31)*86400; ts_ = [x["name"][:-5] for x in contracts()]
 tk = {x["contract"][:-5]: float(x.get("volume_24h_quote") or 0) for x in get(f"{G}/futures/usdt/tickers") if x["contract"].endswith("_USDT")}; cs = sorted(c for c in ts_ if tk.get(c, 0) >= 3e5)
 K = dict(zip(cs, pmap(lambda c: gcandles(c+"_USDT", "1h", T0, T1), cs, 8))); K = {c: v for c, v in K.items() if v and len(v) > 40}; print("монет Gate", len(K))
@@ -91,7 +92,7 @@ for now in range(T1-D*86400, T1+1, 3600):
     M.step(now, PX, C, barrier_on=False)
 now = T1; L = M.L; G_ = L["log"]; print("\nзаписано прогнозов", len(G_), "сверено", sum(bool(f.get("факт")) for f in G_), "отменено", sum(bool(f.get("отмена")) for f in G_)); M.time.time = lambda: T1+1
 print(M.brief()); print("\nразборы:", json.dumps(M.lessons(), ensure_ascii=False, indent=1)); print("пропущенные взрывы:", json.dumps(M.missed(), ensure_ascii=False)[:3000]); print("размах по дням:", L.get("cover"))
-A = M.active(now); print("\nКАРТОЧКИ")
+MN.L.update(log=[], loaded=1); MN.L["next"] = MN.upcoming(MN.contracts(), time.time()); MN.time.time = time.time; print("ближайшие выплаты:", {c: (x["ставка"], M.lt(x["T"])) for c, x in list(MN.L["next"].items())[:15]}); print("ЗАГАДКИ:", json.dumps(M.puzzles(20), ensure_ascii=False)[:5000]); A = M.active(now); print("\nКАРТОЧКИ")
 for f in sorted((v[0] for v in A.values()), key=lambda f: (f["оплачено"] == "оплачено", not f.get("главный"), -f["p"]))[:12]: print(json.dumps(M.answer(f["c"], now, A), ensure_ascii=False, indent=1))
 for c in ("BTC", "ETH", "SOL"): print(json.dumps(M.answer(c, now, A), ensure_ascii=False))
 out("cards", "log", G_)
