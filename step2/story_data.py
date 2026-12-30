@@ -1,7 +1,7 @@
 """Двухлетняя часовая история фьючерсов Binance из открытого архива. Кусок i из n: story_data.py i n"""
 from lib import *
 import re
-i, n = int(sys.argv[1]), int(sys.argv[2]); V = "https://data.binance.vision/data/futures/um"; T0 = ts(2025, 1, 1); T1 = ts(2026, 12, 30); N = (T1-T0)//3600
+i, n = int(sys.argv[1]), int(sys.argv[2]); V = "https://data.binance.vision/data/futures/um"; Y0, Y1 = int(os.environ.get("Y0", 2025)), int(os.environ.get("Y1", 2026)); T0 = ts(Y0, 1, 1); T1 = ts(2026, 12, 30) if Y1 == 2026 else ts(Y1+1, 1, 1); N = (T1-T0)//3600
 S.mount("https://", requests.adapters.HTTPAdapter(pool_connections=64, pool_maxsize=64))
 O = json.load(gzip.open("step2/out/dl_text/text.json.gz", "rt")); G_ = get(f"{G}/futures/usdt/contracts") or []; tf = {x["name"][:-5] for x in G_ if x.get("contract_type")}
 sy = sorted(s for s in O["bn_fut_symbols"] if s.endswith("USDT") and s[:-4] not in tf); sy = sy[i::n]; print("монет в куске", len(sy), flush=True)
@@ -14,11 +14,11 @@ def z(u):
             if r.status_code in (403, 404): return None
         except Exception: pass
         time.sleep(1+k)
-MO = [f"{y}-{m:02d}" for y in (2025, 2026) for m in range(1, 13)]; DD = [f"2026-12-{d:02d}" for d in range(1, 30)]; ALL = [day(T0+86400*k) for k in range((T1-T0)//86400)]
+MO = [f"{y}-{m:02d}" for y in range(Y0, Y1+1) for m in range(1, 13)]; DD = [f"2026-12-{d:02d}" for d in range(1, 30)] if Y1 == 2026 else []; ALL = [day(T0+86400*k) for k in range((T1-T0)//86400)]
 F = ("o", "h", "l", "c", "q", "n", "tb", "oi", "lsr", "top", "prem")
 def one(s):
     A = {k: np.full(N, np.nan, np.float32) for k in F}; ok = 0
-    for per, L in (("monthly", MO[:-1]), ("daily", DD)):
+    for per, L in (("monthly", MO[:-1] if Y1 == 2026 else MO), ("daily", DD)):
         for d in L:
             for kind, cols in (("klines", (("o", 1), ("h", 2), ("l", 3), ("c", 4), ("q", 7), ("n", 8), ("tb", 10))), ("premiumIndexKlines", (("prem", 4),))):
                 x = z(f"{V}/{per}/{kind}/{s}/1h/{s}-1h-{d}.zip")

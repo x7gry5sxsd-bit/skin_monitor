@@ -1,0 +1,21 @@
+# История вместо голосов (30.12.2026): сбор открытого архива Binance. Только ветка claude/step2-causes, без ключей и сделок.
+name: story-old
+on:
+  push:
+    branches: [claude/step2-causes]
+    paths: ["step2/STORY_OLD"]
+jobs:
+  part:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix: {i: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy
+      - run: Y0=2023 Y1=2024 python -u step2/story_data.py ${{ matrix.i }} 14
+      - uses: actions/upload-artifact@v4
+        with: {name: "old-${{ matrix.i }}", path: data/*.npz, retention-days: 14}
