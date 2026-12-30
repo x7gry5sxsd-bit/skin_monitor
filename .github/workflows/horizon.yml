@@ -1,0 +1,43 @@
+name: horizon
+# История минуты: бесплатные дни Tardis → признаки → обучение → одна проверка. Только ветка claude/step2-causes. Без ключей.
+on:
+  push:
+    branches: [claude/step2-causes]
+    paths: ["step2/HZ"]
+permissions:
+  contents: write
+jobs:
+  day:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 14
+      matrix:
+        ym: ["2025-01", "2025-02", "2025-03", "2025-04", "2025-05", "2025-06", "2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]
+        set: ["liq", "thin"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy pandas
+      - run: python -u step2/hz_day.py ${{ matrix.ym }} ${{ matrix.set }}
+      - uses: actions/upload-artifact@v4
+        with: {name: "day-${{ matrix.ym }}-${{ matrix.set }}", path: out/*.npz, retention-days: 3}
+  train:
+    needs: day
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy pandas scikit-learn==1.10.0 joblib
+      - uses: actions/download-artifact@v4
+        with: {path: data, pattern: "day-*"}
+      - run: mkdir -p step2/out/hz_fit && python -u step2/hz_fit.py 2>&1 | tee step2/out/hz_fit/log.txt
+      - run: |
+          git config user.name research-bot; git config user.email research-bot@users.noreply.github.com
+          git add step2/out/hz_fit; git commit -qm "горизонты: результат"
+          for i in 1 2 3 4 5; do git pull -q --rebase origin claude/step2-causes && git push -q origin HEAD:claude/step2-causes && break; sleep 5; done
