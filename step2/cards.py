@@ -80,7 +80,7 @@ def fr(c, a, b):
 M.fund24 = lambda c, now: fr(c, now-86400, now); M.fund_between = fr
 full = {c: {"t": array("q", sorted(v)), "c": array("d", [v[t][3] for t in sorted(v)]), "v": array("d", [v[t][4] for t in sorted(v)])} for c, v in K.items()}
 for n in ("xupbit", "xbdl", "xreg", "xdelist", "xfree"): m = types.ModuleType(n); m.L = {}; sys.modules[n] = m
-M.L.update(log=[], loaded=1); import bisect
+M.L.update(log=[], loaded=1); M.ON = True; import bisect
 for now in range(T1-D*86400, T1+1, 3600):
     C, PX = {}, {}
     for c, d in full.items():
