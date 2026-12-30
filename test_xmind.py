@@ -181,5 +181,21 @@ class Mind(unittest.TestCase):
         self.prem(); self.step(); self.M.save(); js = self.xp.db[-1][0]; M2, _, x2 = load(); x2.q = lambda q, a=None, fetch=False: [(js,)]; M2.xpaper = x2; M2.load(); self.assertEqual(M2.L["log"], json.loads(js)["log"])
 
 
+    def life_mod(self, H, done):
+        M = self.M; self.xu["done"] = done; M.hourly = lambda c, a, b: [x for x in H if a <= x[0] <= b]; return M
+
+    def test_life_early_exit_and_stop(self):
+        t = NOW - 200 * 3600; H = [(t + i * 3600, 100 - i * .2 + .5, 100 - i * .2) for i in range(-1, 200)]                # цена плавно падает
+        rec = {"coin": "AAA", "mode": "live", "kind": "listing", "t": t, "t_close": t + 9 * 3600, "px": 100, "exit": 92, "pnl": 24, "outcome": "закрыта владельцем на Gate"}
+        M = self.life_mod(H, [rec, dict(rec, coin="P", kind="pump"), dict(rec, coin="B", mode="paper"), dict(rec, coin="N", t=NOW - 3600)]); self.assertEqual(M.life_step(NOW), 1); self.assertEqual(M.life_step(NOW), 0)
+        v, z = M.life(); self.assertEqual([x["монета"] for x in v], ["AAA"]); self.assertAlmostEqual(v[0]["правило_%"], 33.4, delta=.3); self.assertEqual(v[0]["жизнь_%"], 8.0); self.assertEqual(z["закрыто_раньше"], 1); self.assertLess(z["ранний_выход_дал_пп"], -20); self.assertIn("отдало", M.life_words(z))
+        up = [(t + i * 3600, 100 + i, 100 + i) for i in range(-1, 200)]; self.assertAlmostEqual(M.path_rule(up, t, 100)[0], -.29); self.assertEqual(M.path_rule(up, t, 100)[1], "стоп"); self.assertIsNone(M.path_rule(H[:50], t, 100))
+        c = self.mm.app.test_client(); self.assertEqual(c.get("/mind/life").status_code, 403); self.assertEqual(c.get("/mind/life?t=S").get_json()["свод"]["сделок"], 1); json.dumps(M.L["life"])
+        self.step(); self.assertIn("ЖИЗНЬ ПРОТИВ ПРАВИЛА", M.brief()); self.assertIn("жизнь против правила", c.get("/mind?t=S").get_data(as_text=True))
+
+    def test_life_waits_and_survives_no_data(self):
+        t = NOW - 170 * 3600; M = self.life_mod([], [{"coin": "AAA", "mode": "live", "t": t, "t_close": t + 60, "px": 1, "exit": 1, "pnl": 0, "outcome": "время"}]); self.assertEqual(M.life_step(NOW), 0); self.assertEqual(M.life_step(NOW + 5 * 86400), 1); self.assertIsNone(M.life()[1])
+
+
 if __name__ == "__main__":
     unittest.main()
