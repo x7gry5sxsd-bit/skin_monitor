@@ -75,8 +75,8 @@ async def clock():
         mid = lambda c, j: (D[c]["bid"][j] + D[c]["ask"][j]) / 2
         while pend and pend[0][0] + 61 <= i:                                      # сверка
             j, c, x, pr, fs = pend.popleft(); a, b = mid(c, j + 1), mid(c, j + 61)
-            if not (a > 0 and b > 0): continue
-            y = math.log(b / a); sy = (y > 0) - (y < 0); mom = (x[10] > 0) - (x[10] < 0); im = (x[0] > 0) - (x[0] < 0); FEAT.append((T0 + j, c, pr if pr is not None else (0, 0, 0), x, y))
+            if not (a > 0 and b > 0) or not np.isfinite(x[0]): continue
+            y = math.log(b / a); sy, mom, im = (int(v > 0) - int(v < 0) for v in (y, float(x[10]), float(x[0]))); FEAT.append((T0 + j, c, pr if pr is not None else (0, 0, 0), x, y))
             if pr is not None and sy:                                             # учёба на каждой сверке, а не только на громких прогнозах
                 f = corr(x); f[0] = math.log(max(pr[2], 1e-4) / max(pr[0], 1e-4)); z = 1 / (1 + math.exp(-max(-20, min(20, float(np.dot(ST["w"], f)))))); ST["w"] = [w + .002 * ((sy > 0) - z) * q for w, q in zip(ST["w"], f)]
             for who, s, p in fs:
@@ -105,7 +105,7 @@ async def clock():
                     pend.append((i, c, x, None if pr is None else tuple(float(v) for v in pr), fs))
                 if i % 60 == 0 and len(ST["conf_b"]) >= 1000: seen["thb"] = float(np.quantile(ST["conf_b"][-5000:], .995))
         if i % 300 == 299: print("пульс", i, dict(cnt), "задержка мс, медиана %.0f, 95%% %.0f" % (np.median(lag or [0]), np.quantile(lag or [0], .95)), {k: (v["n"], round(100 * v["верно"] / v["n"], 1)) for k, v in ST["сверено"].items()}, flush=True)
-        if time.time() - last_push > 900: last_push = time.time(); save(); await asyncio.to_thread(push); await asyncio.to_thread(load_model)
+        if time.time() - last_push > 600: last_push = time.time(); save(); await asyncio.to_thread(push); await asyncio.to_thread(load_model)
     save()
 async def main():
     global T0, ST
@@ -116,4 +116,5 @@ async def main():
     ts.append(asyncio.create_task(loop("okx", "wss://ws.okx.com:443/ws/v5/public", [{"op": "subscribe", "args": [{"channel": "trades", "instId": c + "-USDT-SWAP"} for c in CO if c in okx]}], on_okx))); ts.append(asyncio.create_task(loop("binance", "wss://data-stream.binance.vision/stream?streams=" + "/".join(c.lower() + "usdt@trade" for c in CO if c in bn), [], on_bn)))
     await clock()
     for t in ts: t.cancel()
+if __name__ != "__main__": raise SystemExit
 asyncio.run(main()); push(); print("итог", {k: v for k, v in ST["сверено"].items()}, dict(cnt), flush=True)
