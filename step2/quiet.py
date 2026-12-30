@@ -32,7 +32,7 @@ def se_p(w, g):
     for a, q in zip(np.asarray(w, float)-p, g): d[q] += a
     k = len(d); return math.sqrt(sum(v*v for v in d.values())*k/(k-1))/len(w)
 for nm in dict.fromkeys(e[0] for e in E):
-    e = [x for x in E if x[0] == nm]; big = [x[6]/math.sqrt(3) > MS[(x[2]-T0)//3600] if 0 <= (x[2]-T0)//3600 < N else None for x in e]; md = np.median([x[2] for x in e])
+    e = [x for x in E if x[0] == nm]; big = [bool(x[6]/math.sqrt(3) > MS[(x[2]-T0)//3600]) if 0 <= (x[2]-T0)//3600 < N else None for x in e]; md = np.median([x[2] for x in e])
     for lab, f in (("размах выше медианы", True), ("размах ниже медианы", False)):
         z = [x for x, b_ in zip(e, big) if b_ is f]; g = [x[2]//604800 for x in z]; w_ = [x[4] > 0 for x in z]
         if len(z) < 15: print("  %s, %s: мало (%d)" % (nm, lab, len(z))); continue
