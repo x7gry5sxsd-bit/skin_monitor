@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "/home/runner/work/skin_monitor/skin_monitor/step2/hz_fit.py", line 9, in <module>
+    days = sorted(D); print("дней", len(days), days[0], days[-1]); J = lambda k: np.concatenate([z[k] for d in days for z in D[d]]); X, Y, M, C = J("X"), J("Y"), J("M"), J("C"); dd = np.concatenate([np.full(len(z["C"]), i) for i, d in enumerate(days) for z in D[d]]); fold = dd*6//len(days); print("строк", len(C), "монет", len(set(C)))
+                                               ~~~~^^^
+IndexError: list index out of range
