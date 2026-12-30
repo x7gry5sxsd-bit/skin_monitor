@@ -209,12 +209,15 @@ def snapshot(coins, now, meta, bot=None, tmax=330):
     tr_set = set()
     try: tr_set = {str(x["item"]["symbol"]).upper() for x in (gj(f"{CG}/search/trending") or {}).get("coins") or []}
     except Exception: pass
+    px_ = {}
     for c in coins:
         if time.time() - t0 > tmax * 0.7: K.log("запись вперёд: не успел все монеты"); break
         sym = c[:-5].upper(); m = {}
         try:
             x = tk.get(c) or {}; mult = f((ct.get(c) or {}).get("quanto_multiplier") or 1); last = f(x.get("last")); vq = f(x.get("volume_24h_quote"))
             m["оборот_сутки_млн"] = vq / 1e6
+            # (30.12) цена в момент снимка: без неё записанные признаки нельзя сверить с ходом. Не округляю — у дешёвых монет 4 знака мало.
+            if last > 0: px_[c] = {"цена": last, "марк": f(x.get("mark_price")), "индекс": f(x.get("index_price")), "цена_t": int(time.time())}
             if f(x.get("index_price")) > 0: m["премия_марк_индекс_бп"] = (f(x.get("mark_price")) / f(x.get("index_price")) - 1) * 1e4
             m["фандинг_прогноз_%"] = f(x.get("funding_rate_indicative") or x.get("funding_rate")) * 100
             s_ = sp.get(f"{sym}_USDT") or {}
@@ -261,6 +264,8 @@ def snapshot(coins, now, meta, bot=None, tmax=330):
         sec = (meta.get("сектор") or {}).get(sym)
         if sec: m["сектор"] = sec
         out["монеты"][c] = {k: (round(v, 4) if isinstance(v, float) else v) for k, v in m.items() if not (isinstance(v, float) and not math.isfinite(v))}
+    for c, p in px_.items():
+        if c in out["монеты"]: out["монеты"][c].update({k: v for k, v in p.items() if math.isfinite(v) and v > 0})
     # DEX: пачками по сети, до 30 пулов за запрос
     by = {}
     for c in out["монеты"]:
@@ -292,6 +297,7 @@ def snapshot(coins, now, meta, bot=None, tmax=330):
         try: R["стейблкоины_7д_%"] = round((f(st_[-1]["totalCirculatingUSD"]["peggedUSD"]) / f(st_[-8]["totalCirculatingUSD"]["peggedUSD"]) - 1) * 100, 3)
         except Exception: pass
     R["новостей_за_час"] = len(items); R["источники"] = src; R["в_трендах"] = sorted(tr_set)[:20]
+    R["с_ценой"] = sum("цена" in v for v in out["монеты"].values())
     R["монет"] = len(out["монеты"]); R["с_DEX"] = sum("DEX_ликвидность_тыс" in v for v in out["монеты"].values())
     R["со_стаканом"] = sum("спред_бп" in v for v in out["монеты"].values()); R["секунд"] = round(time.time() - t0)
     return out
