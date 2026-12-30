@@ -99,7 +99,7 @@ class Mind(unittest.TestCase):
 
     def test_trust_minimum_and_demotion_and_return(self):
         M = self.M; self.hist("памп_корея", [0] * 7); self.assertTrue(M.trust("памп_корея")[0]); p7 = M.prob("памп_корея"); self.assertLess(p7, (52 * .72 + 5) / 62)
-        self.hist("памп_корея", [0], wk0=20); ok, w = M.trust("памп_корея"); self.assertFalse(ok); self.assertIn("сомнением", w); self.prem("C3"); self.xu["pump_sig"] = [{"coin": "C47", "t": NOW - 60, "why": "x"}]; self.step(); self.assertNotIn("C47", M.active(NOW)); self.assertIn("в тени", M.answer("C47", NOW)["почему"])
+        self.hist("памп_корея", [0], wk0=20); ok, w = M.trust("памп_корея"); self.assertFalse(ok); self.assertIn("сомнением", w); self.prem("C3"); self.drift(False); self.xu["pump_sig"] = [{"coin": "C47", "t": NOW - 60, "why": "x"}]; self.step(); self.assertNotIn("C47", M.active(NOW)); self.assertIn("в тени", M.answer("C47", NOW)["почему"])
         self.hist("памп_корея", [1] * 12, wk0=0); self.assertTrue(M.trust("памп_корея")[0])
 
     def test_late_not_in_trust(self):
@@ -136,13 +136,44 @@ class Mind(unittest.TestCase):
             if i == 15: self.assertIsNone(M.L.get("adj"))
         self.assertEqual(M.L["adj"], 1.5); self.assertTrue(M.L["miss"])
 
+    def drift(self, up):
+        for c, d in self.C.items():
+            for i in range(len(d["c"])): d["c"][i] *= math.exp((.0004 if up else -.0004) * i)
+        self.PX.update({c: d["c"][-1] for c, d in self.C.items()})
+
+    def test_pump_in_growing_market_is_shadow(self):
+        self.drift(True); self.xu["pump_sig"] = [{"coin": "C47", "t": NOW - 60, "why": "x"}]; self.step(); self.assertEqual(self.M.L["log"][0]["code"], "памп_корея_рост"); self.assertEqual(self.M.L["log"][0]["след"]["рост"], 1); self.assertNotIn("C47", self.M.active(NOW))
+
+    def test_pump_in_falling_market_speaks(self):
+        self.drift(False); self.xu["pump_sig"] = [{"coin": "C47", "t": NOW - 60, "why": "x"}]; self.step(); self.assertEqual(self.M.L["log"][0]["code"], "памп_корея"); self.assertIn("C47", self.M.active(NOW))
+
+    def test_one_korean_dependence_one_forecast(self):
+        self.drift(False); self.prem("C47"); self.xu["pump_sig"] = [{"coin": "C47", "t": NOW - 60, "why": "x"}]; self.step(); self.assertEqual(len(self.M.L["log"]), 1)
+
+    def test_minute_and_risk_in_card(self):
+        x = types.ModuleType("xminute"); x.for_coin = lambda c: {"T": NOW, "словами": "12:00 Мск — выплата"}; sys.modules["xminute"] = x
+        try: self.prem(); self.step(); a = self.M.answer("C50", NOW); self.assertIn("выплата", a["минута"]); self.assertTrue(a["риск"]); self.assertIn("Когда:", self.M.card(a))
+        finally: sys.modules.pop("xminute")
+
+    def test_misses_become_puzzles(self):
+        self.prem(); self.step(); f = self.M.L["log"][0]; self.assertEqual(self.M.puzzles(), []); C = {c: self.fwd(d, 1.0) for c, d in self.C.items()}; self.step(f["T"] + 60, dict(self.PX, C50=f["px"] * 1.1), C); p = self.M.puzzles(); self.assertEqual(p[0]["вид"], "промах причины"); self.assertIn("ход72", p[0]["след"])
+
+    def test_suspects_need_many_cases(self):
+        M = self.M
+        def put(n):
+            M.L["log"] = [{"id": str(i), "c": "Z", "code": "переплата_5", "t_ev": NOW - (i // 8) * 604800, "t": 0, "T": 1, "p": .7, "поздно": False, "след": {"ход72": 1.0 if i % 2 else 0.0}, "факт": {"сбылось": int(not i % 2 or i % 16 == 1), "итог": 0, "ход": 0}} for i in range(n)]
+        put(40); self.assertEqual(M.suspects(), []); put(160); self.assertEqual([x["след"] for x in M.suspects()], ["ход72"])
+
+    def test_upbit_flags_go_to_shadow(self):
+        self.xu["fev"] = [{"coin": "C9", "src": "upbit", "flag": "разница с мировой ценой", "t": NOW - 60, "px": 1}, {"coin": "C10", "src": "bithumb", "flag": "предупреждение", "t": NOW - 60, "px": 1}]; self.step(); self.assertEqual([f["code"] for f in self.M.L["log"]], ["метка_цена"]); self.assertEqual(self.M.active(NOW), {})
+
     def test_quiet_volume_alarm(self):
         M = self.M; d = self.C["C2"]; d["v"][-1] = 1.2e6; d["c"][-1] = d["c"][-7]; self.PX["C2"] = d["c"][-1]; self.C["C58"]["v"][-1] = 1.2e6; self.step(); self.assertIn("C2", M.L["alarm"]); self.assertNotIn("C58", M.L["alarm"]); a = M.answer("C2", NOW)
         self.assertEqual(a["куда"], "сторона неизвестна"); self.assertIn("9,5%", a["настораживает"]); C = {c: self.fwd(x, 1.07 if c == "C2" else 1.0, 30) for c, x in self.C.items()}; self.step(NOW + 26 * 3600, None, C); self.assertEqual(M.L["alarm_s"], [1, 1])
 
     def test_pages(self):
         self.prem(); self.step(); self.M.L["t"] = NOW; c = self.mm.app.test_client(); self.M.time = types.SimpleNamespace(time=lambda: NOW + 60, strftime=time.strftime, gmtime=time.gmtime)
-        for u in ("/mind", "/mind/brief", "/mind/coin", "/mind/log"): self.assertEqual(c.get(u).status_code, 403); self.assertEqual(c.get(u + "?t=S").status_code, 200)
+        for u in ("/mind", "/mind/brief", "/mind/coin", "/mind/log", "/mind/puzzles"): self.assertEqual(c.get(u).status_code, 403); self.assertEqual(c.get(u + "?t=S").status_code, 200)
         h = c.get("/mind?t=S&c=C50").get_data(as_text=True); self.assertIn("главный сигнал", h); self.assertIn("Корея переплачивает", h); self.assertNotIn("<script", c.get("/mind?t=S&c=<script>").get_data(as_text=True).lower())
         self.assertIn("C50", c.get("/mind/brief?t=S").get_data(as_text=True))
 

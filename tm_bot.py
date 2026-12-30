@@ -145,6 +145,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xmind не загрузился")
 try:
+    import xminute  # ⏱ /minute — минута выплаты фандинга: прогноз до выплаты, сверка через минуту, доверие по суткам; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xminute не загрузился")
+try:
     import xreg  # 🗺 /map — карта перевеса: реестр сигналов, ночная охота за вынужденными участниками, размер «было бы так»
 except Exception:
     logging.getLogger("tm").exception("xreg не загрузился")
