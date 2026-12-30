@@ -1,0 +1,20 @@
+
+ https://api.bithumb.com/public/assetsstatus/ALL 200 26207 {"status":"0000","data":{"BTC":{"withdrawal_status":1,"deposit_status":1},"ETH":{"withdrawal_status":1,"deposit_status":1},"ETC":{"withdrawal_status":1,"deposit_status":1},"XRP":{"withdrawal_status":1,"deposit_status":1},"BCH":{"withdrawal_status":1,"deposit_status":1},"QTUM":{"withdrawal_status":1,"deposit_status":1},"A":{"withdrawal_status":1,"deposit_status":1},"ICX":{"withdrawal_status":1,"deposit_status":0},"TRX":{"withdrawal_status":1,"deposit_status":1},"ELF":{"withdrawal_status":1,"depos
+ввод закрыт, вывод открыт: ['ICX', 'EOSDAC', 'CVC', 'WAVES', 'MEETONE', 'HORUS', 'CHL', 'BLACK', 'ATD', 'BXA', 'WIN', 'UOS', 'ONX', 'MAPO', 'SRT', 'NSBT', 'DON', 'BCDC', 'ACH', 'ANC', 'LZM', 'QI', 'SGB', 'RPG', 'PURSE', 'SOLO', 'MAY', 'REI', 'AQUA', 'TAVA', 'APE', 'AL', 'LUNA2', 'ETHW', 'BLUR', 'AHT', 'FET', 'XCORE', 'FLUX', 'PYR', 'KAVA', 'ACE_OLD', 'CORE', 'PEPPER', 'MONKY', 'A8', '0G', 'PUMPBTC', 'SNS', 'RECALL', 'ARIAIP', 'MANTRA', 'ACE']
+ввод открыт, вывод закрыт: ['USD1']
+оба закрыты 5 из 527
+
+ https://api.bithumb.com/public/assetsstatus/multichain/ALL 200 42388 {"status":"0000","data":[{"currency":"BTC","net_type":"BTC","deposit_status":1,"withdrawal_status":1},{"currency":"ETH","net_type":"ETH","deposit_status":1,"withdrawal_status":1},{"currency":"ETH","net_type":"ARB_ETH","deposit_status":1,"withdrawal_status":1},{"currency":"ETH","net_type":"OP_ETH","deposit_status":1,"withdrawal_status":1},{"currency":"ETC","net_type":"ETC","deposit_status":1,"withdrawal_status":1},{"currency":"XRP","net_type":"XRP","deposit_status":1,"withdrawal_status":1},{"curr
+
+ https://api.bithumb.com/public/ticker/ALL_KRW 200 172921 {"status":"0000","data":{"BTC":{"opening_price":"65165000","closing_price":"65159000","min_price":"64444000","max_price":"65320000","units_traded":"281.73296957","acc_trade_value":"18286318813.78959","prev_closing_price":"65165000","units_traded_24H":"623.52339085","acc_trade_value_24H":"40660627338.62279","fluctate_24H":"-544000","fluctate_rate_24H":"-0.83"},"ETH":{"opening_price":"2089000","closing_price":"2089000","min_price":"2058000","max_price":"2091000","units_traded":"5108.15268709569559
+
+ https://api.bithumb.com/v1/status/wallet 401 32 {"error":{"name":"invalid_jwt"}}
+
+ https://api.bithumb.com/v1/notices?count=20 200 3918 [{"categories":["이벤트"],"title":"빗썸 테더(USDT) 마켓 오픈 기념, 더 많은 주문을 하신 분들께 USDT 리워드를 드립니다!","pc_url":"https://feed.bithumb.com/notice/1656081","published_at":"2026-12-30 11:45:54","modified_at":"2026-12-30 11:54:19"},{"categories":["안내"],"title":"빗썸 테더(USDT) 마켓 오픈! 보유한 테더로 수수료 없이 거래하세요.","pc_url":"https://feed.bithumb.com/notice/1656505","published_at":"2026-12-30 11:41:28","modified_at":"2026-12-30 11:42:25"},{"categories":["마켓 추가"],"title":"디아(DIA) 원화 마켓 추가 (거래 오픈 오후 7시 예정)","pc_url":"https://feed.
+
+ https://api.upbit.com/v1/status/wallet 401 89 {"error":{"name":"no_authorization_token","message":"Please check Authorization Header"}}
+
+ https://api.gateio.ws/api/v4/wallet/currency_chains?currency=XRP 200 186 [{"chain":"XRP","name_cn":"瑞波","name_en":"XRP","is_disabled":0,"is_deposit_disabled":0,"is_withdraw_disabled":0,"contract_address":"","decimal":"6","is_tag":1,"withdraw_amount_min":"2"}]
+
+ https://api.gateio.ws/api/v4/spot/currencies 200 2390231 [{"currency":"BBC","name":"Bull BTC Club Token","delisted":true,"withdraw_disabled":false,"withdraw_delayed":false,"deposit_disabled":true,"trade_disabled":true,"fixed_rate":"","chain":"BSC","chains":[{"name":"BSC","addr":"0x37e5da11b6A4DC6d2f7Abe232cDd30B0B8Fc63B1","withdraw_disabled":false,"withdraw_delayed":false,"deposit_disabled":true}],"category":[]},{"currency":"STPT","name":"StandardTokenizationProtocol","delisted":true,"withdraw_disabled":false,"withdraw_delayed":false,"deposit_disabled
+Gate: закрыт только ввод 325 ['SIREN', 'JELLYJELLY', 'NES', 'RAVE', 'BLUAI', 'IOTA', 'AIO'] | закрыт только вывод 9 ['ERA', 'RUNE', 'ONE', 'STEEM'] | оба 29
