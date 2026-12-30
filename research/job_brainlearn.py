@@ -107,7 +107,7 @@ def missed_text(R):
     ms = R["движения"]; see = sum(m["эксперт"].startswith("видел") for m in ms)
     can = sum(str((m.get("разбор") or {}).get("заранее", "")).startswith("да") for m in ms)
     no = sum(str((m.get("разбор") or {}).get("заранее", "")).startswith("нельз") for m in ms)
-    lines = [f"🔎 Сильные движения за сутки: {len(ms)}. Эксперт видел {see}; заранее можно было увидеть {can}, нельзя — {no}."]
+    lines = [f"🔎 Сильные движения за сутки: {len(ms)}. Эксперт видел {see}; " + (f"заранее можно было увидеть {can}, нельзя — {no}." if R.get("модель") else "ИИ молчит: было ли видно заранее — неизвестно.")]
     for m in ms[:8]:
         r = m.get("разбор") or {}
         b = m.get("база") or {}

@@ -394,7 +394,7 @@ def ask_opus(system, user, png):
             why = str(res or j.get("subtype") or "")[:200]
             if "limit" in why.lower(): B1.LIMIT["да"] = why
             B1.DIAG.append({"где": f"opus {m}", "ошибка": why}); continue
-        used = list((j.get("modelUsage") or {}).keys())
+        used = list((j.get("modelUsage") or {}).keys()); B1.AI["ok"] = int(time.time())
         return res, (used[0] if used else f"claude-{m}")
     return None, "нет ответа"
 
@@ -643,8 +643,9 @@ def main(out):
                 B1.tg("⚠️ Лаборатория мозга: признак-пустышка прошёл проверку — метод сломан, разбираюсь. Новых предложений не будет до починки.")
             txt = BL.missed_text(R)
             if CC.get("групп"):
-                txt += (f"\n🎯 Случай — контроль вслепую: Opus угадал победителя {CC['угадал']} из {CC['групп']} (случайно — 1 из 5). "
-                        f"Отличие не нашлось: {sum('не нашл' in str(g.get('отличие', '')).lower() for g in CC['группы'])}. "
+                txt += ((f"\n🎯 Случай — контроль вслепую: Opus угадал победителя {CC['угадал']} из {CC['ответов']} (случайно — 1 из 5). "
+                         f"Отличие не нашлось: {sum('не нашл' in str(g.get('отличие', '')).lower() for g in CC['группы'])}. " if CC["ответов"] else
+                         f"\n🎯 Случай — контроль вслепую: ИИ не ответил, {CC['групп']} групп промахами не считаю. ") +
                         f"Новых признаков в реестр: {n0 + n1 + n2} (всего {len(reg)}).")
             B1.tg(txt); st["разбор_движений"] = txt
             led.setdefault("разборы", []).append(R); K.log("разбор движений:", R.get("движений"), "групп:", CC.get("групп"))
@@ -777,6 +778,13 @@ def main(out):
             K.log("запись вперёд:", st["запись_вперёд"])
         except Exception as e:
             K.log("запись вперёд:", str(e)[:120])
+    try:                                                            # (30.12) сторож: ИИ молчит — тревога в Telegram, а не тихие «промахи»
+        w = st.setdefault("ии", {})
+        if not w.get("ответ"):                                       # первый запуск сторожа: когда ИИ отвечал последний раз — из записанного
+            w["ответ"] = int(max([float(z.get("t") or 0) for z in led.get("разборы") or [] if z.get("модель")] + [float(c.get("t") or 0) for c in cards if c.get("модель")] + [0]))
+        msg = LAB.ai_watch(w, now, B1.AI["ok"], B1.claude_on())
+        if msg: B1.tg(msg); K.log(msg[:120])
+    except Exception as e: K.log("сторож ИИ:", str(e)[:120])
     cards = (cards + new)[-2000:]
     st["последний_запуск"] = now; st["диагностика"] = B1.DIAG[-12:]
     st["веса_источников"] = {n: own_weight(st, n)[0] for n in MKT_SRC}

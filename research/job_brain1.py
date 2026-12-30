@@ -214,6 +214,7 @@ def order(cat, pref):
 
 CL_SCREEN, CL_DEEP = ["sonnet", "opus"], ["opus", "sonnet"]      # владелец 18.12: Sonnet смотрит, Opus решает
 DEEP_MAX_DAY, SCREEN_MIN = 24, 50                    # владелец 19.12: порог для Opus 60 → 50
+AI = {"ok": 0}                                             # (30.12) когда ИИ последний раз ответил по делу — для тревоги «ИИ молчит»
 LIMIT = {}                                                 # отметка «упёрлись в лимит подписки» за этот запуск
 
 def claude_on(): return bool(os.environ.get("CLAUDE_CODE_OAUTH_TOKEN", "").strip())
@@ -245,7 +246,7 @@ def ask_claude(models, system, user, effort=None):
             if "limit" in why.lower(): LIMIT["да"] = why
             DIAG.append({"где": f"claude {m}", "ошибка": why, "вид": j.get("subtype")})
             errs.append(f"{m}: {why[:100]}"); continue
-        used = list((j.get("modelUsage") or {}).keys())
+        used = list((j.get("modelUsage") or {}).keys()); AI["ok"] = int(time.time())
         return res, (used[0] if used else f"claude-{m}")
     return None, errs
 
