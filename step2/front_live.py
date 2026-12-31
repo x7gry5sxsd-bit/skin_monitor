@@ -2,6 +2,7 @@
 import sys, os, math; sys.argv[0] = "step2/front_1.py"; src = open("step2/front_fit.py").read()
 src = src.replace('X=z["X"], Y=z["Y"][:, hi*5:hi*5+5]', 'X=z["X"], YY=z["Y"]'); exec(src[:src.index("tr, ca, dv")]); from sklearn.linear_model import LogisticRegression as LR
 LV = [i for i, n in enumerate(FN) if n[0] in "АБВДЕЖЗИ" and not n.startswith("Д толпа") and n != "Д позиции/оборот"]; RV = [i for i in LV if FN[i][0] != "Ж" and FN[i] != "И день"]; M8 = [f"2026-{m:02d}" for m in range(1, 10)]; CAL = ["2026-10", "2026-11"]; OUT = dict(F=[FN[i] for i in LV], R=[FN[i] for i in RV], версия="общая картина 2", sk=sklearn.__version__, dir={}, cal={}, usd={}, sc={}, z={}); lg = lambda p: np.log(np.clip(p, .01, .99)/(1-np.clip(p, .01, .99)))
+brier = lambda p, y: (p-y)**2
 clf = lambda n=1500: HC(max_iter=150, learning_rate=.05, max_leaf_nodes=15, min_samples_leaf=n, l2_regularization=30, random_state=1); reg = lambda: HR(max_iter=220, learning_rate=.06, max_leaf_nodes=31, min_samples_leaf=400, l2_regularization=10, random_state=1); t0 = time.time()
 for hi, H in enumerate(HZ):
     for m in D: D[m]["Y"] = D[m]["YY"][:, hi*5:hi*5+5]
