@@ -31,7 +31,7 @@ def one(s):
                         for a, b in cols: A[a][j] = float(p[b])
                 ok += kind == "klines"
     if not ok: return None
-    have = [d for d in ALL if np.isfinite(A["c"][(ts(*map(int, d.split("-")))-T0)//3600:][:24]).any()]
+    have = [] if os.environ.get("NOMET") else [d for d in ALL if np.isfinite(A["c"][(ts(*map(int, d.split("-")))-T0)//3600:][:24]).any()]
     def met(d):
         o = {}
         for l in z(f"{V}/daily/metrics/{s}/{s}-metrics-{d}.zip") or []:
