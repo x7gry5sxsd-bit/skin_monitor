@@ -173,6 +173,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xfore не загрузился")
 try:
+    import xcalm  # 🎣 /calm — тихий скальп на бумаге: лимитные заявки в тихую погоду, снимаются перед бурей; запись на GitHub, здесь только страница; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xcalm не загрузился")
+try:
     import xreg  # 🗺 /map — карта перевеса: реестр сигналов, ночная охота за вынужденными участниками, размер «было бы так»
 except Exception:
     logging.getLogger("tm").exception("xreg не загрузился")
