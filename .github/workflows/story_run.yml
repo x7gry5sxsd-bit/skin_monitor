@@ -7,11 +7,11 @@ permissions: {contents: write, actions: read}
 jobs:
   plan:
     runs-on: ubuntu-latest
-    outputs: {run2: "${{ steps.p.outputs.run2 }}", pat2: "${{ steps.p.outputs.pat2 }}", jobs: "${{ steps.p.outputs.jobs }}", run: "${{ steps.p.outputs.run }}", pat: "${{ steps.p.outputs.pat }}"}
+    outputs: {run3: "${{ steps.p.outputs.run3 }}", pat3: "${{ steps.p.outputs.pat3 }}", run2: "${{ steps.p.outputs.run2 }}", pat2: "${{ steps.p.outputs.pat2 }}", jobs: "${{ steps.p.outputs.jobs }}", run: "${{ steps.p.outputs.run }}", pat: "${{ steps.p.outputs.pat }}"}
     steps:
       - uses: actions/checkout@v4
       - id: p
-        run: python3 -c "l=open('step2/SJOBS').read().split();import json;print('run='+l[0].split('+')[0]);print('run2='+(l[0]+'+').split('+')[1]);print('pat2='+(l[1]+'+').split('+')[1]);l[1]=l[1].split('+')[0];print('pat='+l[1]);print('jobs='+json.dumps(l[2:]))" >> "$GITHUB_OUTPUT"
+        run: python3 -c "l=open('step2/SJOBS').read().split();import json;print('run='+l[0].split('+')[0]);r=(l[0]+'++').split('+');q=(l[1]+'++').split('+');print('run2='+r[1]);print('pat2='+q[1]);print('run3='+r[2]);print('pat3='+q[2]);l[1]=l[1].split('+')[0];print('pat='+l[1]);print('jobs='+json.dumps(l[2:]))" >> "$GITHUB_OUTPUT"
   run:
     needs: plan
     runs-on: ubuntu-latest
@@ -27,6 +27,9 @@ jobs:
       - uses: actions/download-artifact@v4
         if: ${{ needs.plan.outputs.run2 != '' }}
         with: {path: data, pattern: "${{ needs.plan.outputs.pat2 }}", run-id: "${{ needs.plan.outputs.run2 }}", github-token: "${{ github.token }}"}
+      - uses: actions/download-artifact@v4
+        if: ${{ needs.plan.outputs.run3 != '' }}
+        with: {path: data, pattern: "${{ needs.plan.outputs.pat3 }}", run-id: "${{ needs.plan.outputs.run3 }}", github-token: "${{ github.token }}"}
       - run: mkdir -p step2/out/${{ matrix.job }} && export ERA=$(case "${{ needs.plan.outputs.pat }}" in "old-*") echo old;; "y22-*") echo y22;; "y20-*") echo y20;; *) echo new;; esac) && python -u step2/${{ matrix.job }}.py 2>&1 | grep -v Warning | tail -c 200000 | tee step2/out/${{ matrix.job }}/log.txt
       - if: always()
         run: |
