@@ -1,7 +1,7 @@
 """Закрытое время и страшные дни: один выбранный набор, разрезы, счёт на 100 $."""
 import sys; sys.path = [p for p in sys.path if not p.rstrip("/").endswith("step2")]+["step2"]; import pickle, glob
 from lib import *
-P = [(os.path.basename(f), pickle.load(open(f, "rb"))) for f in sorted(glob.glob("data/**/*.pkl", recursive=True))]; TRD = {}; T = []
+P = sorted({os.path.basename(f): pickle.load(open(f, "rb")) for f in sorted(glob.glob("data/**/*.pkl", recursive=True))}.items()); TRD = {}; T = []
 for f, p in P:
     for m in p["M"]: TRD[(m[0], m[1])] = (m[8], m[2], m[3], m[7])
     for nm, c, d, U, r in p["TR"]: T.append((nm, c, d, U, r, f[0] == "b"))
