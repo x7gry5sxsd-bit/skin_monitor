@@ -4,7 +4,7 @@
 #   ОТЛИЧИТЬ ОТ ШУМА. Вес = биты + сколько монет ведут себя так же сейчас + промах + продолжение начатого. Совпадение у одной монеты один раз весит мало.
 #   ПРОВЕРИТЬ. Все прошлые случаи этого сочетания: ход против среднего рынка через 4 и 24 часа. Сторону и срок выбирает ПЕРВАЯ половина месяца, решает ВТОРАЯ: после издержек 0,8% больше нуля и t ≥ 2,
 #     вход на час позже держит знак, без лучшей монеты тоже. Рядом та же проверка на ПУСТЫШКЕ (исходы сдвинуты по времени): если пустышки проходят не реже настоящих, двигатель сам пишет, что ловит шум.
-#   НЕ ХОДИТЬ ПО КРУГУ. Закрытый вопрос помнит свою подпись и второй раз не открывается. Мало случаев — ждёт 14 дней, не больше двух раз.
+#   НЕ ХОДИТЬ ПО КРУГУ. Закрытый вопрос помнит свою подпись и второй раз не открывается. Мало случаев — ждёт 14 дней, не больше двух раз. Совсем небывалое копится в «коллекции редкостей» и входит в очередь, когда его уже можно проверить.
 #   НЕ БРОСАТЬ НАЧАТОЕ. За час две проверки: сначала продолжение начатого, потом самый весомый новый. Глубина цепочки до 3.
 #   ЖИВОЙ ЭКЗАМЕН. Прошло на истории — это ещё гипотеза. Дальше 30 живых случаев: доход > 0 и t ≥ 2 — «держится вживую», иначе закрыто.
 #   Свечи берёт готовые у xfree, ничего не копирует. Страницы: /curio, /curio/brief, /curio/log. Выключатель XCURIO_ON=0.
@@ -17,7 +17,7 @@ import xpaper
 log = logging.getLogger("xcurio")
 VERSION = "xcurio v1.0 · 31.12"
 ON = os.environ.get("XCURIO_ON", "1") == "1"
-COST, HOR, MINN, MAXQ, DEEP, WAIT, LIVE_N = .008, (4, 24), 40, 120, 3, 14 * 86400, 30
+COST, HOR, MINN, MAXQ, DEEP, WAIT, LIVE_N, RARE = .008, (4, 24), 40, 120, 3, 14 * 86400, 30, 60
 L, LOCK = {}, threading.RLock()
 
 TRAIT = [  # имя, что значит «+», что значит «−»
@@ -120,6 +120,8 @@ def key(sig): return "·".join(f"{TRAIT[k][0]}{'+' if s > 0 else '−'}" for k, 
 
 def say(sig): return ", ".join(TRAIT[k][1] if s > 0 else TRAIT[k][2] for k, s in sorted(sig))
 
+def tell(k): N = {TRAIT[i][0]: i for i in range(NT)}; return say([(N[x[:-1]], 1 if x[-1] == "+" else -1) for x in k.split("·")])
+
 def notice(W, now):
     """Самые редкие сочетания двух черт в последнем закрытом часе."""
     H = W["H"]; cnt = collections.Counter(); tot = 0
@@ -169,7 +171,11 @@ def intake(Z, now):
         k = key([tuple(q) for q in z["sig"]])
         if k in ids: q = ids[k]; q["видел"] += 1; q["монеты"] = z["монеты"] or q["монеты"]; q["бит"] = max(q["бит"], z["бит"]); q["промах"] = z.get("промах") or q.get("промах"); continue
         if k in D: D[k]["видел"] = D[k].get("видел", 1) + 1; continue
-        q = ask(z, now); Q.append(q); ids[k] = q; n += 1
+        if z.get("было", 99) < RARE and not z.get("промах") and not z.get("родитель"):      # ответить пока нечем: коплю в коллекции, очередь не засоряю
+            B = L.setdefault("редкости", {}); B[k] = {"t": int(now), "видел": (B.get(k) or {}).get("видел", 0) + 1, "монеты": z["монеты"], "бит": z["бит"], "было": z["было"]}
+            if len(B) > 200: B.pop(min(B, key=lambda k: B[k]["t"]))
+            continue
+        (L.get("редкости") or {}).pop(k, None); q = ask(z, now); Q.append(q); ids[k] = q; n += 1
         if n >= 3: break                                                          # не больше трёх новых в час: иначе очередь растёт быстрее ответов
     if len(Q) > MAXQ: Q.sort(key=lambda q: -rank(q, now)); drop = [q for q in Q[MAXQ:] if q["статус"] == "ждёт"]; L["вытеснено"] = L.get("вытеснено", 0) + len(drop); L["очередь"] = [q for q in Q if q not in drop]
     return n
@@ -260,7 +266,7 @@ def step(now=None, C=None, nap=.02):
     log.info("xcurio: монет %s, очередь %s, закрыто %s, проверено %s", L["монет"], len(L["очередь"]), len(L.get("закрыто") or {}), L["думал"]); return True
 
 # ───────────── хранение ─────────────
-KEEP = ("очередь", "закрыто", "дневник", "проверок", "прошло", "пустышка", "вытеснено", "h", "t", "монет", "думал", "странное")
+KEEP = ("очередь", "закрыто", "дневник", "проверок", "прошло", "пустышка", "вытеснено", "h", "t", "монет", "думал", "странное", "редкости")
 def load():
     r = xpaper.q("SELECT js FROM paper_xarb WHERE id = 'curio_v1'", fetch=True); L.update(json.loads(r[0][0]) if r else {}); L["loaded"] = 1
 
@@ -310,6 +316,8 @@ def curio_page():
         b = "<!doctype html><html lang=ru><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Очередь загадок</title>" + CSS + f"<h1>Очередь загадок</h1><div class=m>{esc(status())} {esc(honest())} Вопросы рождает сама система, без ИИ. Сделок нет.</div>"
         b += "<h2>Прошли историю, сдают живой экзамен</h2>" + ("".join(block(q) for q in a) or "<p>Пока ни одного. Это нормально: почти все странности оказываются случайностью.</p>")
         b += "<h2>Ждут ответа</h2>" + ("".join(block(q) for q in w[:15]) or "<p>Очередь пуста.</p>") + (f"<p class=m>Ещё {len(w) - 15}: /curio/log</p>" if len(w) > 15 else "")
+        B = sorted((L.get("редкости") or {}).items(), key=lambda x: (-x[1]["t"], -x[1]["бит"]))[:8]
+        if B: b += "<h2>Коллекция редкостей</h2><p class=m>Так ещё почти не бывало, проверить нечем. Коплю случаи.</p>" + "".join(f"<p>{esc(', '.join(v['монеты'][:4]))}: {esc(tell(k))} <span class=m>({v['было']} часов за месяц)</span></p>" for k, v in B)
         b += "<h2>Последние ответы</h2>" + "".join(f"<p>{MARK[j['статус']]} <b>{esc(j['вопрос'])}</b><br>{esc(j['почему'])} <span class=m>({lt(j['t'])} Мск)</span></p>" for j in (L.get("дневник") or [])[-12:][::-1])
         b += "<h2>Большие вопросы: нужны исследование или новые данные</h2>" + "".join(f"<div class=c><b>{esc(q)}</b><br>{esc(t)}<div class=m>{esc(s)}</div></div>" for q, t, s in BIG)
     return b
@@ -322,7 +330,7 @@ def curio_brief():
 @mm.app.route("/curio/log")
 def curio_log():
     if not ok(): return "forbidden", 403
-    with LOCK: return jsonify({"версия": VERSION, "состояние": status(), "честность": honest(), "очередь": L.get("очередь") or [], "закрыто": L.get("закрыто") or {}, "дневник": (L.get("дневник") or [])[::-1], "странное_сейчас": L.get("странное"), "большие": BIG})
+    with LOCK: return jsonify({"версия": VERSION, "состояние": status(), "честность": honest(), "очередь": L.get("очередь") or [], "закрыто": L.get("закрыто") or {}, "дневник": (L.get("дневник") or [])[::-1], "странное_сейчас": L.get("странное"), "редкости": L.get("редкости") or {}, "большие": BIG})
 
 if ON:
     threading.Thread(target=loop, daemon=True, name="xcurio").start()
