@@ -20,9 +20,9 @@ print("\n=== НАБОРЫ. n сделок в день, итог на сделк�
 nm = lambda q: f"{['в очередь', 'на шаг лучше', 'поодаль 0,5', 'поодаль 1'][q[0]]}, погода {['нет', 'обычная', 'прогноз', 'идеал'][q[1]]} {q[2]}, срок {q[3]//600} мин, тревога {q[4]}, сторона {q[5]}"
 def stat(z, d):
     """z: монето-дни × (n, сумма…)"""
-    u, i = np.unique(d, return_inverse=True); n = np.bincount(i, z[:, 0]); s = np.bincount(i, z[:, 1]); N_ = n.sum()
+    u, i = np.unique(d, return_inverse=True); n = np.bincount(i, z[:, 0]); s = np.bincount(i, z[:, 1]); v = np.bincount(i, z[:, 8]); N_ = n.sum()
     if N_ < 50: return None
-    m = s.sum()/N_; e = s-m*n; return dict(n=N_/len(u), m=m, t=m/(math.sqrt((e**2).sum())/N_+1e-9), пл=(s > 0).mean(), худ=s.min(), сум=s.sum()/len(u), рын=z[:, 4].sum()/N_, верх=z[:, 7].sum()/N_, мин=z[:, 3].min())
+    m = s.sum()/v.sum(); e = s-m*v; return dict(n=N_/len(u), m=m, t=m/(math.sqrt((e**2).sum())/v.sum()+1e-9), пл=(s > 0).mean(), худ=s.min(), сум=s.sum()/len(u), рын=z[:, 4].sum()/N_, верх=z[:, 7].sum()/N_, мин=z[:, 3].min())
 def show(i, w, tag=""): a = stat(Z[w][:, i], D[w]); a and print(f"  {tag}{nm(N.CFG[i])}: {a['n']:.0f}/день, {a['m']:+.2f} (t {a['t']:.1f}), дней в плюсе {a['пл']:.0%}, худший день {a['худ']:.0f}, в день {a['сум']:+.0f}, рынком {a['рын']:.0%}, в плюсе {a['верх']:.0%}, худшая {a['мин']:.0f}", flush=True)
 SI = [stat(Z[ST][:, i], D[ST]) for i in range(len(N.CFG))]
 for md in range(4):
@@ -37,7 +37,7 @@ for md in (0, 1):
             ix = [i for i, q in enumerate(N.CFG) if q[0] == md and q[1] == wx and q[2] == k and q[3] == 3000 and q[4] == 1 and q[5] == 1]; a = stat(Z[ST][:, ix[0]], D[ST]); r.append(f"{['', 'обычный', 'прогноз', 'идеал'][wx]} {a['m']:+.2f} (n {a['n']:.0f}, t {a['t']:.1f})" if a else "мало")
         print(f"  вид {md}, порог {k}: "+" | ".join(r))
 print("\n=== ОТБОР ПО СЕБЕ: монета берётся, если в прошлые дни (от 5 дней, от 30 сделок) набор на ней был в плюсе; только прошлое")
-u = np.unique(D); ci = {c: i for i, c in enumerate(sorted(set(C)))}; c_ = np.array([ci[c] for c in C]); d_ = np.searchsorted(u, D); n = np.zeros((len(ci), len(u), len(N.CFG))); s = n.copy(); e = np.zeros((len(ci), len(u), 1)); n[c_, d_] = Z[:, :, 0]; s[c_, d_] = Z[:, :, 1]; e[c_, d_] = 1; cn, cs, ce = [np.concatenate([np.zeros((len(ci), 1, a.shape[2])), np.cumsum(a, 1)[:, :-1]], 1) for a in (n, s, e)]; res = {}
+u = np.unique(D); ci = {c: i for i, c in enumerate(sorted(set(C)))}; c_ = np.array([ci[c] for c in C]); d_ = np.searchsorted(u, D); n = np.zeros((len(ci), len(u), len(N.CFG))); s = n.copy(); e = np.zeros((len(ci), len(u), 1)); n[c_, d_] = Z[:, :, 8]; s[c_, d_] = Z[:, :, 1]; e[c_, d_] = 1; cn, cs, ce = [np.concatenate([np.zeros((len(ci), 1, a.shape[2])), np.cumsum(a, 1)[:, :-1]], 1) for a in (n, s, e)]; res = {}
 for th in (0., 1., 3.):
     ok = (ce >= 5) & (cn >= 30) & (cs > th*np.maximum(cn, 1)); n_ = (n*ok).sum(0); s_ = (s*ok).sum(0); a = np.searchsorted(u, ts(2026, 2, 1)); b = np.searchsorted(u, ts(2026, 6, 1)); R = []
     for i, q in enumerate(N.CFG):
@@ -50,5 +50,5 @@ for th in (0., 1., 3.):
 print("\n=== ПО МОНЕТАМ: лучший набор без идеала, учёба → выбор")
 for md in range(4):
     ix = [i for i, q in enumerate(N.CFG) if q[0] == md and q[1] != 3 and SI[i] and SI[i]["n"] >= 20]; i = max(ix, key=lambda i: SI[i]["t"]); r = []
-    for c in set(C): w = (C == c); a, b = Z[w & ST][:, i].sum(0), Z[w & TU][:, i].sum(0); a[0] >= 50 and b[0] >= 20 and r.append((c, a[1]/a[0], b[1]/b[0], int(a[0]), SP[w].mean()))
+    for c in set(C): w = (C == c); a, b = Z[w & ST][:, i].sum(0), Z[w & TU][:, i].sum(0); a[0] >= 50 and b[0] >= 20 and r.append((c, a[1]/a[8], b[1]/b[8], int(a[0]), SP[w].mean()))
     x = np.array([[q[1], q[2]] for q in r]); print(f"  {nm(N.CFG[i])}: монет {len(r)}, в плюсе учёба {np.mean(x[:,0]>0):.0%}, выбор {np.mean(x[:,1]>0):.0%}, связь учёбы и выбора {np.corrcoef(np.argsort(np.argsort(x[:,0])), np.argsort(np.argsort(x[:,1])))[0,1]:.2f}; лучшие {[(q[0], round(q[1],1), round(q[2],1), q[3], round(q[4],1)) for q in sorted(r, key=lambda q: -q[1])[:10]]}")

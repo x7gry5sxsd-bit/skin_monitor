@@ -29,10 +29,10 @@ for ci, u in enumerate(L):
         if QM*px*mn > 50: continue
         U = max(round(50/(QM*px*mn)), 1)*QM*px*mn; sp = float(np.median((1e4*(g["BA"]-g["BB"])/((g["BB"]+g["BA"])/2+g["lo"]))[g["v"]])); M.append((c, d, sp, float(np.median(g["WW"][1])), float(np.median(g["WW"][2])), float(g["v"].mean()), len(g["tt"]), float(np.abs(g["tq"]).sum()*QM*px), int(u["трад"]), g["tick"]/px*1e4)); F.append(N.fisher(g, QM).astype(np.float32))
         if FIN is None:
-            z = np.zeros((len(N.CFG), 8), np.float32)
+            z = np.zeros((len(N.CFG), 9), np.float32)
             for i, q in enumerate(N.CFG):
                 r, qt = N.run(g, q, U, QM)
-                if len(r): p = 1e4*r[:, 3]; cs = np.cumsum(p); z[i] = (len(p), p.sum(), (p**2).sum(), p.min(), (r[:, 4] > 0).sum(), qt/7200, (cs-np.maximum.accumulate(np.maximum(cs, 0))).min(), (p > 0).sum())
+                if len(r): p = 1e4*r[:, 3]; cs = np.cumsum(p); z[i] = (len(p), p.sum(), (p**2).sum(), p.min(), (r[:, 4] > 0).sum(), qt/7200, (cs-np.maximum.accumulate(np.maximum(cs, 0))).min(), (p > 0).sum(), r[:, 7].sum()/U)
                 else: z[i, 5] = qt/7200
             Z.append(z)
         else:
