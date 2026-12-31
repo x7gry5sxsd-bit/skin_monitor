@@ -22,6 +22,7 @@ MAIN = "главный, без метронома" if FIN.get("метроном"
 R = []
 for c in sorted({t[1] for t in L}): x = st([t for t in L if t[1] == c], sorted({k[1] for k in TRD if k[0] == c})); inf = [TRD[k] for k in TRD if k[0] == c]; R.append((-x["сум"], c, x, np.mean([i[1] for i in inf]), np.mean([i[3] for i in inf])/1e6))
 for _, c, x, w, o in sorted(R): print(f"  {c}: ширина {w:.1f}, оборот {o:.2f} млн $ | {x['n']:.0f}/день, {x['m']:+.1f} б.п. (t {x['t']:.1f}), дней+ {x['пл']:.0%} из {len(x['D'])}, худший день {x['худ']:+.2f} $, худшая {x['минд']:+.2f} $")
+print("до робота (по 14.07) и при нём (с 20.07):"); [sh(f"{nm_}, {lb}", st([t for t in g(nm_, 1, False) if lo_ <= day(t[2]) <= hi_], [d for d in AD[1] if lo_ <= day(d) <= hi_])) for nm_ in dict.fromkeys(t[0] for t in T) for lb, lo_, hi_ in (("до", "2026-06-01", "2026-07-14"), ("при нём", "2026-07-20", "2026-07-31"))]
 print("по месяцам:"); [sh(m, st([t for t in L if day(t[2])[:7] == m], [d for d in AD[1] if day(d)[:7] == m])) for m in sorted({day(d)[:7] for d in AD[1]})]
 print("по ширине в миг входа:"); 
 def flt(L, f): return [(t[0], t[1], t[2], t[3], t[4][f(t[4], t)], t[5]) for t in L if f(t[4], t).any()]
