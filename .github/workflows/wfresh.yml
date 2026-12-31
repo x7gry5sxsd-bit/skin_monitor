@@ -1,0 +1,19 @@
+# Ветер снаружи (31.12.2026). Только ветка claude/step2-causes: открытый архив Binance, без ключей и сделок.
+name: wfresh
+on:
+  push:
+    branches: [claude/step2-causes]
+    paths: ["step2/WFRESH"]
+jobs:
+  part:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy: {fail-fast: false, matrix: {m: ["2026-04", "2026-10", "2026-11", "2026-12"]}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy pandas
+      - run: python -u step2/wind_fresh.py ${{ matrix.m }}
+      - uses: actions/upload-artifact@v4
+        with: {name: "wfresh-${{ matrix.m }}", path: data/y*.npz, retention-days: 14}
