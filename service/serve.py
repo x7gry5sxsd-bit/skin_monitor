@@ -4,8 +4,10 @@ import collections, json, math, os, pickle, random, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np, requests
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import front as Q
-G, OK = "https://api.gateio.ws/api/v4/futures/usdt", "https://www.okx.com/api/v5"; BR = "claude/forecast-live"; HZ = Q.HZ; KEEP = Q.BACK + 1500; NMAX, VMIN = 150, 1e6
+G, OK = "https://api.gateio.ws/api/v4/futures/usdt", "https://www.okx.com/api/v5"; BR = "claude/forecast-live"; HZ = Q.HZ; KEEP = Q.BACK + 1500; NMAX, VMIN = 150, 5e5
 SEC = int(os.environ.get("SEC", "19800")); PART = os.environ.get("GITHUB_RUN_ID", "0") + "-" + os.environ.get("PART", "0"); STATE = "state/state.pkl"; START = 1798675200; END = 1800489600
+BASE = {1: (.211, .216), 5: (.225, .233), 15: (.234, .241), 60: (.239, .250), 240: (.241, .272), 1440: (.238, .317)}          # как часто монета доходит до одного обычного хода вверх и вниз: проверка, октябрь–декабрь 2026
+QQ = np.linspace(0, 1, 201)
 NAME = {1: "1 минуту", 5: "5 минут", 15: "15 минут", 60: "1 час", 240: "4 часа", 1440: "сутки"}
 S = requests.Session(); S.headers["User-Agent"] = "skin_monitor research"; S.mount("https://", requests.adapters.HTTPAdapter(pool_connections=16, pool_maxsize=16)); EX = ThreadPoolExecutor(12); NOTE = collections.Counter()
 lg = lambda p: np.log(np.clip(p, 1e-4, 1 - 1e-4) / (1 - np.clip(p, 1e-4, 1 - 1e-4))); sg = lambda x: 1 / (1 + np.exp(-x))
@@ -70,7 +72,7 @@ def okx(): return {x["instId"][:-10]: (f(x["bidPx"]) + f(x["askPx"])) / 2 for x 
 class Mind:
     """Общая картина, если файл модели есть; иначе первая простая версия: частоты последних шести суток."""
     def __init__(z):
-        z.B = {h: np.zeros((20, 3)) for h in HZ}; z.GAP = {h: np.zeros((6, 2)) for h in (1, 5, 15)}; z.day = {}; z.mod = None; z.sim = None; z.simt = 0; z.nb = None; z.nbt = 0
+        z.B = {h: np.zeros((20, 3)) for h in HZ}; z.GAP = {h: np.zeros((6, 2)) for h in (1, 5, 15)}; z.T = {(h, s): np.zeros((20, 3)) for h in HZ for s in (1, -1)}; z.mod = None; z.sim = None; z.simt = 0; z.nb = None; z.nbt = 0
         try: z.mod = pickle.load(open("service/model.pkl", "rb"))
         except Exception as e: NOTE["без модели"] += 1; print("модели нет:", repr(e)[:120])
         z.ver = z.mod["версия"] if z.mod else "простая"
@@ -85,7 +87,7 @@ class Mind:
         return o
     def recal(z, h, p):
         """подгонка вероятности на живых исходах: p' = σ(a + b·logit p), начинает с «ничего не менять»"""
-        B = z.B[h]; n = B[:, 0]
+        B = z.B[h] if isinstance(h, int) else z.T[h]; n = B[:, 0]
         if n.sum() < 400: return p
         x = lg(B[:, 1] / np.maximum(n, 1)); a, b = 0., 1.
         for _ in range(25):
@@ -103,16 +105,17 @@ class Mind:
         N, X, s1 = Q.feats(M, t, ok, z.nb, full=False); o = {}
         for h in HZ:
             sh = s1 * math.sqrt(h); C = z.sim[h]
-            if z.mod: m = z.mod; ix = [N.index(n) for n in m["F"]]; x = X[:, ix]; sc = np.exp(m["sc"][h].predict(x)) * sh; p = np.interp(m["dir"][h].predict_proba(x)[:, 1], *m["cal"][h]); C = m["z"][h]
+            if z.mod: m = z.mod; sc = np.exp(m["sc"][h].predict(X[:, [N.index(n) for n in m["F"]]])) * sh; p = np.interp(m["dir"][h].predict_proba(X[:, [N.index(n) for n in m["R"]]])[:, 1], *m["cal"][h]); a, b = m["usd"][h]; p = sg(a + b * lg(p)); C = m["z"][h]
             else: x = X; sc = sh; p = np.array(C["pu"])[np.digitize((M["lc"][:, t] - M["lc"][:, max(t - h, 0)]) / sh, (-1.5, -.5, .5, 1.5))]
-            raw = sg(lg(p) + z.gap(h, gap)); o[h] = dict(p=z.recal(h, raw), raw=raw, s=sc, lo=sc * C["z"][20], hi=sc * C["z"][180], C=C)
+            raw = sg(lg(p) + z.gap(h, gap)); tu, td = 1 - np.interp(sh / sc, C["u"], QQ), np.interp(-sh / sc, C["d"], QQ); o[h] = dict(tu=tu, td=td, Tu=z.recal((h, 1), tu), Td=z.recal((h, -1), td), sh=sh, p=z.recal(h, raw), raw=raw, s=sc, lo=sc * C["z"][20], hi=sc * C["z"][180], C=C)
         return o, ok, N, X, s1
     def why(z, N, X, i, h, up):
         """какой прибор сильнее всего толкает прогноз: подменяю группу обычным значением и смотрю, насколько меняется вероятность"""
+        if not z.mod and up is None: return f"размах монеты за час {math.exp(float(X[i, N.index('А 60/сутки')])):.1f} от суточного".replace(".", ",")
         if not z.mod: j = N.index(f"Б ход {h}"); v = X[i, j]; return f"за прошлые {NAME[h]} монета {'выросла' if v > 0 else 'упала'} на {abs(v):.1f} обычного хода; в последние шесть суток после такого чаще шли {'вверх' if up else 'вниз'}".replace(".", ",")
-        m = z.mod; ix = [N.index(n) for n in m["F"]]; x = X[i:i + 1, ix].copy(); med = np.nanmedian(X[:, ix], 0); p0 = lg(m["dir"][h].predict_proba(x)[0, 1]); r = []
-        for g in sorted({n[0] for n in m["F"]}):
-            y = x.copy(); k = [a for a, n in enumerate(m["F"]) if n[0] == g]; y[0, k] = med[k] if g not in "ЖИ" else np.nan; r.append(((p0 - lg(m["dir"][h].predict_proba(y)[0, 1])) * (1 if up else -1), g))
+        m = z.mod; F = m["R"] if up is not None else m["F"]; ix = [N.index(n) for n in F]; x = X[i:i + 1, ix].copy(); med = np.nanmedian(X[:, ix], 0); val = (lambda y: lg(m["dir"][h].predict_proba(y)[0, 1]) * (1 if up else -1)) if up is not None else (lambda y: float(m["sc"][h].predict(y)[0])); p0 = val(x); r = []
+        for g in sorted({n[0] for n in F}):
+            y = x.copy(); k = [a for a, n in enumerate(F) if n[0] == g]; y[0, k] = med[k] if g not in "ЖИ" else np.nan; r.append((p0 - val(y), g))
         r.sort(reverse=True); return "; ".join(say(g, N, X[i], h) for v, g in r[:2] if v > .01) or "приборы почти молчат"
 def say(g, N, x, h):
     v = lambda n: float(x[N.index(n)]); w = min(max(h, 15), 1440); n1 = lambda a: f"{a:.1f}".replace(".", ",").replace("-", "−")
@@ -126,14 +129,20 @@ class Desk:
         px = B.price(m); g = ok & np.isfinite(px); sh = o[1]["s"]
         for h in HZ:
             if h >= 60 and not hourly: continue
-            z.grid.append(dict(m=m, h=h, N=list(B.N), px=px.astype(np.float32), p=np.where(g, o[h]["p"], np.nan).astype(np.float32), raw=o[h]["raw"].astype(np.float32), lo=o[h]["lo"].astype(np.float32), hi=o[h]["hi"].astype(np.float32), gap=np.nan_to_num(gap).astype(np.float32), mom=X[:, N.index(f"Б ход {h}")].astype(np.float32)))
-            p = np.where(g & (spread < .004), o[h]["p"], np.nan); k = 1 if h < 60 else 3 if h < 1440 else 2
+            z.grid.append(dict(m=m, h=h, N=list(B.N), px=px.astype(np.float32), p=np.where(g, o[h]["p"], np.nan).astype(np.float32), raw=o[h]["raw"].astype(np.float32), lo=o[h]["lo"].astype(np.float32), hi=o[h]["hi"].astype(np.float32), tu=np.where(g, o[h]["tu"], np.nan).astype(np.float32), td=o[h]["td"].astype(np.float32), Tu=o[h]["Tu"].astype(np.float32), Td=o[h]["Td"].astype(np.float32), sh=o[h]["sh"].astype(np.float32), gap=np.nan_to_num(gap).astype(np.float32), mom=X[:, N.index(f"Б ход {h}")].astype(np.float32)))
+            p = np.where(g & (spread < .004), o[h]["p"], np.nan); k = 1 if h < 60 else 3
             for up in (1, 0):
                 q = np.where(np.isfinite(p), p if up else 1 - p, -1); a = np.argsort(-q)[:k]
                 for i in a:
                     if q[i] < .5: continue
                     lo, hi = px[i] * math.exp(o[h]["lo"][i]), px[i] * math.exp(o[h]["hi"][i]); z.n += 1
-                    z.pub.append(dict(id=f"{m}-{h}-{B.N[i]}", c=B.N[i], m=int(m), t=int(m * 60 + 60), h=h, вверх=up, p=round(float(q[i]), 3), px=float(f"{px[i]:.6g}"), lo=float(f"{lo:.4g}"), hi=float(f"{hi:.4g}"), отмена=float(f"{(lo if up else hi):.4g}"), слабый=int(q[i] < .55), почему=mind.why(N, X, i, h, up), отрыв=round(float(np.nan_to_num(gap)[i]), 5), версия=mind.ver))
+                    z.pub.append(dict(id=f"{m}-{h}-{B.N[i]}", c=B.N[i], m=int(m), t=int(m * 60 + 60), h=h, вверх=up, p=round(float(q[i]), 3), px=float(f"{px[i]:.6g}"), lo=float(f"{lo:.4g}"), hi=float(f"{hi:.4g}"), отмена=float(f"{(lo if up else hi):.4g}"), слабый=int(q[i] < .55), почему=mind.why(N, X, i, h, up), отрыв=round(float(np.nan_to_num(gap)[i]), 5), версия=mind.ver, вид="сторона"))
+            if h < 5 or h > 240: continue                                                     # на сутки касание своё слово не держит: в 2024 обещало 45–64%, сбылось 16–19%
+            for up, key in ((1, "Tu"), (0, "Td")):                                                 # касание: дойдёт ли до одного обычного хода
+                q = np.where(g & (spread < .004), o[h][key], -1); bs = BASE[h][1 - up]
+                for i in np.argsort(-q)[:k]:
+                    if q[i] < bs * 1.3: continue
+                    e = o[h]["sh"][i]; y = px[i] * math.exp(e if up else -e); z.n += 1; z.pub.append(dict(id=f"{m}-{h}-{B.N[i]}-к{up}", c=B.N[i], m=int(m), t=int(m * 60 + 60), h=h, вверх=up, p=round(float(q[i]), 3), обычно=bs, px=float(f"{px[i]:.6g}"), уровень=float(f"{y:.4g}"), lo=float(f"{px[i] * math.exp(o[h]['lo'][i]):.4g}"), hi=float(f"{px[i] * math.exp(o[h]['hi'][i]):.4g}"), отмена=None, слабый=int(q[i] < 2 * bs or h == 240), почему=mind.why(N, X, i, h, None), версия=mind.ver, вид="касание"))
     def settle(z, B, mind):
         m = B.m0 + B.t; keep = []
         for g in z.grid:
@@ -148,9 +157,25 @@ class Desk:
                 T = mind.GAP[g["h"]]; a = g["gap"][k]; u = np.digitize(np.abs(a), (.0005, .001, .002, .003, .006)); s = (np.sign(a) > 0) == y
                 for j in range(1, 6): w = (u == j) & (a != 0); T[j] += [w.sum(), s[w].sum()]
             c = np.maximum(p, 1 - p); hit = (p >= .5) == y; top = c >= np.quantile(c, .95); C.update({"n": int(k.sum()), "верно": int(hit.sum()), "обещал": float(c.sum()), "brier": float(((p - y) ** 2).sum()), "вверх": int(y.sum()), "ясных": int(top.sum()), "ясных верно": int(hit[top].sum()), "ясных обещал": float(c[top].sum()), "внутри": int(((r[k] >= g["lo"][k]) & (r[k] <= g["hi"][k])).sum()), "куда шло": int(((g["mom"][k] > 0) == y).sum()), "рынок": int(((np.median(g["mom"][k]) > 0) == y).sum()), "сеток": 1})
+            j0, j1 = g["m"] + 1 - B.m0, e + 1 - B.m0
+            if j0 >= 0 and "tu" in g:
+                w = [i for i in range(len(ix)) if ix[i] >= 0 and np.isfinite(g["tu"][i])]; I = np.array([ix[i] for i in w])
+                with np.errstate(all="ignore"): H_, L_ = np.nanmax(B.A["h"][I, j0:j1], 1) / g["px"][w], np.nanmin(B.A["l"][I, j0:j1], 1) / g["px"][w]
+                for sd, raw_, pub_, yy in ((1, g["tu"][w], g["Tu"][w], np.log(H_) >= g["sh"][w]), (-1, g["td"][w], g["Td"][w], np.log(L_) <= -g["sh"][w])):
+                    b = np.clip((raw_ * 20).astype(int), 0, 19); bs = BASE[g["h"]][0 if sd > 0 else 1]; T = mind.T[g["h"], sd]
+                    for k_ in range(20): u = b == k_; T[k_] += [u.sum(), raw_[u].sum(), yy[u].sum()]
+                    cl = pub_ >= 2 * bs; C.update({"к n": len(w), "к обещал": float(pub_.sum()), "к было": int(yy.sum()), "к brier": float(((pub_ - yy) ** 2).sum()), "к простой": float(((bs - yy) ** 2).sum()), "к ясных": int(cl.sum()), "к ясных обещал": float(pub_[cl].sum()), "к ясных было": int(yy[cl].sum())})
         z.grid = keep; keep = []
         for g in z.pub:
             e = g["m"] + g["h"]; i = B.ix.get(g["c"])
+            if g.get("вид") == "касание":
+                j0, j1 = max(g["m"] + 1 - B.m0, 0), min(B.t, e - B.m0) + 1; hit = False
+                if i is not None and j1 > j0:
+                    w = B.A["h" if g["вверх"] else "l"][i, j0:j1]; hit = np.isfinite(w).any() and bool(np.nanmax(w) >= g["уровень"] if g["вверх"] else np.nanmin(w) <= g["уровень"])
+                if hit: g.update(верно=1, дошло=int(m * 60 + 60))
+                elif e > m: keep.append(g); continue
+                else: g.update(верно=0 if i is not None else None)
+                q = B.price(min(m, e))[i] if i is not None else np.nan; g.update(конец=float(f"{q:.6g}") if np.isfinite(q) else None, ход=round(float(q / g["px"] - 1), 5) if np.isfinite(q) else None); z.done.append(g); z.new.append(g); continue
             if e > m and i is not None:
                 j0, j1 = max(g["m"] + 1 - B.m0, 0), B.t + 1; w = B.A["c"][i, j0:j1]
                 if not g.get("отменён") and j1 > j0 and np.isfinite(w).any() and (np.nanmin(w) < g["отмена"] if g["вверх"] else np.nanmax(w) > g["отмена"]): g["отменён"] = int(m * 60 + 60)
@@ -164,7 +189,7 @@ class Desk:
         o = []
         for h in HZ:
             C = z.st[h]; n = C["n"]
-            if n: o.append({"мин": h, "n": n, "сеток": C["сеток"], "обещал": round(C["обещал"] / n, 4), "верно": round(C["верно"] / n, 4), "ясных": C["ясных"], "ясных обещал": round(C["ясных обещал"] / max(C["ясных"], 1), 4), "ясных верно": round(C["ясных верно"] / max(C["ясных"], 1), 4), "внутри": round(C["внутри"] / n, 4), "brier": round(C["brier"] / n, 5), "частота": round(C["вверх"] / n * (1 - C["вверх"] / n), 5), "куда шло": round(C["куда шло"] / n, 4), "как рынок": round(C["рынок"] / n, 4)})
+            if n: o.append({"мин": h, "n": n, "сеток": C["сеток"], "обещал": round(C["обещал"] / n, 4), "верно": round(C["верно"] / n, 4), "ясных": C["ясных"], "ясных обещал": round(C["ясных обещал"] / max(C["ясных"], 1), 4), "ясных верно": round(C["ясных верно"] / max(C["ясных"], 1), 4), "внутри": round(C["внутри"] / n, 4), "brier": round(C["brier"] / n, 5), "частота": round(C["вверх"] / n * (1 - C["вверх"] / n), 5), "куда шло": round(C["куда шло"] / n, 4), "как рынок": round(C["рынок"] / n, 4), "к": None if not C["к n"] else {"n": C["к n"], "обещал": round(C["к обещал"] / C["к n"], 4), "было": round(C["к было"] / C["к n"], 4), "лучше простого": round(1 - C["к brier"] / max(C["к простой"], 1e-9), 4), "ясных": C["к ясных"], "ясных обещал": round(C["к ясных обещал"] / max(C["к ясных"], 1), 4), "ясных было": round(C["к ясных было"] / max(C["к ясных"], 1), 4)}})
         return o
 def sh(c): return subprocess.run(c, shell=True, capture_output=True, text=True).returncode
 def save(D, B, mind, now):
@@ -174,7 +199,7 @@ def save(D, B, mind, now):
         D.new.clear()
     cal = {str(h): [[round(a[1] / a[0], 3), round(a[2] / a[0], 3), int(a[0])] for a in mind.B[h] if a[0] >= 50] for h in HZ}; pub = collections.defaultdict(lambda: [0, 0, 0.0])
     now_ = {"t": int(now), "версия": mind.ver, "монет": len(B.N), "начало": START, "решение": END, "сейчас": sorted(D.pub, key=lambda g: (g["h"], -g["p"])), "итоги": D.done[-120:], "таблица": D.table(), "ступени": cal, "отрыв": {str(h): [[int(a), round(float(b / a), 3) if a else None] for a, b in mind.GAP[h]] for h in mind.GAP}, "написано": D.n, "сбои": dict(NOTE)}
-    json.dump(now_, open("log/now.json", "w", encoding="utf-8"), ensure_ascii=False); pickle.dump(dict(grid=D.grid, pub=D.pub, done=D.done, st=D.st, n=D.n, B=mind.B, GAP=mind.GAP, ver=mind.ver), open(STATE, "wb")); sh("git add log; git commit -qm 'служба прогнозов: запись'")
+    json.dump(now_, open("log/now.json", "w", encoding="utf-8"), ensure_ascii=False); pickle.dump(dict(grid=D.grid, pub=D.pub, done=D.done, st=D.st, n=D.n, B=mind.B, T=mind.T, GAP=mind.GAP, ver=mind.ver), open(STATE, "wb")); sh("git add log; git commit -qm 'служба прогнозов: запись'")
     for _ in range(5):
         if sh(f"git pull -q --rebase -X theirs origin {BR} && git push -q origin HEAD:{BR}") == 0: return
         sh("git rebase --abort"); time.sleep(random.random() * 4 + 1)
@@ -182,13 +207,13 @@ def main():
     sh("git config user.name research-bot; git config user.email research-bot@users.noreply.github.com"); end = time.time() + SEC; mind, D = Mind(), Desk()
     try:
         s = pickle.load(open(STATE, "rb")); D.grid, D.pub, D.done, D.st, D.n = s["grid"], s["pub"], s["done"], s["st"], s["n"]
-        if s["ver"] == mind.ver: mind.B = s["B"]
+        if s["ver"] == mind.ver: mind.B, mind.T = s["B"], s["T"]
         else: D.st = {h: collections.Counter() for h in HZ}; D.grid = []                         # новая версия — новый счёт с нуля
         mind.GAP = s["GAP"]; print("продолжаю:", len(D.grid), "сеток,", len(D.pub), "прогнозов ждут")
     except Exception as e: print("начинаю с нуля:", repr(e)[:100])
     C = js(f"{G}/contracts", 5) or []; crypto = {x["name"][:-5] for x in C if not x.get("contract_type") and not x.get("in_delisting")}; T = tick(crypto); old = {g["c"] for g in D.pub}; coins = sorted((c for c in T if T[c][4] >= VMIN or c in ("BTC", "ETH") or c in old), key=lambda c: -T[c][4])[:NMAX]; coins = sorted(set(coins) | {"BTC", "ETH"} | (old & set(T))); t0 = time.time(); B = Bars(coins, int(t0)); B.boot(int(t0)); print("монет", len(coins), "минуты за", round(time.time() - t0), "с", flush=True)
     for m in range(int(t0) // 60, int(time.time()) // 60): B.minute(m, {}, {})
-    last = int(time.time()) // 60 - 1; when = {}; ts = 0
+    last = int(time.time()) // 60 - 1; when = {}; ts = 0; first = True
     while time.time() < end:
         m = int(time.time()) // 60 - 1
         if m <= last or time.time() % 60 < 2: time.sleep(.5); continue
@@ -198,7 +223,7 @@ def main():
             y = np.log(B.A["ok"][:, max(B.t - 30, 0):B.t + 1] / B.A["mid"][:, max(B.t - 30, 0):B.t + 1])
             with np.errstate(all="ignore"):
                 import warnings; warnings.simplefilter("ignore"); gap = y[:, -1] - np.nanmedian(y[:, :-1], 1) if y.shape[1] > 10 else np.full(len(B.N), np.nan)
-            gap = np.where(np.isfinite(y).sum(1) >= 10, gap, np.nan); spread = np.array([T[c][1] if c in T else 1. for c in B.N]); o, ok, N, X, s1 = mind.see(B, gap); D.write(B, mind, o, ok, N, X, m, gap, spread, k % 4 == 0 or ts == 0); save(D, B, mind, time.time()); ts = time.time(); print(time.strftime("%H:%M:%S", time.gmtime()), "ждут", len(D.pub), "сверено", len(D.done), dict(NOTE), "секунд на круг %.0f" % (time.time() % 60), flush=True)
+            gap = np.where(np.isfinite(y).sum(1) >= 10, gap, np.nan); spread = np.array([T[c][1] if c in T else 1. for c in B.N]); o, ok, N, X, s1 = mind.see(B, gap); D.write(B, mind, o, ok, N, X, m, gap, spread, k % 4 == 0 or first); first = False; save(D, B, mind, time.time()); ts = time.time(); print(time.strftime("%H:%M:%S", time.gmtime()), "ждут", len(D.pub), "сверено", len(D.done), dict(NOTE), "секунд на круг %.0f" % (time.time() % 60), flush=True)
         elif time.time() - ts > 300: save(D, B, mind, time.time()); ts = time.time()
     save(D, B, mind, time.time())
 if __name__ == "__main__": main()
