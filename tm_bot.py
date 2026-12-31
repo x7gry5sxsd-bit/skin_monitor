@@ -153,6 +153,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xstory не загрузился")
 try:
+    import xany  # 🧭 /any — любая монета: куда, на какой срок, насколько уверенно, почему, что отменит, как часто сбывалось; не знает — так и пишет; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xany не загрузился")
+try:
     import xreg  # 🗺 /map — карта перевеса: реестр сигналов, ночная охота за вынужденными участниками, размер «было бы так»
 except Exception:
     logging.getLogger("tm").exception("xreg не загрузился")
