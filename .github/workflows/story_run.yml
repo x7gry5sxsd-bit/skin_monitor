@@ -24,7 +24,7 @@ jobs:
       - run: pip install -q requests numpy pandas scipy scikit-learn numba
       - uses: actions/download-artifact@v4
         with: {path: data, pattern: "${{ needs.plan.outputs.pat }}", run-id: "${{ needs.plan.outputs.run }}", github-token: "${{ github.token }}"}
-      - run: mkdir -p step2/out/${{ matrix.job }} && export ERA=$(case "${{ needs.plan.outputs.pat }}" in "old-*") echo old;; "y22-*") echo y22;; *) echo new;; esac) && python -u step2/${{ matrix.job }}.py 2>&1 | grep -v Warning | tail -c 200000 | tee step2/out/${{ matrix.job }}/log.txt
+      - run: mkdir -p step2/out/${{ matrix.job }} && export ERA=$(case "${{ needs.plan.outputs.pat }}" in "old-*") echo old;; "y22-*") echo y22;; "y20-*") echo y20;; *) echo new;; esac) && python -u step2/${{ matrix.job }}.py 2>&1 | grep -v Warning | tail -c 200000 | tee step2/out/${{ matrix.job }}/log.txt
       - if: always()
         run: |
           git config user.name "research-bot"; git config user.email "research-bot@users.noreply.github.com"
