@@ -57,3 +57,9 @@ for n, g in per.items():
         for lb, b in (("тихая <9%", lambda x: x["s7"] < .09), ("прыгучая", lambda x: x["s7"] >= .09)): z = [x["шорт"]["168"] for x in E if g(x) and a(x) and b(x)]; o.append("%s, %s: %d, %+.1f%%" % (la, lb, len(z), 100*np.mean(z)) if z else "-")
     print("   %-22s" % n, " | ".join(o))
 print("\nсписок закрытого времени:", [(x["s"][0], x["c"], time.strftime("%y-%m", time.gmtime(x["t"])), round(100*x["шорт"]["168"])) for x in E if Y(x) <= 2022])
+print("\nс ноября 2025 (время 95 случаев):"); z = [x for x in E if x["t"] >= 1761955200]; e = np.array([x["шорт"]["168"] for x in z]); 
+for lab, j in (("медианы", 0), ("среднего", 1)): m = np.array([x["рынок"]["168"][j] for x in z]); g = [W(x) for x in z]; print("   n %d, сырой %+.2f%% (t %.2f), против %s рынка %+.2f%% (t %.2f)" % (len(z), 100*e.mean(), ct(e, g), lab, 100*(e+m).mean(), ct(e+m, g)))
+print("с защитой (лонг корзины рынка на ту же сумму, ещё 0,2%):"); 
+for n, f in per.items():
+    for H in ("96", "168"): z = [x for x in E if f(x) and x["шорт"][H] is not None]; v = np.array([x["шорт"][H]+x["рынок"][H][1]-.002 for x in z]); print("   %-22s %s ч: %+.2f%% (t %.2f)" % (n, H, 100*v.mean(), ct(v, [W(x) for x in z])))
+z = E; m = np.array([-x["рынок"]["168"][1] for x in z]); e = np.array([x["шорт"]["168"] for x in z]); print("неделя рынка вниз: шорт %+.2f%% (n %d); неделя рынка вверх: %+.2f%% (n %d)" % (100*e[m > 0].mean(), (m > 0).sum(), 100*e[m <= 0].mean(), (m <= 0).sum()))
