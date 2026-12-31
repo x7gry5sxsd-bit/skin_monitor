@@ -183,7 +183,7 @@ class Now:
         if r["тг"]:
             lim = {1: 1, 5: 1, 15: 2}[g["h"]]; w = [x for x in z.said if g["t"] - x[0] < 900]
             if sum(x[1] == g["h"] for x in w) < lim and all(x[2] != g["c"] for x in w): z.said.append((g["t"], g["h"], g["c"])); g["тг"] = 1
-        with LOCK: z.pub.append(g); z.n += 1; z.dirty = True
+        with LOCK: z.pub.append(g); z.n += 1; z.dirty |= bool(g["тг"])
     def px(z, c): i = z.D.ix.get(c); return None if i is None or not np.isfinite(z.D.cur[i]) else math.exp(z.D.cur[i])
     def minute(z, m, T, O):
         t0 = time.time(); B, D = z.B, z.D; B.minute(m, T, O); z.desk.settle(B, z.mind)
@@ -260,10 +260,10 @@ class Now:
             u = min(j, e); q = math.exp(D.A["p"][i, u]); g.update(конец=q, ход=round(q / g["px"] - 1, 5), сверено=D.t0 + u, btc=int(np.sign(D.A["p"][bi, u] - D.A["p"][bi, a])))
             if g.get("шаг") and g["h"] == 5: g["шаг_ход"] = round(g["ход"] * g["шаг"][0] / (g["шаг"][1] * math.sqrt(5)), 3)
             if g["верно"] is not None: z.sc.add(g)
-            z.done.append(g); z.new.append(g); z.dirty = True
+            z.done.append(g); z.new.append(g); z.dirty |= bool(g.get("тг"))
         z.pub = keep; z.done = z.done[-1500:]; z.eyes.settle(D)
     def dump(z):
-        r5 = lambda g: {k: (float(f"{v:.6g}") if k in ("px", "lo", "hi", "отмена", "конец") and v is not None else v) for k, v in g.items()}; now = int(time.time()); return {"t": now, "версия": "сейчас 1", "монет": len(z.D.N), "начало": START, "решение": END, "написано": z.n, "шагов": z.ev, "сделок_в_ленте": z.D.got, "лента_молчит": round(now - z.D.seen) if z.D.seen else None, "круг_секунд": z.cyc, "сейчас": [r5(g) for g in sorted(z.pub, key=lambda g: (g["h"], g["слабый"], -g["p"]))], "итоги": [r5(g) for g in z.done[-160:]], "таблица": z.sc.table(), "приборы": z.eyes.table(), "дни": z.sc.days(), "громко": {k: [z.D.N[i] + ("↑" if v[i] > 0 else "↓") for i in np.where(v != 0)[0][:12]] for k, v in z.eyes.loud.items()}, "новости": [x[1][:140] for x in list(z.eyes.news)[-40:] if x[0] and x[2]], "сбои": dict(NOTE)}
+        r5 = lambda g: {k: (float(f"{v:.6g}") if k in ("px", "lo", "hi", "отмена", "конец") and v is not None else v) for k, v in g.items()}; now = int(time.time()); return {"t": now, "версия": "сейчас 1", "монет": len(z.D.N), "начало": START, "решение": END, "написано": z.n, "шагов": z.ev, "сделок_в_ленте": z.D.got, "лента_молчит": round(now - z.D.seen) if z.D.seen else None, "круг_секунд": z.cyc, "сейчас": [r5(g) for g in sorted(z.pub, key=lambda g: (g["h"], g["слабый"], -g["p"]))], "итоги": [r5(g) for g in [x for x in z.done[:-160] if x.get("тг")][-60:] + z.done[-160:]], "таблица": z.sc.table(), "приборы": z.eyes.table(), "дни": z.sc.days(), "громко": {k: [z.D.N[i] + ("↑" if v[i] > 0 else "↓") for i in np.where(v != 0)[0][:12]] for k, v in z.eyes.loud.items()}, "новости": [x[1][:140] for x in list(z.eyes.news)[-40:] if x[0] and x[2]], "сбои": dict(NOTE)}
 def sh(c): return subprocess.run(c, shell=True, capture_output=True, text=True)
 class Post:
     """Свежая запись — одна заметка в отдельной ветке, история не растёт. Полный журнал — раз в 20 минут в основной ветке."""
