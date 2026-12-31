@@ -242,8 +242,8 @@ class Now:
         """штурман: ветер снаружи. Каждые 5 секунд: кто дует и до кого не дошло"""
         D, W, w = z.D, z.W, z.wi; j = D.last
         if W is None or z.M is None or w.g is None or time.time() - D.begin < 640 or W.last != j: return
-        ix = np.where(z.M["ok"] & np.isfinite(D.cur) & np.isfinite(D.A["p"][:, j - 601]))[0]; Sm = z.M["S"]; F, dw = w.feats(D, W, j, Sm, ix); un = F["В не дошло 120"]; o = np.argsort(un)
-        z.blow = {"дует": [{"имя": Wi.RU[c], "код": c, "минута": round(float(W.A["p"][a, j] - W.A["p"][a, j - 60]), 5), "десять": round(float(dw[600][a]), 5)} for a, c in enumerate(Wi.WIND) if w.live[a]], "не дошло вверх": [D.N[ix[i]] for i in o[::-1][:8] if un[i] > 1], "не дошло вниз": [D.N[ix[i]] for i in o[:8] if un[i] < -1]}
+        ix = np.where(z.M["ok"] & np.isfinite(D.cur) & np.isfinite(D.A["p"][:, j - 601]))[0]; Sm = z.M["S"]; F, dw = w.feats(D, W, j, Sm, ix); e = F["В ветер 120"]; r_ = F["С монета 120"]; st = (np.abs(e) >= .5) & (r_ * np.sign(e) < .5 * np.abs(e)) & (r_ * np.sign(e) > -.5 * np.abs(e)); un = np.where(st, e, 0); o = np.argsort(un)       # ветер толкает хотя бы на полхода, а монета почти стоит
+        z.blow = {"дует": [{"имя": Wi.RU[c], "код": c, "минута": round(float(W.A["p"][a, j] - W.A["p"][a, j - 60]), 5), "десять": round(float(dw[600][a]), 5)} for a, c in enumerate(Wi.WIND) if w.live[a]], "ждут вверх": [D.N[ix[i]] for i in o[::-1][:8] if un[i] > 0], "ждут вниз": [D.N[ix[i]] for i in o[:8] if un[i] < 0], "сила": round(float(np.median(e)), 2)}
         t = D.t0 + j; sp = np.array([z.T[D.N[i]][1] if D.N[i] in z.T else 1. for i in ix])
         for vo, h, (mod, xs, ys, z80, th), nm in [(v, h, q, m_["N"]) for v, m_ in w.mods.items() for h, q in m_["h"].items()]:
             X = np.stack([F[n] for n in nm], 1).astype(np.float32); p = np.interp(mod.predict_proba(X)[:, 1], xs, ys); q = np.maximum(p, 1 - p); q = np.where(sp < .002, q, 0)
