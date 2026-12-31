@@ -5,8 +5,8 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np, requests
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 G = "https://api.gateio.ws/api/v4/futures/usdt"; S = requests.Session(); S.headers["User-Agent"] = "skin_monitor paper research"; S.mount("https://", requests.adapters.HTTPAdapter(pool_connections=24, pool_maxsize=24))
-BR, ST = "claude/deal-live", "claude/deal-state"; SEC = int(os.environ.get("SEC", "19800")); PART = os.environ.get("PART", "p0"); STATE = "state/deal.pkl"; EX = ThreadPoolExecutor(16); LOCK = threading.RLock(); NOTE = collections.Counter()
-START, END = 1798749000, 1801699200                                                # начало уточняется при пуске … 04.02.2027 00:00 UTC
+BR, ST = "claude/deal-live", "claude/deal-state"; SEC = int(os.environ.get("SEC", "19800")); PART = os.environ.get("PART", "p0"); STATE = "state/deal2.pkl"; EX = ThreadPoolExecutor(16); LOCK = threading.RLock(); NOTE = collections.Counter()
+START, END = 1798739700, 1801699200                                                # начало уточняется при пуске … 04.02.2027 00:00 UTC
 FEE, STAKE, HOLD, VMIN, NMAX, CAPS = 5e-4, 10., 86400, 1e6, 220, {1: 8, 2: 5, 5: 5}
 W_ = {1: "новички, вниз", 2: "шорты платят, вниз", 5: "разгорается, вверх", 6: "взлёт без покупателей, вниз", 7: "взлёт с покупателями, вниз (для сравнения)"}
 WHY = {1: "за сутки вошли {new:.0f}% всех позиций, монету качает на {s:.0f}% в день: у вчерашних покупателей кончаются новые покупатели", 2: "толпа стоит в шорте и платит за это {pr:.2f}% в сутки: все, кто хотел продать, уже продали дорого", 5: "новые люди приходят всё быстрее (в {acc:.1f} раза), цена у максимума за двое суток, а толпа в шорте", 6: "за час +{r:.0f}%, а покупают по рынку только {sh:.0f}%: цену подняли, но за ней никто не бежит", 7: "за час +{r:.0f}%, покупают {sh:.0f}%: взлёт с покупателями, беру для сравнения"}
@@ -18,6 +18,7 @@ def js(u, tries=2, **q):
             r = S.get(u if u[:4] == "http" else f"{G}/{u}", params=q, timeout=12)
             if r.status_code == 200: return r.json()
             if r.status_code in (400, 404): return None
+            if r.status_code == 429: time.sleep(1.5)
         except Exception: pass
         time.sleep(.5*(i+1))
     NOTE["нет ответа "+(u.split("/")[2] if u[:4] == "http" else "Gate")] += 1; return None
@@ -117,7 +118,10 @@ def cost(c, s, how):
 def enter(c, w, now, info):
     s = 1 if w == 5 else -1; k = (c.c, 6 if w == 7 else w)
     if now-B.last.get(k, 0) < 86400 or c.mid() is None or now-c.t > 20: return None
-    if len(c.B) < 250: past(c)
+    for _ in range(3):
+        if sum(1 for b in list(c.B.values()) if b[2] and b[3]) >= 250: break
+        past(c); time.sleep(.2)
+    if sum(1 for b in list(c.B.values()) if b[2] and b[3]) < 250 or not lsr(c, now): NOTE["не вошёл: нет истории позиций"] += 1; return None
     with LOCK:
         px = cost(c, s, "вход"); b6, b24 = c.infl(now, 72), c.infl(now, 288); B.last[k] = now; F = flags(c, s, now, dict(b6=b6, b24=b24, l0=lsr(c, now) or 0))
         g = dict(id=f"{w}-{c.c}-{int(now)}", w=w, c=c.c, s=s, t=round(now, 1), px=px, спред=round(1e4*(c.ask-c.bid)/c.bid, 1), почему=WHY[w].format(**info), b6=b6, b24=b24, l0=lsr(c, now) or 0, было=[bool(x[0]) for x in F], сек=dict(w=1., got=0., f=0., log=[]), мин=dict(w=1., got=0., f=0.), стоп=None, f=0., nf=c.nxt, худ=0., луч=0., флаги=[], размах=round(c.s7 or 0, 4), кругом=dict(толпа=B.crowd, вошли=round(100*float(c.W[7])) if c.W is not None else None), тг=False, m=int(now//60), **{k_: v for k_, v in info.items() if k_ in ("r", "sh", "источник", "gate", "okx", "спот")})
@@ -240,7 +244,7 @@ def lite(g, now=None):
     return o
 def dump():
     now = time.time()
-    with LOCK: b = SE["BTC"]; return dict(t=int(now), версия="живая сделка 1", начало=START, решение=END, ставка=STAKE, монет=len(SE), круг=round(LOOP[0], 2), сделок_в_ленте=GOT[0], открытые=sorted((lite(g, now) for g in B.open.values()), key=lambda g: (g["w"] not in (6, 7), -g["t"])), закрытые=[lite(g) for g in list(B.done)[-80:]][::-1], счёт=score(), причины=W_, толпа=B.crowd, биткоин_час=round(100*(b.ret(now, 60) or 0), 2), сбои=dict(NOTE))
+    with LOCK: b = SE["BTC"]; return dict(t=int(now), версия="живая сделка 1.1", начало=START, решение=END, ставка=STAKE, монет=len(SE), круг=round(LOOP[0], 2), сделок_в_ленте=GOT[0], открытые=sorted((lite(g, now) for g in B.open.values()), key=lambda g: (g["w"] not in (6, 7), -g["t"])), закрытые=[lite(g) for g in list(B.done)[-80:]][::-1], счёт=score(), причины=W_, толпа=B.crowd, биткоин_час=round(100*(b.ret(now, 60) or 0), 2), сбои=dict(NOTE))
 LOOP = [1.]
 def sh(c): return subprocess.run(c, shell=True, capture_output=True, text=True)
 class Post:
