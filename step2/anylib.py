@@ -3,7 +3,9 @@ import os, sys; sys.path.insert(0, "step2")
 from sixlib import *
 import sixlib, pickle, re, html
 from numba import prange
-HZ = (1, 4, 24, 72, 168); BLK = {1: 24, 4: 24, 24: 24, 72: 72, 168: 168}
+HZ = (1, 4, 24, 72, 168)
+NON = ["TQQQ", "AMC", "HK0700", "HK0992", "HK1810", "HK0625", "LYTE", "STXX", "COPPER", "NATGAS", "FLEX", "BBX", "CRWD", "FWDI", "BNC", "ANTHROPIC"]
+BLK = {1: 24, 4: 24, 24: 24, 72: 72, 168: 168}
 @njit(cache=False)
 def swings(h, l, c, s, I, T):
     """уровни за 30 дней: разворотный час — максимум (минимум) среди 12 часов с обеих сторон. → до ближайшего верха, до ближайшего низа, касаний рядом, часов от последнего верха и низа"""
@@ -51,6 +53,8 @@ def round_(p, w):
     m = 10.0**np.floor(np.log10(p)); x = p/m; g = np.array([1, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 9, 10]); d = np.log(g[None, :]/x[:, None]); j = np.abs(d).argmin(1); return d[np.arange(len(x)), j]/w
 def make(short=False):
     nm, P, W, Q, G2, cf = base(); lc, r1, s7, q7, ok, b = Q["lc"], Q["r1"], Q["s7"], Q["q7"], Q["ok"], Q["b"]; N = lc.shape[1]; q = P["q"]; lq = np.log(np.where(q > 0, q, np.nan))
+    for n_ in NON:
+        if n_ in nm: ok[nm.index(n_)] = False                                   # акции, сырьё и доли до размещения: не монеты
     r24 = lc-lag(lc, 24); fin = np.isfinite(lc); age = np.cumsum(fin, 1); lastt = np.where(fin.any(1), N-1-fin[:, ::-1].argmax(1), 0); full = N-1-lastt < 48; q24 = roll(q, 24, "mean")
     usual = ok & (age >= 1440) & (np.abs(r24) <= 2*s7) & (q24 <= 3*q7); hh = np.arange(N)
     for i in range(len(nm)):
