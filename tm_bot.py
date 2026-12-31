@@ -161,6 +161,14 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xbest не загрузился")
 try:
+    import xcurio  # 🔎 /curio — двигатель любопытства: сам замечает странное, спрашивает, проверяет и рождает следующий вопрос; без ИИ, ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xcurio не загрузился")
+try:
+    import xlive  # ⏱ /live — живые минуты: прогнозы на 1–15 минут, запись на GitHub, здесь страница и сообщения; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xlive не загрузился")
+try:
     import xreg  # 🗺 /map — карта перевеса: реестр сигналов, ночная охота за вынужденными участниками, размер «было бы так»
 except Exception:
     logging.getLogger("tm").exception("xreg не загрузился")
