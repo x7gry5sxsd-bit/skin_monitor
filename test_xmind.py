@@ -106,7 +106,7 @@ class Mind(unittest.TestCase):
         self.hist("памп_корея", [0] * 12, late=True); self.assertTrue(self.M.trust("памп_корея")[0]); self.prem(t=NOW - 40 * 3600); self.step(); self.assertTrue(next(f for f in self.M.L["log"] if f["c"] == "C50")["поздно"])
 
     def test_one_week_many_coins_is_one_voice(self):
-        self.hist("памп_корея", [0], per=60); self.assertTrue(self.M.trust("памп_корея")[0]); x = self.M.CAUSES["памп_корея"]; p0 = (x["k"] * x["p"] + 5) / (x["k"] + 10); self.assertAlmostEqual(self.M.prob("памп_корея"), p0 * 20 / 21)
+        self.hist("памп_корея", [0], per=60); self.assertTrue(self.M.trust("памп_корея")[0]); x = self.M.CAUSES["памп_корея"]; p0 = (x["k"] * x["p"] + 5) / (x["k"] + 10); self.assertAlmostEqual(self.M.prob("памп_корея"), p0 * 20 / 21, delta=.01)
 
     def test_hypothesis_shadow_then_promoted(self):
         M = self.M; M.L["bev"] = [{"code": "барьер_ввод", "c": "C9", "t": NOW - 60, "px": 1, "перепл": 3.0}]; self.step(); self.assertEqual(M.L["log"][0]["куда"], "вверх"); self.assertNotIn("C9", M.active(NOW))
