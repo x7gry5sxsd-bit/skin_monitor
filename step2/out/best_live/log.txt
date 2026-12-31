@@ -1,0 +1,32 @@
+монет Gate 513
+Gate: монет 88 секунд 20
+ENJ час +10.6% покупки -0.012539873258959278 (None, 0.9460878422439043)
+KGEN час +5.1% покупки None (None, 2.069795160741703)
+PROVE час -3.8% покупки None (None, 14.573677227639534)
+PAPER час +3.7% покупки None (None, 0.5894707010534282)
+COLLECT час -3.5% покупки None (None, -1.9368312782880468)
+JELLYJELLY час -2.9% покупки None (None, -1.2303270059241715)
+полный круг, секунд 20
+🎯 ЛУЧШИЕ СИТУАЦИИ · xbest v1.0 · 31.12
+Просмотр 31.12 07:40 Мск: монет 88, источник Gate. Планка +1,0% после издержек. Binance не отдаёт данные отсюда (код 451): считаю по Gate, сигнал там слабее.
+
+Сейчас лучших ситуаций нет. Это нормально: в 2026 году их не было примерно в половине дней.
+сообщений 0 []
+[["PROVE", 14.6, -0.038, null], ["TRX", -8.0, -0.0, null], ["STRK", 2.4, -0.004, null], ["INIT", -2.4, -0.02, null], ["HYPE", 2.3, 0.012, null]]
+Traceback (most recent call last):
+  File "/home/runner/work/skin_monitor/skin_monitor/step2/best_live.py", line 8, in <module>
+    X.L.pop("h", None); t = time.time(); X.step(now if now % 3600 > 45 else now + 45); print("полный круг, секунд %.0f" % (time.time()-t)); print(X.brief()); print("сообщений", len(mm.sent), mm.sent[:1]); print(json.dumps(X.L.get("near"), ensure_ascii=False)); json.dump({k: v for k, v in X.L.items() if k != "sym"}, open("step2/out/best_live/state.json", "w"), ensure_ascii=False)
+                                                                                                                                                                                                                                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/json/__init__.py", line 179, in dump
+    for chunk in iterable:
+                 ^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/json/encoder.py", line 432, in _iterencode
+    yield from _iterencode_dict(o, _current_indent_level)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/json/encoder.py", line 406, in _iterencode_dict
+    yield from chunks
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/json/encoder.py", line 439, in _iterencode
+    o = _default(o)
+        ^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/json/encoder.py", line 180, in default
+    raise TypeError(f'Object of type {o.__class__.__name__} '
+TypeError: Object of type set is not JSON serializable
