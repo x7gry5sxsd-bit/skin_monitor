@@ -15,7 +15,7 @@ def times(a): return f"в {n1(a) if a < 9.5 else f'{a:.0f}'} раза" if a < 9.
 def plain(g, N, x, h):
     v = lambda n: float(x[N.index(n)]); w = 15 if h <= 15 else 60; r, r15 = math.exp(v("А 60/сутки")), math.exp(v("А 15/сутки"))
     if g == "А": k = max(r, r15); return (f"последние {'15 минут' if r15 > r else 'полчаса-час'} монету качает {times(k)} сильнее обычного" if k >= 1.3 else "монета притихла, качает слабее обычного" if k < .8 else "монету качает как обычно")
-    if g == "Б": m = v(f"Б ход {w}"); return f"за {w} минут монета {'выросла' if m > 0 else 'упала'} {'сильно' if abs(m) > 1.5 else 'заметно' if abs(m) > .7 else 'чуть-чуть'} ({n1(abs(m))} обычного хода)"
+    if g == "Б": m = v(f"Б ход {w}"); return f"за {w} минут монета почти не двигалась" if abs(m) < .2 else f"за {w} минут монета {'выросла' if m > 0 else 'упала'} {'сильно' if abs(m) > 1.5 else 'заметно' if abs(m) > .7 else 'чуть-чуть'} ({n1(abs(m))} обычного хода)"
     if g == "В": k = math.exp(v("В оборот 60")); return f"торгуют {times(k)} больше обычного" if k >= 1.3 else "торгуют меньше обычного" if k < .8 else "торгуют как обычно"
     if g == "Д": k = 100 * (math.exp(v("Д позиции 1440")) - 1); return "данных о позициях нет" if not math.isfinite(k) else f"за сутки открытых позиций стало {'больше' if k > 0 else 'меньше'} на {n1(abs(k), 0)}%"
     if g == "Е": k = v("Е ставка") / 10; return "ставка фандинга спокойная" if abs(k) < .02 else f"{'лонги' if k > 0 else 'шорты'} платят {n1(abs(k), 2)}% за удержание: их слишком много"
@@ -138,7 +138,7 @@ class Eyes:
         return o
 
 # ───────────── счёт ─────────────
-RULE = dict(дней=5, движений=60, вверх=15, вниз=15, разница=.05, t=2.5); PROVED = {"буря": "история: 69 дней 2026 и два месяца 2024"}
+RULE = dict(дней=5, движений=60, вверх=15, вниз=15, разница=.05, t=2.5); PROVED = {"буря": "история: 29 дней декабря 2026 и два месяца 2024"}
 class Score:
     """Движение — все прогнозы голоса, начатые в одной четверти часа: их качнул один рынок. Погрешность считаю по движениям."""
     def __init__(z): z.C = {}; z.B = {}
@@ -263,7 +263,7 @@ class Now:
             z.done.append(g); z.new.append(g); z.dirty |= bool(g.get("тг"))
         z.pub = keep; z.done = z.done[-1500:]; z.eyes.settle(D)
     def dump(z):
-        r5 = lambda g: {k: (float(f"{v:.6g}") if k in ("px", "lo", "hi", "отмена", "конец") and v is not None else v) for k, v in g.items()}; now = int(time.time()); return {"t": now, "версия": "сейчас 1", "монет": len(z.D.N), "начало": START, "решение": END, "написано": z.n, "шагов": z.ev, "сделок_в_ленте": z.D.got, "лента_молчит": round(now - z.D.seen) if z.D.seen else None, "круг_секунд": z.cyc, "сейчас": [r5(g) for g in sorted(z.pub, key=lambda g: (g["h"], g["слабый"], -g["p"]))], "итоги": [r5(g) for g in [x for x in z.done[:-160] if x.get("тг")][-60:] + z.done[-160:]], "таблица": z.sc.table(), "приборы": z.eyes.table(), "дни": z.sc.days(), "громко": {k: [z.D.N[i] + ("↑" if v[i] > 0 else "↓") for i in np.where(v != 0)[0][:12]] for k, v in z.eyes.loud.items()}, "новости": [x[1][:140] for x in list(z.eyes.news)[-40:] if x[0] and x[2]], "сбои": dict(NOTE)}
+        r5 = lambda g: {k: (float(f"{v:.6g}") if k in ("px", "lo", "hi", "отмена", "конец") and v is not None else v) for k, v in g.items()}; now = int(time.time()); return {"t": now, "версия": "сейчас 1", "монет": len(z.D.N), "начало": START, "решение": END, "написано": z.n, "шагов": z.ev, "сделок_в_ленте": z.D.got, "лента_молчит": max(0, round(now - z.D.seen)) if z.D.seen else None, "круг_секунд": z.cyc, "сейчас": [r5(g) for g in sorted(z.pub, key=lambda g: (g["h"], g["слабый"], -g["p"]))], "итоги": [r5(g) for g in [x for x in z.done[:-160] if x.get("тг")][-60:] + z.done[-160:]], "таблица": z.sc.table(), "приборы": z.eyes.table(), "дни": z.sc.days(), "громко": {k: [z.D.N[i] + ("↑" if v[i] > 0 else "↓") for i in np.where(v != 0)[0][:12]] for k, v in z.eyes.loud.items()}, "новости": [x[1][:140] for x in list(z.eyes.news)[-40:] if x[0] and x[2]], "сбои": dict(NOTE)}
 def sh(c): return subprocess.run(c, shell=True, capture_output=True, text=True)
 class Post:
     """Свежая запись — одна заметка в отдельной ветке, история не растёт. Полный журнал — раз в 20 минут в основной ветке."""
