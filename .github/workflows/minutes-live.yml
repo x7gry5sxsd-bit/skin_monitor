@@ -1,0 +1,572 @@
+# Живые минуты: запись прогнозов до исхода и сверка. Только ветка claude/minutes-live. Без ключей и сделок, открытые данные бирж.
+# Одна цепочка до 21.01.2027: части по ~5 ч 25 мин, следующая начинается, когда кончилась прошлая.
+name: minutes-live
+on:
+  push:
+    branches: [claude/minutes-live]
+    paths: ["minutes/RUN"]
+permissions: {contents: write}
+concurrency: {group: minutes-live, cancel-in-progress: true}
+jobs:
+  p1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p1 python -u minutes/live.py"}]
+  p2:
+    needs: p1
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p2 python -u minutes/live.py"}]
+  p3:
+    needs: p2
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p3 python -u minutes/live.py"}]
+  p4:
+    needs: p3
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p4 python -u minutes/live.py"}]
+  p5:
+    needs: p4
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p5 python -u minutes/live.py"}]
+  p6:
+    needs: p5
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p6 python -u minutes/live.py"}]
+  p7:
+    needs: p6
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p7 python -u minutes/live.py"}]
+  p8:
+    needs: p7
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p8 python -u minutes/live.py"}]
+  p9:
+    needs: p8
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p9 python -u minutes/live.py"}]
+  p10:
+    needs: p9
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p10 python -u minutes/live.py"}]
+  p11:
+    needs: p10
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p11 python -u minutes/live.py"}]
+  p12:
+    needs: p11
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p12 python -u minutes/live.py"}]
+  p13:
+    needs: p12
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p13 python -u minutes/live.py"}]
+  p14:
+    needs: p13
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p14 python -u minutes/live.py"}]
+  p15:
+    needs: p14
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p15 python -u minutes/live.py"}]
+  p16:
+    needs: p15
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p16 python -u minutes/live.py"}]
+  p17:
+    needs: p16
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p17 python -u minutes/live.py"}]
+  p18:
+    needs: p17
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p18 python -u minutes/live.py"}]
+  p19:
+    needs: p18
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p19 python -u minutes/live.py"}]
+  p20:
+    needs: p19
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p20 python -u minutes/live.py"}]
+  p21:
+    needs: p20
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p21 python -u minutes/live.py"}]
+  p22:
+    needs: p21
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p22 python -u minutes/live.py"}]
+  p23:
+    needs: p22
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p23 python -u minutes/live.py"}]
+  p24:
+    needs: p23
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p24 python -u minutes/live.py"}]
+  p25:
+    needs: p24
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p25 python -u minutes/live.py"}]
+  p26:
+    needs: p25
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p26 python -u minutes/live.py"}]
+  p27:
+    needs: p26
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p27 python -u minutes/live.py"}]
+  p28:
+    needs: p27
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p28 python -u minutes/live.py"}]
+  p29:
+    needs: p28
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p29 python -u minutes/live.py"}]
+  p30:
+    needs: p29
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p30 python -u minutes/live.py"}]
+  p31:
+    needs: p30
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p31 python -u minutes/live.py"}]
+  p32:
+    needs: p31
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p32 python -u minutes/live.py"}]
+  p33:
+    needs: p32
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p33 python -u minutes/live.py"}]
+  p34:
+    needs: p33
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p34 python -u minutes/live.py"}]
+  p35:
+    needs: p34
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p35 python -u minutes/live.py"}]
+  p36:
+    needs: p35
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p36 python -u minutes/live.py"}]
+  p37:
+    needs: p36
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p37 python -u minutes/live.py"}]
+  p38:
+    needs: p37
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p38 python -u minutes/live.py"}]
+  p39:
+    needs: p38
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p39 python -u minutes/live.py"}]
+  p40:
+    needs: p39
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p40 python -u minutes/live.py"}]
+  p41:
+    needs: p40
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p41 python -u minutes/live.py"}]
+  p42:
+    needs: p41
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p42 python -u minutes/live.py"}]
+  p43:
+    needs: p42
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p43 python -u minutes/live.py"}]
+  p44:
+    needs: p43
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p44 python -u minutes/live.py"}]
+  p45:
+    needs: p44
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p45 python -u minutes/live.py"}]
+  p46:
+    needs: p45
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p46 python -u minutes/live.py"}]
+  p47:
+    needs: p46
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p47 python -u minutes/live.py"}]
+  p48:
+    needs: p47
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p48 python -u minutes/live.py"}]
+  p49:
+    needs: p48
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p49 python -u minutes/live.py"}]
+  p50:
+    needs: p49
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p50 python -u minutes/live.py"}]
+  p51:
+    needs: p50
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p51 python -u minutes/live.py"}]
+  p52:
+    needs: p51
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p52 python -u minutes/live.py"}]
+  p53:
+    needs: p52
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p53 python -u minutes/live.py"}]
+  p54:
+    needs: p53
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p54 python -u minutes/live.py"}]
+  p55:
+    needs: p54
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p55 python -u minutes/live.py"}]
+  p56:
+    needs: p55
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p56 python -u minutes/live.py"}]
+  p57:
+    needs: p56
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p57 python -u minutes/live.py"}]
+  p58:
+    needs: p57
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p58 python -u minutes/live.py"}]
+  p59:
+    needs: p58
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p59 python -u minutes/live.py"}]
+  p60:
+    needs: p59
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p60 python -u minutes/live.py"}]
+  p61:
+    needs: p60
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p61 python -u minutes/live.py"}]
+  p62:
+    needs: p61
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p62 python -u minutes/live.py"}]
+  p63:
+    needs: p62
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p63 python -u minutes/live.py"}]
+  p64:
+    needs: p63
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p64 python -u minutes/live.py"}]
+  p65:
+    needs: p64
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p65 python -u minutes/live.py"}]
+  p66:
+    needs: p65
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p66 python -u minutes/live.py"}]
+  p67:
+    needs: p66
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p67 python -u minutes/live.py"}]
+  p68:
+    needs: p67
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p68 python -u minutes/live.py"}]
+  p69:
+    needs: p68
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p69 python -u minutes/live.py"}]
+  p70:
+    needs: p69
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p70 python -u minutes/live.py"}]
+  p71:
+    needs: p70
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p71 python -u minutes/live.py"}]
+  p72:
+    needs: p71
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p72 python -u minutes/live.py"}]
+  p73:
+    needs: p72
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p73 python -u minutes/live.py"}]
+  p74:
+    needs: p73
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p74 python -u minutes/live.py"}]
+  p75:
+    needs: p74
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p75 python -u minutes/live.py"}]
+  p76:
+    needs: p75
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p76 python -u minutes/live.py"}]
+  p77:
+    needs: p76
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p77 python -u minutes/live.py"}]
+  p78:
+    needs: p77
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p78 python -u minutes/live.py"}]
+  p79:
+    needs: p78
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p79 python -u minutes/live.py"}]
+  p80:
+    needs: p79
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p80 python -u minutes/live.py"}]
+  p81:
+    needs: p80
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p81 python -u minutes/live.py"}]
+  p82:
+    needs: p81
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p82 python -u minutes/live.py"}]
+  p83:
+    needs: p82
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p83 python -u minutes/live.py"}]
+  p84:
+    needs: p83
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p84 python -u minutes/live.py"}]
+  p85:
+    needs: p84
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p85 python -u minutes/live.py"}]
+  p86:
+    needs: p85
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p86 python -u minutes/live.py"}]
+  p87:
+    needs: p86
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p87 python -u minutes/live.py"}]
+  p88:
+    needs: p87
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p88 python -u minutes/live.py"}]
+  p89:
+    needs: p88
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p89 python -u minutes/live.py"}]
+  p90:
+    needs: p89
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p90 python -u minutes/live.py"}]
+  p91:
+    needs: p90
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p91 python -u minutes/live.py"}]
+  p92:
+    needs: p91
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p92 python -u minutes/live.py"}]
+  p93:
+    needs: p92
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p93 python -u minutes/live.py"}]
+  p94:
+    needs: p93
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps: [{uses: actions/checkout@v4, with: {ref: claude/minutes-live, fetch-depth: 1}}, {run: "pip install -q requests && PART=p94 python -u minutes/live.py"}]

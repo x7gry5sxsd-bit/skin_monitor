@@ -1,5 +1,0 @@
-requests
-flask
-brotli
-psycopg2-binary
-websocket-client
