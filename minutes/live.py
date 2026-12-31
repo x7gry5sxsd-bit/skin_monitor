@@ -128,11 +128,25 @@ def verdict(D, now):
     if n >= 400 or now >= END: e["итог"] = "работает" if n >= 200 and (e.get("t") or 0) >= 2.5 and e["монет"] >= 30 and e["остаётся"] > 0 and (e["без_лучшей"] or 0) > 0 and e["без_лучшего_1"] > 0 and e["пустышка"] < e["остаётся"] else "не работает"
     return e
 
+# ───────────── допуск в Telegram (31.12.2026, 12:45 Мск) ─────────────
+# Правила экзамена и голос «вслух» не тронуты. Отдельно решаю, кого показывать владельцу: одного удачного часа мало.
+RULE = {"дней": 5, "движений": 60, "вверх": 15, "вниз": 15, "t": 2.5}
+def admit(D):
+    """Все прогнозы голоса из одной четверти часа — одно движение рынка. → {голос: счёт по движениям на каждом сроке и можно ли в Telegram}"""
+    o = {}
+    for k in PRIOR:
+        for h in HZ:
+            V = [(int(g["t"] // 900), *g["и"][str(h)][:2], g["s"]) for g in D if g["г"] == k and (g.get("и") or {}).get(str(h))]
+            if not V: continue
+            B = collections.defaultdict(list); [B[v[0]].append(v) for v in V]; e = [sum(v[1] for v in b) for b in B.values()]; n = len(V); se = math.sqrt(sum(x * x for x in e)) or 1e-9; up = sum(sum(v[2] * v[3] for v in b) > 0 for b in B.values()); w = sum(v[2] > 0 for v in V); r = {"n": n, "сбылось": w, "движений": len(B), "дней": len({b // 96 for b in B}), "вверх": up, "вниз": len(B) - up, "t": round(sum(e) / se, 1)}
+            r["тг"] = int(r["дней"] >= RULE["дней"] and r["движений"] >= RULE["движений"] and up >= RULE["вверх"] and r["вниз"] >= RULE["вниз"] and r["t"] >= RULE["t"]); o[f"{k}|{h}"] = r
+    return o
+
 # ───────────── прогноз и сверка ─────────────
 def new(x, M, mind, t, last):
     k = (x["c"], x["г"].split()[0])
     if t - last.get(k, 0) < COOL: return None
-    last[k] = t; b, a, _ = M.q[x["c"]]; h, m, loud = mind.best(x["г"], t); s = M.sigma(x["c"]); return dict(x, t=round(t, 1), h=h, жду=round(m, 5), цена_круга=round(a / b - 1 + FEE, 5), размах=None if s is None else round(s, 5), вслух=int(loud), rnd=random.choice((1, -1)), и={})
+    last[k] = t; b, a, _ = M.q[x["c"]]; h, m, loud = mind.best(x["г"], t); s = M.sigma(x["c"]); return dict(x, t=round(t, 1), px=float(f"{(a + b) / 2:.6g}"), h=h, жду=round(m, 5), цена_круга=round(a / b - 1 + FEE, 5), размах=None if s is None else round(s, 5), вслух=int(loud), rnd=random.choice((1, -1)), и={})
 def follow(P, M, t):
     """вход — первая цена стакана не раньше 2 с после прогноза; выход — по встречной цене в срок. → [доход после издержек, ход середины, то же со случайной стороной]"""
     done = []
@@ -162,7 +176,7 @@ def save(NEW, P, D, M, mind, t, note):
     if NEW:
         with open(f"{DIR}/{time.strftime('%Y-%m-%d', time.gmtime(t))}_{PART}.jsonl", "a", encoding="utf-8") as h: h.writelines(json.dumps(g, ensure_ascii=False) + "\n" for g in NEW)
         NEW.clear()
-    now = {"t": int(t), "монет": len(M.q), "начало": START, "всего": len(D), "экзамен": verdict(D, t), "голоса": table(D), "сейчас": sorted((g for g in P), key=lambda g: (-g["вслух"], -g["t"]))[:40], "итоги": [g for g in D if g.get("и")][-60:], "говорят": {k: dict(zip(("мин", "жду", "вслух"), mind.best(k, t))) for k in PRIOR}, "сбои": note}
+    now = {"t": int(t), "монет": len(M.q), "начало": START, "всего": len(D), "экзамен": verdict(D, t), "голоса": table(D), "допуск": admit(D), "сейчас": sorted((g for g in P), key=lambda g: (-g["вслух"], -g["t"]))[:40], "итоги": [g for g in D if g.get("и")][-60:], "говорят": {k: dict(zip(("мин", "жду", "вслух"), mind.best(k, t))) for k in PRIOR}, "сбои": note}
     json.dump(now, open("minutes/now.json", "w", encoding="utf-8"), ensure_ascii=False); sh("git add minutes; git commit -qm 'живые минуты'")
     for _ in range(5):
         if sh(f"git pull -q --rebase -X theirs origin {BR} && git push -q origin HEAD:{BR}") == 0: return True
