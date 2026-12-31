@@ -25,7 +25,7 @@ for ci, u in enumerate(L):
         try: g = N.day([(lambda b: gzip.decompress(b) if b else None)(fl.pop((d, h)).result()) for h in range(24)], tr, R, BR, mod, d, TM, int(u["трад"]), BG.get(d), fund)
         except Exception as e: print("сбой", c, d, repr(e)[:120]); continue
         if g is None: continue
-        px = float(np.exp(np.median(g["lm"]))); 
+        px = float(np.exp(np.median(g["lm"])))*g["tick"]; 
         if QM*px*mn > 50: continue
         U = max(round(50/(QM*px*mn)), 1)*QM*px*mn; sp = float(np.median((1e4*(g["BA"]-g["BB"])/((g["BB"]+g["BA"])/2+g["lo"]))[g["v"]])); M.append((c, d, sp, float(np.median(g["WW"][1])), float(np.median(g["WW"][2])), float(g["v"].mean()), len(g["tt"]), float(np.abs(g["tq"]).sum()*QM*px), int(u["трад"]), g["tick"]/px*1e4)); F.append(N.fisher(g, QM).astype(np.float32))
         if FIN is None:
