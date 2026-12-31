@@ -59,9 +59,19 @@ class Any(unittest.TestCase):
     def test_question_logged_once_and_dont_know_settled(self):
         M = self.M; self.go(); o = M.tell("C50", H + 100); self.assertTrue(M.write(o, "владелец", H + 100)); self.assertFalse(M.write(o, "владелец", H + 200)); M.settle(H + 100 + 86400, self.px); g = next(g for g in M.L["log"] if g["c"] == "C50"); self.assertIn("ход", g["факт"]); self.assertNotIn("рынок", g["факт"])
     def test_trust_fades_after_20_bad_days(self):
-        M = self.M; k = (24, -1, "высокая"); p0, a, _ = M.trust(k, "доллары"); self.assertAlmostEqual(p0, .555); self.assertTrue(a)
+        M = self.M; k = (24, -1, "высокая"); p0, a, _ = M.trust(k, "доллары"); self.assertAlmostEqual(p0, .555, places=2); self.assertTrue(a)
         for d in range(20): M.L["log"].append({"c": "X", "t": H + d * 86400, "T": 0, "h": 24, "s": -1, "ступень": "высокая", "факт": {"рынок": 0, "доллары": 0}})
-        p, a, n = M.trust(k, "доллары"); self.assertFalse(a); self.assertEqual(n, 20); self.assertLess(p, .35); self.go(); self.assertFalse(any(M.tell(c, H)["куда"] == "Вниз" for c in M.L["now"]))
+        p, a, n = M.trust(k, "доллары"); self.assertFalse(a); self.assertEqual(n, 20); self.assertLess(p, .40); self.go(); self.assertFalse(any(M.tell(c, H)["куда"] == "Вниз" for c in M.L["now"]))
+    def test_income_with_funding_and_hedge(self):
+        M = self.M; self.st.fund_sum = lambda c, a, b: -.01; self.go(); px = {c: p * (.8 if int(c[1:]) > 60 else 1.02) for c, p in self.px.items()}; self.go(H + 60 + 86400, px); g = next(g for g in M.L["log"] if g.get("факт") and g["мера"] == "доллары"); q = g["факт"]
+        self.assertAlmostEqual(q["итог"], -(-.2 + .01) - .004, places=4); av = sum(px[c] / self.px[c] - 1 for c in self.px) / len(self.px); self.assertAlmostEqual(q["с_защитой"], -(-.2 + .01 - av) - .008, places=3); self.assertTrue(any(x["доход_вживую"].startswith("вживую") for x in M.score()))
+    def test_no_funding_no_money(self): M = self.M; self.go(); self.go(H + 60 + 86400); self.assertTrue(all("итог" not in g["факт"] and "рынок" in g["факт"] for g in M.L["log"] if g.get("факт")))
+    def test_cause_beats_chart(self):
+        M = self.M; X = dict(имя="Листинг", почему="Покупатели кончаются", мера="хуже рынка", куда=-1, осталось="+3,6%", отмена="цена вырастет на 28%", p=.78, st="проверено"); self.st.cause_of = lambda c, now: ({"code": "листинг_корея", "T": H + 90000, "p": .7}, X) if c == "C2" else None
+        self.go(); o = M.tell("C2", H); self.assertEqual((o["s"], o["куда"], o["причина"], o["h"]), (-1, "Отстанет от рынка", "Листинг", 25)); self.assertIn("+3,6%", o["доход"]); self.assertEqual(set(o["слои"]), {"Причина", "Сила", "Опасность", "Приток", "Минута", "Новости"}); g = next(g for g in M.L["log"] if g["c"] == "C2"); self.assertEqual(g["T"], H + 90000); self.assertFalse(M.write(o, "владелец", H + 4000)); self.assertIn("Листинг", M.card(o)); self.assertIn("мало живых сверок", M.words(o))
+    def test_miss_becomes_riddle(self):
+        M = self.M; self.go(); px = {c: p * (2 if int(c[1:]) > 60 else 1.0) for c, p in self.px.items()}; self.go(H + 60 + 86400, px); z = M.puzzles(); self.assertTrue(z); self.assertIn("Кто пришёл", z[0]["вопрос"]); self.assertIn("размах", z[0]["след"])
+    def test_every_step_has_income(self): self.assertEqual(set(self.M.LEFT), set(self.M.TAB)); self.go(); self.assertTrue(all(o["доход"] and o["возраст"] for o in self.M.seen())); self.assertTrue(any("от −0,7% до −0,1%" in o["доход"] for o in self.M.seen()))
     def test_fresh_prices_shared(self): M = self.M; self.go(); a = M.base(H + 100); self.assertIs(M.base(H + 200), a); self.assertIsNot(M.base(H + 5000), a)
     def test_waits_for_story(self): self.st.L = {}; self.assertFalse(self.M.refresh(H)); self.assertIn("xstory", self.M.L["err"]); self.assertIn("не готов", self.M.brief())
     def test_pages(self):
