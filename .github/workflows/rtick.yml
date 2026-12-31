@@ -1,0 +1,21 @@
+# Взлёт по секундам (31.12.2026). Только ветка claude/step2-causes: открытые архивы Binance и Gate, без ключей и сделок.
+name: rtick
+on:
+  push:
+    branches: [claude/step2-causes]
+    paths: ["step2/RTICK"]
+permissions: {contents: write}
+jobs:
+  part:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy: {fail-fast: false, matrix: {i: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy pandas
+      - run: python -u step2/rise_tick.py ${{ matrix.i }} 16
+      - run: |
+          git config user.name "research-bot"; git config user.email "research-bot@users.noreply.github.com"; git add -A step2/out && git commit -q -m "rtick ${{ matrix.i }}"
+          for i in 1 2 3 4 5 6 7 8 9 10; do git pull -q --rebase origin claude/step2-causes && git push -q origin HEAD:claude/step2-causes && break; sleep $((RANDOM % 9 + 2)); done
