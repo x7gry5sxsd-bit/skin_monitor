@@ -32,7 +32,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -q requests numpy pandas scipy scikit-learn
+      - run: pip install -q requests numpy pandas scipy scikit-learn numba
       - name: расчёт
         run: mkdir -p step2/out/${{ matrix.job }} && python step2/${{ matrix.job }}.py 2>&1 | tail -c 60000 | tee step2/out/${{ matrix.job }}/log.txt
       - name: результат — в эту же ветку
