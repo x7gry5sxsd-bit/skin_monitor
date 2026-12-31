@@ -8,8 +8,8 @@ H = 1798700400 // 3600 * 3600
 
 def load():
     from flask import Flask
-    mm = types.ModuleType("mm_scanner"); mm.app = Flask("best_test"); mm.STATS_TOKEN = "S"; mm.TG_ALLOW = set(); mm.sent = []; mm.tg = mm.sent.append; xp = types.ModuleType("xpaper"); xp.db = []; xp.q = lambda q, a=None, fetch=False: xp.db.append(a) if not fetch else []
-    old = {k: sys.modules.get(k) for k in ("mm_scanner", "xpaper")}; sys.modules["mm_scanner"], sys.modules["xpaper"] = mm, xp; os.environ["XBEST_ON"] = "0"
+    mm = types.ModuleType("mm_scanner"); mm.app = Flask("best_test"); mm.STATS_TOKEN = "S"; mm.TG_ALLOW = {"xbest"}; mm.sent = []; mm.ans = []; mm.tg_send = lambda t, tries=2, reply=None, quiet=False: ((mm.ans if reply else mm.sent).append(t), (True, 100 + len(mm.sent), None))[1]; xp = types.ModuleType("xpaper"); xp.db = []; xp.q = lambda q, a=None, fetch=False: xp.db.append(a) if not fetch else []
+    old = {k: sys.modules.get(k) for k in ("mm_scanner", "xpaper", "xsay")}; sys.modules.pop("xsay", None); sys.modules["mm_scanner"], sys.modules["xpaper"] = mm, xp; os.environ["XBEST_ON"] = "0"
     try: sp = importlib.util.spec_from_file_location("xbest_t", os.path.join(ROOT, "xbest.py")); M = importlib.util.module_from_spec(sp); sp.loader.exec_module(M)
     finally:
         for k, v in old.items(): sys.modules.pop(k, None) if v is None else sys.modules.__setitem__(k, v)
@@ -43,15 +43,15 @@ class Best(unittest.TestCase):
     def test_unclosed_bar_not_used(self): self.B["C1"][-1][4] = "20"; self.go(); self.assertEqual(self.M.L["log"], [])
     def test_rise_without_buyers_is_down(self):
         self.B["C1"] = bars(.20, .47); self.B["C2"] = bars(.10, .49); self.B["C3"] = bars(.20, .55); self.B["C4"] = bars(.07, .45); self.B["C59"] = bars(.3, .4); self.go(); g = {x["c"]: x for x in self.M.L["log"]}
-        self.assertEqual({c: x["вид"] for c, x in g.items()}, {"C1": "взлёт15", "C2": "взлёт9"}); self.assertEqual(g["C1"]["T"], H + 60 + 86400); t = self.mm.sent[0]; self.assertEqual(len(self.mm.sent), 1)
-        for w in ("C1: ВНИЗ", "Верно", "После издержек", "худший случай −530%", "Почему сейчас", "Отменит", "ГИПОТЕЗА", "Оговорка", "Живой экзамен идёт", "47,0%"): self.assertIn(w, t)
+        self.assertEqual({c: x["вид"] for c, x in g.items()}, {"C1": "взлёт15", "C2": "взлёт9"}); self.assertEqual(g["C1"]["T"], H + 60 + 86400); self.assertEqual(self.mm.sent, []); t = self.M.words(g["C1"])      # гипотеза в Telegram не идёт
+        for w in ("🔻 C1 вниз, сутки (до ", "Цена сейчас: ", "Жду: ", "Вероятность: ", "таких ещё не было", "После издержек", "худший случай −530%", "Почему: ", "Отменю: ", "🟡 Гипотеза", "Оговорка", "47,0%"): self.assertIn(w, t)
         for w in ("пауза", "ошибк", "вручную", "не сработал", "закрыл сам", "⛔"): self.assertNotIn(w, t.lower())
     def test_crash_is_shadow_hypothesis(self): self.B["C1"] = bars(-.2, .55); self.go(); g = self.M.L["log"][0]; self.assertEqual((g["вид"], self.M.KIND[g["вид"]]["s"]), ("обвал15", 1)); self.assertEqual(self.mm.sent, []); self.assertIn("нет", self.M.brief())
     def test_market_rise_is_not_a_signal(self): self.B = {c: bars(.12, .45) for c in self.B}; self.go(); self.assertEqual(self.M.L["log"], [])
     def test_once_a_day_and_once_an_hour(self):
-        self.B["C1"] = bars(.2, .4); self.go(); self.go(H + 90); self.assertEqual(len(self.M.L["log"]), 1); self.M.L["h"] = 0; self.go(H + 120); self.assertEqual((len(self.M.L["log"]), len(self.mm.sent)), (1, 1))
+        self.B["C1"] = bars(.2, .4); self.go(); self.go(H + 90); self.assertEqual(len(self.M.L["log"]), 1); self.M.L["h"] = 0; self.go(H + 120); self.assertEqual((len(self.M.L["log"]), len(self.mm.sent)), (1, 0))
     def test_korea_listing_excluded(self):
-        X = types.ModuleType("xmind"); X.active = lambda now: {"C1": [{"code": "листинг_корея", "T": H + 9e4}], "C7": [{"code": "делистинг_24ч", "T": H + 80000}]}; sys.modules["xmind"] = X; self.B["C1"] = bars(.2, .4); self.go(); g = self.M.L["log"]; self.assertEqual([(x["c"], x["вид"], x["T"]) for x in g], [("C7", "делистинг", H + 80000)]); self.assertIn("ГИПОТЕЗА", self.mm.sent[0])
+        X = types.ModuleType("xmind"); X.active = lambda now: {"C1": [{"code": "листинг_корея", "T": H + 9e4}], "C7": [{"code": "делистинг_24ч", "T": H + 80000}]}; sys.modules["xmind"] = X; self.B["C1"] = bars(.2, .4); self.go(); g = self.M.L["log"]; self.assertEqual([(x["c"], x["вид"], x["T"]) for x in g], [("C7", "делистинг", H + 80000)]); self.assertEqual(self.mm.sent, [])
     def test_closed_by_country_falls_back(self):
         self.closed = "Binance не отдаёт данные отсюда (код 451)"; f = self.M.shape([float(x[4]) for x in bars(.2)[:-1]], [1e6] * 175, None); c = self.M.shape([float(x[4]) for x in bars()[:-1]], [1e6] * 175, None); self.M.from_gate = lambda now, G: {**{f"C{k}": dict(c, c=f"C{k}") for k in range(2, 60)}, "C1": dict(f, c="C1", **{"покупки": -.05})}
         self.go(); g = self.M.L["log"][0]; self.assertEqual((g["вид"], g["ист"]), ("взлёт_gate", "Gate")); self.assertIn("451", self.M.brief()); self.assertEqual(self.mm.sent, []); self.assertIn("Binance сейчас недоступен", self.M.words(g))
@@ -77,14 +77,16 @@ class Best(unittest.TestCase):
         N = types.ModuleType("xnews"); N.coin_news = lambda c, h: [{"title": "<b>новость</b>", "t": 1}]; keep = sys.modules.get("xnews"); sys.modules["xnews"] = N
         try: self.B["C1"] = bars(.2, .4); self.go()
         finally: sys.modules.pop("xnews") if keep is None else sys.modules.__setitem__("xnews", keep)
-        g = self.M.L["log"][0]; v = g["вокруг"]; self.assertEqual(set(v), {"причина", "спор", "минута", "приток", "опасность", "новости"}); self.assertIn("40%", v["приток"]); self.assertIn("ВНИЗ", self.mm.sent[0]); self.assertNotIn("<b>новость", self.mm.app.test_client().get("/best?t=S").get_data(True))
+        g = self.M.L["log"][0]; v = g["вокруг"]; self.assertEqual(set(v), {"причина", "спор", "минута", "приток", "опасность", "новости"}); self.assertIn("40%", v["приток"]); self.assertIn("C1 вниз", self.M.words(g)); self.assertNotIn("<b>новость", self.mm.app.test_client().get("/best?t=S").get_data(True))
         self.assertIn("вниз до", self.M.for_coin("C1", H + 100)); self.assertIsNone(self.M.for_coin("C2", H + 100))
         L = self.M.lesson; self.assertIsNone(L(g)); self.assertIn("Катастрофа", L({"факт": {"итог": -.5}})); self.assertIn("Стоп отнял", L({"факт": {"итог": .1, "худшее": -.4}})); self.assertIn("спокойно", L({"факт": {"итог": .1, "худшее": -.1}})); self.assertIn("Почти ноль", L({"факт": {"итог": -.02}}))
+    def test_proven_speaks_and_answers(self):
+        M = self.M; M.exam = lambda: {"итог": "подтверждена", "счёт": 3.0, "сверено": 60, "катастроф": 0}; self.B["C1"] = bars(.2, .4); self.go(); self.assertEqual(len(self.mm.sent), 1); self.assertIn("✅ Проверено", self.mm.sent[0]); self.assertFalse(M.answer()); self.go(H + 60 + 86400, dict(self.G, C1=(9.0, 5e6))); self.assertTrue(M.answer()); self.assertFalse(M.answer()); self.assertIn("✅ Сбылось. C1: было", self.mm.ans[0]); self.assertIn("После издержек +9,5%", self.mm.ans[0])
     def test_miss_becomes_puzzle(self): self.B["C1"] = bars(.2, .4); self.go(); self.go(H + 60 + 86400, dict(self.G, C1=(14.0, 5e6))); z = self.M.puzzles(); self.assertEqual(z[0]["монета"], "C1"); self.assertIn("Кто её двигал", z[0]["вопрос"]); t = self.mm.app.test_client().get("/best?t=S").get_data(True); [self.assertIn(w, t) for w in ("Видели:", "Кончилось:", "Учит:", "Катастрофа")]
     def test_pages(self):
         self.B["C1"] = bars(.2, .4); self.B["C2"] = bars(-.2, .6); self.go(); c = self.mm.app.test_client(); self.assertEqual(c.get("/best").status_code, 403); t = c.get("/best?t=S").get_data(True)
         for w in ("C1: вниз", "C2: вверх", "Гипотеза", "Вероятность", "Худший случай", "Что отменит", "Можно ли верить", "Что вышло", "Август–декабрь 2026", "Живой экзамен", "Ставка на случай"): self.assertIn(w, t)
-        self.assertNotIn("nan%", t); self.assertIn("ВНИЗ", c.get("/best/brief?t=S").get_data(True)); j = json.loads(c.get("/best/log?t=S").get_data(True)); self.assertEqual(len(j["прогнозы"]), 2)
+        self.assertNotIn("nan%", t); self.assertIn("C1 вниз", c.get("/best/brief?t=S").get_data(True)); j = json.loads(c.get("/best/log?t=S").get_data(True)); self.assertEqual(len(j["прогнозы"]), 2)
     def test_twin_names(self): G = {"PEPE": 1, "1000SATS": 1}; self.assertEqual([self.M.twin(x, G) for x in ("1000PEPE", "1000SATS", "НЕТ")], ["PEPE", "1000SATS", None])
     def test_no_orders_no_keys(self):
         for w in ("orders", "SECRET", "API_KEY", "os.environ[", ".post(", "proxies"): self.assertNotIn(w, SRC)
