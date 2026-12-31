@@ -1,0 +1,19 @@
+# Почерк роботов (31.12.2026). Только ветка claude/step2-causes: открытый архив сделок Gate, без ключей и сделок.
+name: hand2
+on:
+  push:
+    branches: [claude/step2-causes]
+    paths: ["step2/HAND2"]
+jobs:
+  part:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy: {fail-fast: false, matrix: {i: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy pandas
+      - run: python -u step2/hand2.py ${{ matrix.i }} 16
+      - uses: actions/upload-artifact@v4
+        with: {name: "hand2-${{ matrix.i }}", path: data/g*, retention-days: 14}
