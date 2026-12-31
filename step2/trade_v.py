@@ -8,7 +8,7 @@ def dev(D, i, k):
     f["цена за 1 ч"] = a*(D.C5[i, j-1]-D.C5[i, j-13])/D.s7[i]; f["цена за 15 м"] = a*(D.C5[i, j-1]-D.C5[i, j-4])/D.s7[i]; f["размах 1 ч"] = np.log(np.stack([np.diff(D.C5[i, j-1-w])**2 if False else (D.C5[i, j-1-w]-D.C5[i, j-2-w])**2 for w in range(12)]).sum(0)+1e-7)
     f["приток 1 ч"] = (D.cI[i, j+1]-D.cI[i, j-11])/12/b6; f["приток 15 м"] = (D.cI[i, j+1]-D.cI[i, j-2])/3/b6; f["позиции 1 ч"] = D.oi[i, j]-D.oi[i, j-12]; f["позиции 15 м"] = D.oi[i, j]-D.oi[i, j-3]; f["напор 1 ч"] = a*(sm(D.cB, 12)/np.maximum(sm(D.cQ, 12), 1e-9)-.5); f["напор 15 м"] = a*(sm(D.cB, 3)/np.maximum(sm(D.cQ, 3), 1e-9)-.5); f["толпа за 3 ч (к нам)"] = d*(D.ls[i, j]-D.ls[i, j-36]); f["толпа (с нами)"] = d*D.ls[i, j]; f["крупные за 3 ч (к нам)"] = d*(D.top[i, j]-D.top[i, j-36]); f["премия 1 ч"] = a*sm(D.cP, 12)/12 if k >= 12 else np.full(len(i), np.nan); f["оборот 1 ч"] = sm(D.cQ, 12)/12/q24; f["оборот 15 м"] = sm(D.cQ, 3)/3/q24; x = D.mk["BTC"]; f["биткоин 1 ч"] = a*(x[i, j]-x[i, j-12]); return f
 for era in ("new", "old", "y22") if OPEN else ("new",):
-    for wv in (1, 2, 3, 4, 5):
+    for wv in (1, 2, 4, 5):
         D0 = load(era, (wv,)); PA = {"до июля 2026": np.isin(D0.era, ("учёба", "выбор"))} if era == "new" else {str(D0.era[0]): np.ones(D0.n, bool)}
         if era == "new" and OPEN: PA["закрытое 2026"] = np.isin(D0.era, ("закрытое 2026", "декабрь 2026"))
         for part, u in PA.items():
@@ -24,7 +24,7 @@ for era in ("new", "old", "y22") if OPEN else ("new",):
                     I, Kk, Y = [], [], []
                     for i, a, b in A:
                         k = (a-back)//5
-                        if k < -200: continue
+                        if k < -200 or k > 286: continue
                         I.append(i); Kk.append(k); Y.append(1); c = r.choice(pool[s5[i]], 6); I += list(c); Kk += [k]*6; Y += [0]*6
                     I, Kk, Y = np.array(I), np.array(Kk), np.array(Y, bool); F = {}
                     for k in np.unique(Kk): m = Kk == k; [F.setdefault(q, np.full(len(I), np.nan)).__setitem__(m, v) for q, v in dev(D, I[m], k).items()]
