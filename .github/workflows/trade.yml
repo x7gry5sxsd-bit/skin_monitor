@@ -1,0 +1,28 @@
+# Живая сделка: минуты каждой сделки (31.12.2026). Только ветка claude/step2-causes: открытый архив Binance, без ключей и сделок.
+name: trade
+on:
+  push:
+    branches: [claude/step2-causes]
+    paths: ["step2/TRADE"]
+permissions: {contents: read}
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: {jobs: "${{ steps.p.outputs.jobs }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: python3 -c "import json;print('jobs='+json.dumps([[a.split(':')[0],i,int(a.split(':')[1])] for a in open('step2/TRADE').read().split() for i in range(int(a.split(':')[1]))]))" >> "$GITHUB_OUTPUT"
+  part:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy: {fail-fast: false, max-parallel: 11, matrix: {j: "${{ fromJson(needs.plan.outputs.jobs) }}"}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy
+      - run: python -u step2/trade_min.py ${{ matrix.j[0] }} ${{ matrix.j[1] }} ${{ matrix.j[2] }}
+      - uses: actions/upload-artifact@v4
+        with: {name: "tm-${{ matrix.j[0] }}-${{ matrix.j[1] }}", path: data/*.npz, retention-days: 30}
