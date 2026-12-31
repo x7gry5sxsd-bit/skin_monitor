@@ -177,6 +177,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xcalm не загрузился")
 try:
+    import xdeal  # 🩺 /deal — живая сделка на бумаге: вошли по причине, каждую секунду следим за ней, рядом та же сделка без живого выхода; запись на GitHub, здесь страница и сообщения; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xdeal не загрузился")
+try:
     import xreg  # 🗺 /map — карта перевеса: реестр сигналов, ночная охота за вынужденными участниками, размер «было бы так»
 except Exception:
     logging.getLogger("tm").exception("xreg не загрузился")
