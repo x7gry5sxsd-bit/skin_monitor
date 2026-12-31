@@ -1,0 +1,7 @@
+монет 676 часов 17472 ОИ есть 86%
+журнал входов посчитан
+файлов фандинга 11653
+  r4 = lc-lag(lc, 4); mk4 = np.array([np.nanmedian(r4[ok[:, t], t]) if ok[:, t].sum() > 40 else 0. for t in range(N)]); ls = np.log(P["lsr"]); hi, lo = np.log(P["h"]), np.log(P["l"]); lo2 = np.fmin(lo, lag(lo, 1)); C = ok & (hi-lo2 >= math.log(1.09)); C[:, :800] = False; C[:, N-30:] = False
+часов-кандидатов 104220 монето-дней 47214
+загружено 47212
+минут с условием 27988 входов 1530 Counter({'2026': 766, '2025': 764})
