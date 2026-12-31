@@ -1,0 +1,947 @@
+# «Тихий скальп» на бумаге. Только ветка claude/calm-live. Без ключей и сделок, открытые данные. Цепочка частей до 21.01.2027.
+name: calm-live
+on:
+  push:
+    branches: [claude/calm-live]
+    paths: ["RUN"]
+permissions: {contents: write, actions: write}
+concurrency: {group: calm-live, cancel-in-progress: true}
+jobs:
+  p1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p1 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-001"}}
+  p2:
+    needs: p1
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p2 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-002"}}
+  p3:
+    needs: p2
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p3 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-003"}}
+  p4:
+    needs: p3
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p4 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-004"}}
+  p5:
+    needs: p4
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p5 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-005"}}
+  p6:
+    needs: p5
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p6 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-006"}}
+  p7:
+    needs: p6
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p7 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-007"}}
+  p8:
+    needs: p7
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p8 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-008"}}
+  p9:
+    needs: p8
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p9 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-009"}}
+  p10:
+    needs: p9
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p10 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-010"}}
+  p11:
+    needs: p10
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p11 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-011"}}
+  p12:
+    needs: p11
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p12 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-012"}}
+  p13:
+    needs: p12
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p13 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-013"}}
+  p14:
+    needs: p13
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p14 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-014"}}
+  p15:
+    needs: p14
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p15 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-015"}}
+  p16:
+    needs: p15
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p16 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-016"}}
+  p17:
+    needs: p16
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p17 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-017"}}
+  p18:
+    needs: p17
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p18 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-018"}}
+  p19:
+    needs: p18
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p19 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-019"}}
+  p20:
+    needs: p19
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p20 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-020"}}
+  p21:
+    needs: p20
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p21 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-021"}}
+  p22:
+    needs: p21
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p22 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-022"}}
+  p23:
+    needs: p22
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p23 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-023"}}
+  p24:
+    needs: p23
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p24 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-024"}}
+  p25:
+    needs: p24
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p25 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-025"}}
+  p26:
+    needs: p25
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p26 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-026"}}
+  p27:
+    needs: p26
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p27 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-027"}}
+  p28:
+    needs: p27
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p28 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-028"}}
+  p29:
+    needs: p28
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p29 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-029"}}
+  p30:
+    needs: p29
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p30 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-030"}}
+  p31:
+    needs: p30
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p31 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-031"}}
+  p32:
+    needs: p31
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p32 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-032"}}
+  p33:
+    needs: p32
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p33 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-033"}}
+  p34:
+    needs: p33
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p34 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-034"}}
+  p35:
+    needs: p34
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p35 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-035"}}
+  p36:
+    needs: p35
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p36 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-036"}}
+  p37:
+    needs: p36
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p37 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-037"}}
+  p38:
+    needs: p37
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p38 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-038"}}
+  p39:
+    needs: p38
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p39 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-039"}}
+  p40:
+    needs: p39
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p40 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-040"}}
+  p41:
+    needs: p40
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p41 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-041"}}
+  p42:
+    needs: p41
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p42 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-042"}}
+  p43:
+    needs: p42
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p43 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-043"}}
+  p44:
+    needs: p43
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p44 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-044"}}
+  p45:
+    needs: p44
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p45 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-045"}}
+  p46:
+    needs: p45
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p46 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-046"}}
+  p47:
+    needs: p46
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p47 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-047"}}
+  p48:
+    needs: p47
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p48 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-048"}}
+  p49:
+    needs: p48
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p49 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-049"}}
+  p50:
+    needs: p49
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p50 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-050"}}
+  p51:
+    needs: p50
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p51 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-051"}}
+  p52:
+    needs: p51
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p52 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-052"}}
+  p53:
+    needs: p52
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p53 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-053"}}
+  p54:
+    needs: p53
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p54 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-054"}}
+  p55:
+    needs: p54
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p55 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-055"}}
+  p56:
+    needs: p55
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p56 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-056"}}
+  p57:
+    needs: p56
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p57 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-057"}}
+  p58:
+    needs: p57
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p58 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-058"}}
+  p59:
+    needs: p58
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p59 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-059"}}
+  p60:
+    needs: p59
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p60 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-060"}}
+  p61:
+    needs: p60
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p61 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-061"}}
+  p62:
+    needs: p61
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p62 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-062"}}
+  p63:
+    needs: p62
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p63 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-063"}}
+  p64:
+    needs: p63
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p64 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-064"}}
+  p65:
+    needs: p64
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p65 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-065"}}
+  p66:
+    needs: p65
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p66 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-066"}}
+  p67:
+    needs: p66
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p67 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-067"}}
+  p68:
+    needs: p67
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p68 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-068"}}
+  p69:
+    needs: p68
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p69 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-069"}}
+  p70:
+    needs: p69
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p70 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-070"}}
+  p71:
+    needs: p70
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p71 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-071"}}
+  p72:
+    needs: p71
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p72 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-072"}}
+  p73:
+    needs: p72
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p73 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-073"}}
+  p74:
+    needs: p73
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p74 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-074"}}
+  p75:
+    needs: p74
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p75 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-075"}}
+  p76:
+    needs: p75
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p76 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-076"}}
+  p77:
+    needs: p76
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p77 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-077"}}
+  p78:
+    needs: p77
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p78 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-078"}}
+  p79:
+    needs: p78
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p79 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-079"}}
+  p80:
+    needs: p79
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p80 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-080"}}
+  p81:
+    needs: p80
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p81 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-081"}}
+  p82:
+    needs: p81
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p82 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-082"}}
+  p83:
+    needs: p82
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p83 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-083"}}
+  p84:
+    needs: p83
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p84 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-084"}}
+  p85:
+    needs: p84
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p85 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-085"}}
+  p86:
+    needs: p85
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p86 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-086"}}
+  p87:
+    needs: p86
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p87 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-087"}}
+  p88:
+    needs: p87
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p88 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-088"}}
+  p89:
+    needs: p88
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p89 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-089"}}
+  p90:
+    needs: p89
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p90 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-090"}}
+  p91:
+    needs: p90
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p91 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-091"}}
+  p92:
+    needs: p91
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p92 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-092"}}
+  p93:
+    needs: p92
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p93 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-093"}}
+  p94:
+    needs: p93
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/calm-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "calm-none", restore-keys: "calm-state-"}}
+      - {run: "pip install -q requests numpy websockets scikit-learn==1.10.0 && PART=p94 python -u service/calm.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "calm-state-${{ github.run_id }}-094"}}
