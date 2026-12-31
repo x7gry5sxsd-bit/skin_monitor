@@ -1,9 +1,9 @@
 """Страшные сутки с августа 2024 года из архива свечей (сервер отдаёт только 416 дней) и вселенная монет для них. Правило то же: медианное падение монет за худший час."""
 import sys; sys.path = [p for p in sys.path if not p.rstrip("/").endswith("step2")]+["step2"]
-src = open("step2/net_uni2.py").read(); exec(src.split("GO = json")[0].split("\n", 2)[2]); GO = json.load(open("step2/net_gone.json"))
+U2S = open("step2/net_uni2.py").read(); exec(U2S.split("GO = json")[0].split("\n", 2)[2]); GO = json.load(open("step2/net_gone.json"))
 def qm(c, O): return QM.get(c) or 10.**round(-math.log10(np.nanmedian(O[:, 3])))
 c_tr = lambda c: c in TY and TY[c] != ""
-exec("def month("+src.split("def month(")[1].split("\nc_tr")[0])
+exec("def month("+U2S.split("def month(")[1].split("\nc_tr")[0])
 MM = [f"{y}{m:02d}" for y in (2024, 2025, 2026) for m in range(1, 13) if 202408 <= y*100+m <= 202610]; base_ = [x["name"][:-5] for x in CT if not x.get("contract_type")]; vol = {x["contract"][:-5]: float(x.get("volume_24h_quote") or 0) for x in get(f"{G}/futures/usdt/tickers")}; cc = sorted(base_, key=lambda c: -vol.get(c, 0))[:160]+sorted(GO)[::5]; H = collections.defaultdict(dict)
 def rd(a):
     c, m = a; b = get(f"{A}/candlesticks_1h/{m}/{c}_USDT-{m}.csv.gz", raw=True, tries=3)
