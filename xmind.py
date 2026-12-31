@@ -532,6 +532,10 @@ def answer(c, now=None, A=None):
     try: mn = X.for_coin(c) if X else None
     except Exception: mn = None
     if mn: o["минута"] = mn["словами"]
+    B = sys.modules.get("xbest")                                               # лучшая ситуация (взлёт без покупателей и другие): отдельная гипотеза со своим экзаменом
+    try: bs = B.for_coin(c, now) if B else None
+    except Exception: bs = None
+    if bs: o["лучшая_ситуация"] = bs
     w = (L.get("alarm") or {}).get(c)
     if w: o["настораживает"] = f"цена стоит, а оборот часа в {w['vr']} раза выше обычного: резкий рывок в ближайшие сутки вероятнее обычного (на истории {'9,5' if w['vr'] >= 10 else '3'}% против 1,2%), сторона неизвестна"
     Y = sys.modules.get("xstory")                                              # история монеты: кто главный участник; своя сторона (против рынка) и свой счёт — в /story
