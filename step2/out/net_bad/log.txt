@@ -1,0 +1,6 @@
+сняты с тех пор и тоже в списке: 143
+Traceback (most recent call last):
+  File "/home/runner/work/skin_monitor/skin_monitor/step2/net_bad.py", line 6, in <module>
+    exec("def month("+src.split("def month(")[1].split("\nc_tr")[0])
+                      ~~~~~~~~~~~~~~~~~~~~~~~^^^
+IndexError: list index out of range
