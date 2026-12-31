@@ -1,0 +1,14 @@
+
+=== В1. новички, вниз, до июля 2026: сделок 17872, взлётов против нас ≥25%: 1787 (10.0%), дней с ними 470 ===
+   от входа до начала: медиана 6.7 ч, начался в первый час у 11%; от начала до верха 378 мин; ход за первые 5 мин после начала 6% всего пути, за 15 мин 11%
+Traceback (most recent call last):
+  File "/home/runner/work/skin_monitor/skin_monitor/step2/trade_v.py", line 30, in <module>
+    for k in np.unique(Kk): m = Kk == k; [F.setdefault(q, np.full(len(I), np.nan)).__setitem__(m, v) for q, v in dev(D, I[m], k).items()]
+                                                                                                                 ^^^^^^^^^^^^^^^
+  File "/home/runner/work/skin_monitor/skin_monitor/step2/trade_v.py", line 9, in dev
+    f["приток 1 ч"] = (D.cI[i, j+1]-D.cI[i, j-11])/12/b6; f["приток 15 м"] = (D.cI[i, j+1]-D.cI[i, j-2])/3/b6; f["позиции 1 ч"] = D.oi[i, j]-D.oi[i, j-12]; f["позиции 15 м"] = D.oi[i, j]-D.oi[i, j-3]; f["напор 1 ч"] = a*(sm(D.cB, 12)/np.maximum(sm(D.cQ, 12), 1e-9)-.5); f["напор 15 м"] = a*(sm(D.cB, 3)/np.maximum(sm(D.cQ, 3), 1e-9)-.5); f["толпа за 3 ч (к нам)"] = d*(D.ls[i, j]-D.ls[i, j-36]); f["толпа (с нами)"] = d*D.ls[i, j]; f["крупные за 3 ч (к нам)"] = d*(D.top[i, j]-D.top[i, j-36]); f["премия 1 ч"] = a*sm(D.cP, 12)/12; f["оборот 1 ч"] = sm(D.cQ, 12)/12/q24; f["оборот 15 м"] = sm(D.cQ, 3)/3/q24; x = D.mk["BTC"]; f["биткоин 1 ч"] = a*(x[i, j]-x[i, j-12]); return f
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  ^^^^^^^^^^^^
+  File "/home/runner/work/skin_monitor/skin_monitor/step2/trade_v.py", line 7, in <lambda>
+    j = 288+k; d = D.d[i]; a = -d; f = {}; b6 = (D.cI[i, 289]-D.cI[i, 217])/72+1e-6; sm = lambda C, w: C[i, j]-C[i, j-w]; q24 = (D.cQ[i, 288]-D.cQ[i, 0])/288+1
+                                                                                                       ~^^^^^^
+IndexError: index 290 is out of bounds for axis 1 with size 290
