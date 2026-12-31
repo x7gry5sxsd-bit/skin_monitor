@@ -35,7 +35,12 @@ class Bars:
     def boot(z, now):
         def one(a):
             c, k = a; e = (now // 60 - 1) * 60 - k * 1999 * 60; return c, js(f"{G}/candlesticks", contract=f"{c}_USDT", interval="1m", **{"from": e - 1998 * 60, "to": e})
-        for c, r in EX.map(one, [(c, k) for c in z.N for k in range(5)]): z.put(c, r)
+        todo = [(c, k) for c in z.N for k in range(5)]
+        for n in range(6):                                                                   # биржа притормаживает: повторяю, пока не соберу все куски. Дыра в истории рисует бурю, которой нет
+            got = list(EX.map(lambda a: (a, one(a)[1]), todo)); [z.put(a[0], r) for a, r in got if r]; todo = [a for a, r in got if r is None]
+            if not todo: break
+            time.sleep(4)
+        print("кусков истории не хватает:", len(todo), sorted({a[0] for a in todo})[:20], flush=True)
         def oi(c): return c, js(f"{G}/contract_stats", contract=f"{c}_USDT", interval="5m", limit=310)
         for c, r in EX.map(oi, z.N):
             for x in r or []:
@@ -55,7 +60,7 @@ class Bars:
         """матрицы для признаков, кончаются на z.t"""
         a = z.t - Q.BACK - 6; b = z.t + 1; ff = lambda x: x[np.arange(len(x))[:, None], np.maximum.accumulate(np.where(np.isfinite(x), np.arange(x.shape[1]), 0), 1)]; c = z.A["c"][:, a:b]; live = np.isfinite(c); lc = np.log(ff(c)); first = np.where(live.any(1), live.argmax(1), 10 ** 6); lc = np.where(np.isfinite(lc), lc, np.where(live.any(1), lc[np.arange(len(lc)), np.minimum(first, lc.shape[1] - 1)], 0)[:, None])
         with np.errstate(all="ignore"): h, l = np.where(live, np.log(z.A["h"][:, a:b]), lc), np.where(live, np.log(z.A["l"][:, a:b]), lc)
-        fr = ff(z.A["fr"][:, a:b]); ok = (first < 200) & live[:, -40:].any(1); return dict(lc=lc, lh=h, ll=l, q=np.nan_to_num(z.A["q"][:, a:b]), oi=ff(z.A["oi"][:, a:b]), fr=fr, btc=z.ix["BTC"], eth=z.ix["ETH"], t0=(z.m0 + a) * 60), lc.shape[1] - 1, ok
+        fr = ff(z.A["fr"][:, a:b]); ok = (first < 200) & live[:, -40:].any(1) & (live[:, -1440:].mean(1) >= .85) & (live.mean(1) >= .85); return dict(lc=lc, lh=h, ll=l, q=np.nan_to_num(z.A["q"][:, a:b]), oi=ff(z.A["oi"][:, a:b]), fr=fr, btc=z.ix["BTC"], eth=z.ix["ETH"], t0=(z.m0 + a) * 60), lc.shape[1] - 1, ok
     def price(z, m, w=1):
         """середина стакана в минуту m, нет — закрытие свечи"""
         j = m - z.m0; x = z.A["mid"][:, j].copy(); y = z.A["c"][:, max(j - 3, 0):j + 1]; k = np.where(np.isfinite(y), np.arange(y.shape[1]), -1).max(1); y = np.where(k >= 0, y[np.arange(len(y)), k], np.nan); return np.where(np.isfinite(x), x, y)
