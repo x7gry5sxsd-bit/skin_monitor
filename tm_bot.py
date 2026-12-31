@@ -169,6 +169,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xlive не загрузился")
 try:
+    import xfore  # 🌦 /fore — служба прогнозов: 1, 5, 15 минут, 1 час, 4 часа, сутки; запись и сверка на GitHub, здесь страница и сообщения; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xfore не загрузился")
+try:
     import xreg  # 🗺 /map — карта перевеса: реестр сигналов, ночная охота за вынужденными участниками, размер «было бы так»
 except Exception:
     logging.getLogger("tm").exception("xreg не загрузился")
