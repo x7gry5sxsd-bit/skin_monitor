@@ -12,6 +12,7 @@ def day(FIN, g, c, d, U, QM, px, TR, N, X):
     for u in (200, 1000, 5000): V[f"заявка {u} $"] = (q, dict(U=u))
     for s in (0, 1, 5, 30, 60): V[f"идеальная тревога за {s} с"] = (al1, dict(AL=fwd(st, s*10)))
     V["та же тревога на час позже"] = (al1, dict(AL=np.roll(fwd(st, 50), 36000)))
+    if not g["trad"]: V = {k: V[k] for k in ("главный", "без погоды", "прогноз", "идеал", "в очередь") if k in V}      # крипта: только чтобы показать каток
     for nm, (z, kw) in V.items():
         if FIN.get("лестница") and nm == "в очередь": continue
         kw = dict(kw); U_ = max(round(kw.pop("U", 50)/(QM*px)), 1)*QM*px if "U" in kw else U; r, qt = go(g, z, U_, QM, **kw)
