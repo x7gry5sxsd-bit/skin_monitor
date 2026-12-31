@@ -1,17 +1,22 @@
 """Итоги учёбы сетей: средний рыбак, наборы, зрение, отбор монет по себе."""
 import sys; sys.path = [p for p in sys.path if not p.rstrip("/").endswith("step2")]+["step2"]; import pickle
 from lib import *
-import netrun as N
+import netrun as N; CFG = N.LAD if os.environ.get('LAD') else N.CFG; N.CFG = CFG
 P = [pickle.load(open(f, "rb")) for f in sorted(glob.glob("data/**/*.pkl", recursive=True))] if (glob := __import__("glob")) else 0; P = [p for p in P if p["Z"] is not None]; M = [tuple(m) for p in P for m in p["M"]]; Z = np.concatenate([p["Z"] for p in P]).astype(float); F = np.concatenate([p["F"] for p in P]).astype(float); C = np.array([m[0] for m in M]); D = np.array([m[1] for m in M]); Q = np.array([m[2:] for m in M], float); SP, W0, WP, V, NT, TO, TR, TK_ = Q.T;
 QM = {x["name"][:-5]: float(x["quanto_multiplier"] or 0) for x in get(f"{G}/futures/usdt/contracts")}
 if os.environ.get("FIXQM", "1") == "1":                                                  # в первом прогоне исполненная доля заявки записана без множителя контракта: восстанавливаю по монете; больше целой заявки быть не может
     mx = np.array([Z[i][:, 8].sum()/max(Z[i][:, 0].sum(), 1) for i in range(len(Z))]); k = np.array([QM.get(c, 0) for c in C])
-    for c in set(C[k == 0]): w = C == c; r = np.nanmax(Z[w][:, :, 8]/np.maximum(Z[w][:, :, 0], 1)); k[w] = 10.**math.floor(-math.log10(max(r, 1e-12))+1e-9)
+    bad = set()
+    for c in set(C):
+        w = C == c; r = np.nanmax(Z[w][:, :, 8]/np.maximum(Z[w][:, :, 0], 1))
+        if r > 0 and not .3 <= r*k[w][0] <= 1.05: bad.add(c); k[w] = 10.**math.floor(-math.log10(max(r, 1e-12))+.02)      # размер контракта с тех пор менялся или монета снята
+    print("множитель восстановлен по данным у", len(bad), "монет")
     Z[:, :, 8] *= k[:, None]; print("доля заявки, что исполняется: середина", np.round(np.median(Z[:, :, 8].sum(1)/np.maximum(Z[:, :, 0].sum(1), 1)), 2), "больше целой:", (Z[:, :, 8] > 1.02*Z[:, :, 0]).mean())
 ST = D < ts(2026, 6, 1); TU = ~ST; print("монето-дней", len(M), "монет", len(set(C)), "дней учёбы", len(set(D[ST])), "выбора", len(set(D[TU])))
 def tt(x, d): u, i = np.unique(d, return_inverse=True); s = np.bincount(i, x); return s, u
 print("\n=== СРЕДНИЙ РЫБАК: все чужие лимитные заявки, взвешено по $, сотые доли процента; остаток = ширина − ход против − комиссия 2 (вход)")
 def fish(w, nm, hrs=slice(None)):
+    if not w.any(): return
     f = F[w][:, hrs].sum((0, 1)); a = f.sum(0); r = [(f[k, 2:]/f[k, 1]).round(2) for k in (0, 1)]; al = (a[2:]/a[1]); g = F[w][:, hrs].sum((1, 2)); u, i = np.unique(D[w], return_inverse=True); dd = np.stack([np.bincount(i, g[:, j]) for j in range(6)]); q = (dd[2]-dd[4])/dd[1]-2; print(f"  {nm}: монето-дней {w.sum()}, $ {a[1]/1e9:.2f} млрд, пробоев {f[1,1]/a[1]:.0%} | всего ширина {al[0]:.2f}, против 10/60/300 с {al[1]:.2f}/{al[2]:.2f}/{al[3]:.2f}, остаток {al[0]-al[2]-2:+.2f} (t {q.mean()/(q.std()/math.sqrt(len(q))):.1f}) | уровень устоял {r[0]} пробит {r[1]}", flush=True)
 for a, b in ((4, 6), (6, 10), (10, 15), (15, 25), (25, 60), (60, 999)): fish((SP >= a) & (SP < b) & (TR == 0), f"крипта, ширина {a}–{b}")
 for a, b in ((4, 6), (6, 10), (10, 25), (25, 999)): fish((SP >= a) & (SP < b) & (TR == 1), f"акции и металлы, ширина {a}–{b}")
@@ -58,3 +63,10 @@ for md in range(4):
     ix = [i for i, q in enumerate(N.CFG) if q[0] == md and q[1] != 3 and SI[i] and SI[i]["n"] >= 20]; i = max(ix, key=lambda i: SI[i]["t"]); r = []
     for c in set(C): w = (C == c); a, b = Z[w & ST][:, i].sum(0), Z[w & TU][:, i].sum(0); a[0] >= 50 and b[0] >= 20 and r.append((c, a[1]/a[8], b[1]/b[8], int(a[0]), SP[w].mean()))
     x = np.array([[q[1], q[2]] for q in r]); print(f"  {nm(N.CFG[i])}: монет {len(r)}, в плюсе учёба {np.mean(x[:,0]>0):.0%}, выбор {np.mean(x[:,1]>0):.0%}, связь учёбы и выбора {np.corrcoef(np.argsort(np.argsort(x[:,0])), np.argsort(np.argsort(x[:,1])))[0,1]:.2f}; лучшие {[(q[0], round(q[1],1), round(q[2],1), q[3], round(q[4],1)) for q in sorted(r, key=lambda q: -q[1])[:10]]}")
+
+print("\n=== ГДЕ ОСТАЁТСЯ: разрезы наборов «в очередь» и «на шаг лучше», срок 30 мин, учёба → выбор (на $ заявки, t по дням)")
+for md in (0, 1):
+    for q in ((0, 0.), (1, .6), (2, .6), (1, 1.2), (2, 1.2)):
+        i = N.CFG.index((md, q[0], q[1], 18000, 0, 0))
+        for lab, w in (("крипта 5–10", (TR == 0) & (SP < 10)), ("крипта 10–25", (TR == 0) & (SP >= 10) & (SP < 25)), ("крипта 25+", (TR == 0) & (SP >= 25)), ("акции 5–25", (TR == 1) & (SP < 25)), ("акции 25+", (TR == 1) & (SP >= 25)), ("один шаг", ONE), ("токены акций снятые (…X)", np.array([c.endswith("X") and c[:-1] in ("ORCL", "AAPL", "AMZN", "COIN", "CRCL", "NVDA", "TSLA", "GOOGL", "META", "MSTR", "HOOD", "QQQ", "SPY", "MCD") for c in C]))):
+            a, b = stat(Z[w & ST][:, i], D[w & ST]), stat(Z[w & TU][:, i], D[w & TU]); print(f"  {nm(N.CFG[i])}, {lab}: "+" → ".join(f"{x['m']:+.2f} (t {x['t']:.1f}, {x['n']:.0f}/день)" if x else "мало" for x in (a, b)), flush=True)
