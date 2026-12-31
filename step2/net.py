@@ -279,3 +279,10 @@ def sim4(DB, DA, PLACE, BB, BA, SB, SA, lo, tick, TT, TP, TQ, W, OP, DD, AL, SG,
         if n < len(R): R[n, 0] = tin; R[n, 1] = k1-1; R[n, 2] = np.sign(inv); R[n, 3] = (-cost-fee-fnd)/U; R[n, 4] = 2; R[n, 5] = sp0; R[n, 6] = w0; R[n, 7] = q0*price; R[n, 8] = (ptk+lo)*tick
         n += 1
     return n, qt
+
+def metronome(t, tol=.010):
+    """сделка робота-метронома: до соседней сделки (из четырёх с каждой стороны) ровно целое число секунд, от 1 до 6, с точностью до 10 мс"""
+    r = np.zeros(len(t), bool)
+    for j in range(1, 5):
+        d = t[j:]-t[:-j]; ok = (d > .9) & (d < 6.1) & (np.abs(d-np.round(d)) <= tol); r[j:] |= ok; r[:-j] |= ok
+    return r

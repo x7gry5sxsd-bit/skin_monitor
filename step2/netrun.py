@@ -13,7 +13,7 @@ def day(files, tr, R, BR, mod, t0, tm0, trad, bg, fund, deep=False):
     """files — 24 файла; tr — сделки месяца; R, BR — признаки по минутам от tm0"""
     g = X.day_book(files, t0, deep=deep)
     if g is None or (g["BB"] >= 0).mean() < .3: return None
-    tt, tp, tq = X.day_trades(tr, t0, g); i = np.arange(1440)+(t0-tm0)//60-1; f = W.feats({k: v[i] for k, v in R.items()}, {k: v[i] for k, v in BR.items()}, t0+60*np.arange(1440), trad)
+    tt, tp, tq = X.day_trades(tr, t0, g); wd = (tr[:, 0] >= t0) & (tr[:, 0] < t0+86400); rb = X.metronome(tr[wd, 0]); i = np.arange(1440)+(t0-tm0)//60-1; f = W.feats({k: v[i] for k, v in R.items()}, {k: v[i] for k, v in BR.items()}, t0+60*np.arange(1440), trad)
     v = g["BB"] >= 0; mid = np.where(v, (g["BB"]+g["BA"])/2.+g["lo"], np.nan); lm = ff(np.log(mid)); 
     if not np.isfinite(lm).all(): lm = np.where(np.isfinite(lm), lm, lm[np.isfinite(lm)][0])
     W0 = R["W0"][i]; Wp = np.expm1(mod.predict(f)); m1 = lm[::10]; n = len(m1); up = np.array([np.max(np.abs(m1[60*q:60*q+300]-m1[60*q])) if 60*q < n else 0 for q in range(1440)])*1e4
@@ -21,7 +21,7 @@ def day(files, tr, R, BR, mod, t0, tm0, trad, bg, fund, deep=False):
     if bg is not None and not trad:
         d = lagd(bg, 50)*1e4; bw = np.repeat(np.maximum(BR["W0"][i], 3), 600); al |= np.abs(d) >= .5*bw; q = np.abs(d) >= .25*bw; sg[q] = np.sign(d[q]).astype(np.int8)
     ft = np.array([int((a-t0)*10) for a, r in fund if t0 <= a < t0+86400], np.int64); fr = np.array([r for a, r in fund if t0 <= a < t0+86400], float)
-    g.update(tt=tt, tp=tp, tq=tq, WW=[np.zeros(1440), W0, Wp, up], AL=al, SG=sg, FT=ft, FR=fr, lm=lm, v=v, trad=trad); return g
+    g.update(tt=tt, tp=tp, tq=tq, WW=[np.zeros(1440), W0, Wp, up], AL=al, SG=sg, FT=ft, FR=fr, lm=lm, v=v, trad=trad, rb=rb); return g
 def run(g, c, U, QM, LAT=3, R=None, flee=0, W_=None, AL=None, k0=0, k1=X.DS, smin=5., jump=False):
     imp, w, kap, h, al, sg = c; R = np.zeros((9000, 9)) if R is None else R
     ww = g["WW"][w] if W_ is None else W_; op = np.ones(1440, np.bool_); dd = np.zeros(1440); kk = kap

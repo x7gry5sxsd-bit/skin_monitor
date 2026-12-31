@@ -13,6 +13,13 @@ def day(FIN, g, c, d, U, QM, px, TR, N, X):
     for u in (() if FIN.get("перебивают") else (200, 1000, 5000)): V[f"заявка {u} $"] = (q, dict(U=u))
     for s in (() if FIN.get("перебивают") else (0, 1, 5, 30, 60)): V[f"идеальная тревога за {s} с"] = (al1, dict(AL=fwd(st, s*10)))
     if not FIN.get("перебивают"): V["та же тревога на час позже"] = (al1, dict(AL=np.roll(fwd(st, 50), 36000)))
+    if FIN.get("метроном"):                                                               # убираю сделки робота-метронома: они не исполняют мои заявки
+        k = ~g["rb"]; h = dict(g, tt=g["tt"][k], tp=g["tp"][k], tq=g["tq"][k]); usd = np.abs(g["tq"])*QM*px; TR.append(("доля метронома", c, d, U, np.array([[len(k), (~k).sum(), 0, usd.sum(), usd[~k].sum(), 0, 0, 1]], np.float32)))
+        for nm, z, kw in (("главный", q, {}), ("прогноз", w(2), {}), ("без погоды", w(0), {}), ("в очередь", (0,)+q[1:], {}), ("меня перебивают", q, dict(jump=True)), ("идеал", w(3), {})):
+            for tag, gg in ((", без метронома", h), ("", g)):
+                r, qt = N.run(gg, z, U, QM, **kw)
+                if len(r): TR.append((nm+tag, c, d, U, r[:, :8].astype(np.float32)))
+        return
     if not g["trad"]: V = {k: V[k] for k in ("главный", "без погоды", "прогноз", "идеал", "в очередь", "меня перебивают") if k in V}      # крипта: только чтобы показать каток
     for nm, (z, kw) in V.items():
         if FIN.get("лестница") and nm == "в очередь": continue
