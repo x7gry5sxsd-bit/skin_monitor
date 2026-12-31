@@ -7,7 +7,8 @@ QM = {x["name"][:-5]: float(x["quanto_multiplier"] or 0) for x in get(f"{G}/futu
 if os.environ.get("FIXQM", "1") == "1":                                                  # в первом прогоне исполненная доля заявки записана без множителя контракта: восстанавливаю по монете; больше целой заявки быть не может
     mx = np.array([Z[i][:, 8].sum()/max(Z[i][:, 0].sum(), 1) for i in range(len(Z))]); k = np.array([QM.get(c, 0) for c in C])
     for c in set(C[k == 0]): w = C == c; r = np.nanmax(Z[w][:, :, 8]/np.maximum(Z[w][:, :, 0], 1)); k[w] = 10.**math.floor(-math.log10(max(r, 1e-12))+1e-9)
-    Z[:, :, 8] *= k[:, None]; print("доля заявки, что исполняется: середина", np.round(np.median(Z[:, :, 8].sum(1)/np.maximum(Z[:, :, 0].sum(1), 1)), 2), "больше целой:", (Z[:, :, 8] > 1.02*Z[:, :, 0]).mean()) ST = D < ts(2026, 6, 1); TU = ~ST; print("монето-дней", len(M), "монет", len(set(C)), "дней учёбы", len(set(D[ST])), "выбора", len(set(D[TU])))
+    Z[:, :, 8] *= k[:, None]; print("доля заявки, что исполняется: середина", np.round(np.median(Z[:, :, 8].sum(1)/np.maximum(Z[:, :, 0].sum(1), 1)), 2), "больше целой:", (Z[:, :, 8] > 1.02*Z[:, :, 0]).mean())
+ST = D < ts(2026, 6, 1); TU = ~ST; print("монето-дней", len(M), "монет", len(set(C)), "дней учёбы", len(set(D[ST])), "выбора", len(set(D[TU])))
 def tt(x, d): u, i = np.unique(d, return_inverse=True); s = np.bincount(i, x); return s, u
 print("\n=== СРЕДНИЙ РЫБАК: все чужие лимитные заявки, взвешено по $, сотые доли процента; остаток = ширина − ход против − комиссия 2 (вход)")
 def fish(w, nm, hrs=slice(None)):
