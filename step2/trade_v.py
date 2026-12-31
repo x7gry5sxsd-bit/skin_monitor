@@ -18,7 +18,7 @@ for era in ("new", "old", "y22") if OPEN else ("new",):
             for i in np.where(up)[0]: top = int(P[i].argmin()); lo = np.where(P[i, :top] >= -.05)[0]; A.append((i, int(lo[-1]) if len(lo) else 0, top))
             A = np.array(A) if A else np.zeros((0, 3), int); print("\n=== В1. %s, %s: сделок %d, взлётов против нас ≥%.0f%%: %d (%.1f%%), дней с ними %d ===" % (NAMES[wv], part, D.n, -100*big, len(A), 100*up.mean(), len(set(g[up]))))
             if len(A) >= 40:
-                print("   от входа до начала: медиана %.1f ч, начался в первый час у %.0f%%; от начала до верха %.0f мин; ход за первые 5 мин после начала %.0f%% всего пути, за 15 мин %.0f%%" % (np.median(A[:, 1])/60, 100*(A[:, 1] < 60).mean(), np.median(A[:, 2]-A[:, 1]), 100*np.median([(P[i, a]-P[i, min(a+5, b)])/(P[i, a]-P[i, b]) for i, a, b in A]), 100*np.median([(P[i, a]-P[i, min(a+15, b)])/(P[i, a]-P[i, b]) for i, a, b in A])))
+                print("   от входа до начала: медиана %.1f ч, начался в первый час у %.0f%%; от начала до верха %.0f мин; ход за первую минуту после начала %.0f%% всего пути, за 5 мин %.0f%%, за 15 мин %.0f%%" % (np.median(A[:, 1])/60, 100*(A[:, 1] < 60).mean(), np.median(A[:, 2]-A[:, 1]), 100*np.median([(P[i, a]-P[i, min(a+1, b)])/(P[i, a]-P[i, b]) for i, a, b in A]), 100*np.median([(P[i, a]-P[i, min(a+5, b)])/(P[i, a]-P[i, b]) for i, a, b in A]), 100*np.median([(P[i, a]-P[i, min(a+15, b)])/(P[i, a]-P[i, b]) for i, a, b in A])))
                 s5 = np.searchsorted(np.quantile(D.s7, [.2, .4, .6, .8]), D.s7); pool = {q: np.where((s5 == q) & ~up)[0] for q in range(5)}
                 for back in (360, 180, 60, 30, 15, 5, 0):
                     I, Kk, Y = [], [], []
