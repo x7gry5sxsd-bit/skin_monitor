@@ -1,13 +1,13 @@
 """СЛУЖБА «СЕЙЧАС». 1, 5 и 15 минут без остановки: каждую минуту весь рынок Gate, каждую секунду — первый шаг бури. Пишет ДО исхода и сверяет сама.
 Голоса: «буря» — качнёт ли монету (метеоролог), «сторона» — общая картина, «первый шаг» — куда дальше после рывка (трейдер). Рядом счёт приборов: стакан, покупки, роботы, OKX, Hyperliquid, новости.
 Открытые данные, без ключей и сделок. Правила: PREREG_NOW.md. Прежняя служба (claude/forecast-live) идёт отдельно и не меняется."""
-import asyncio, collections, json, math, os, pickle, random, re, subprocess, sys, threading, time, xml.etree.ElementTree as ET
+import asyncio, collections, glob, json, math, os, pickle, random, re, signal, subprocess, sys, threading, time, xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import serve as V, front as Q, leaf as Lf
 G, HZ, S, js, f, lg, sg, NOTE = V.G, (1, 5, 15), V.S, V.js, V.f, V.lg, V.sg, V.NOTE; BR, ST = "claude/now-live", "claude/now-state"; SEC = int(os.environ.get("SEC", "19800")); PART = V.PART; STATE = "state/now.pkl"; START, END = 1798675200, 1800489600; CAP, KEEPS = 4 * 3600, 3 * 3600
 HERE = os.path.dirname(os.path.abspath(__file__)); STORM = json.load(open(os.path.join(HERE, "storm.json"))) if os.path.exists(os.path.join(HERE, "storm.json")) else None; QQ = np.linspace(0, 1, 201)
-NAME = {1: "минуту", 5: "5 минут", 15: "15 минут"}; EX = ThreadPoolExecutor(16); LOCK = threading.RLock(); BIG = (1, 1.5, 2)
+NAME = {1: "минуту", 5: "5 минут", 15: "15 минут"}; EX = ThreadPoolExecutor(16); LOCK = threading.RLock(); BIG = (1, 1.5, 2, 3, 4); BAR0, BAR1 = .025, .04
 n1 = lambda a, d=1: f"{a:.{d}f}".replace(".", ",").replace("-", "−")
 def times(a): return f"в {n1(a) if a < 9.5 else f'{a:.0f}'} раза" if a < 9.5 or 2 <= round(a) % 10 <= 4 and not 12 <= round(a) % 100 <= 14 else f"в {a:.0f} раз"
 
@@ -170,7 +170,7 @@ class Score:
 
 # ───────────── служба ─────────────
 class Now:
-    def __init__(z, B, D, mind): z.B, z.D, z.mind = B, D, mind; z.desk = V.Desk(); z.eyes = Eyes(); z.sc = Score(); z.pub, z.done, z.new, z.cool, z.said, z.steps, z.todo = [], [], [], {}, collections.deque(maxlen=60), {}, []; z.M = None; z.T = {}; z.n = 0; z.leaf = None; z.dirty = False; z.cyc = None; z.ev = 0; z.storm = {}
+    def __init__(z, B, D, mind): z.B, z.D, z.mind = B, D, mind; z.desk = V.Desk(); z.eyes = Eyes(); z.sc = Score(); z.pub, z.done, z.new, z.cool, z.said, z.steps, z.todo = [], [], [], {}, collections.deque(maxlen=60), {}, []; z.M = None; z.T = {}; z.n = 0; z.leaf = None; z.dirty = False; z.cyc = None; z.ev = 0; z.storm = {}; z.cand = []; z.born = int(time.time())
         # модель первого шага: появится после проверки на истории
     def model(z):
         try: z.leaf = pickle.load(open(os.path.join(HERE, "leaf.pkl"), "rb"))
@@ -180,10 +180,22 @@ class Now:
         k = (g["г"], g["c"], g["h"])
         if g["t"] < z.cool.get(k, 0): return
         z.cool[k] = g["t"] + max(g["h"], 5) * 60 if g["г"] != "первый шаг" else g["t"] + 600; g.update(id=f"{g['г'][0]}{g['t']}-{g['c']}-{g['h']}", до=g["t"] + g["h"] * 60); r = z.sc.row(z.sc.key(g)); b = z.sc.such(g); g.update(таких=b[0], сбылось=b[1], движений=r.get("движений", 0), статус=r["статус"], тг=0)
-        if r["тг"] and g["p"] >= .7:
-            lim = {1: 1, 5: 1, 15: 2}[g["h"]]; w = [x for x in z.said if g["t"] - x[0] < 900]
-            if sum(x[1] == g["h"] for x in w) < lim and all(x[2] != g["c"] for x in w): z.said.append((g["t"], g["h"], g["c"])); g["тг"] = 1
+        if r["тг"] and z.big(g): z.said.append((g["t"], g["h"], g["c"])); g["тг"] = 1
         with LOCK: z.pub.append(g); z.n += 1; z.dirty |= bool(g["тг"])
+    def big(z, g):
+        """Telegram: только редкое и крупное. Буря — от планки, с вероятностью от 70%; сторона — когда её голос доказан. Монета раз в 3 часа, за сутки не больше восьми."""
+        t = g["t"]; day = lambda u: (u + 10800) // 86400
+        if g["г"] == "затишье" or g["p"] < (.7 if g["г"] == "буря" else .55): return False
+        if g["г"] == "буря":
+            if g["ход_жду"] < BAR0 or any(c == g["c"] and t - u < 10800 for u, c, _ in z.cand): return False
+            z.cand.append((t, g["c"], g["ход_жду"])); z.cand = [x for x in z.cand if t - x[0] < 7 * 86400]
+            if g["ход_жду"] < z.bar(t): return False
+        return sum(day(x[0]) == day(t) for x in z.said) < 8 and all(not (x[2] == g["c"] and t - x[0] < 10800) for x in z.said)
+    def bar(z, t):
+        """планка сама держит около шести сообщений в день: шестая по силе буря за сутки в среднем за последнюю неделю"""
+        d = (t - z.born) / 86400
+        if d < 2: return BAR1
+        q = sorted((x[2] for x in z.cand), reverse=True); k = int(6 * min(d, 7)); return max(BAR0, q[k - 1] if len(q) >= k else BAR0)
     def px(z, c): i = z.D.ix.get(c); return None if i is None or not np.isfinite(z.D.cur[i]) else math.exp(z.D.cur[i])
     def minute(z, m, T, O):
         t0 = time.time(); B, D = z.B, z.D; B.minute(m, T, O); z.desk.settle(B, z.mind)
@@ -269,7 +281,7 @@ class Now:
             z.done.append(g); z.new.append(g); z.dirty |= bool(g.get("тг"))
         z.pub = keep; z.done = z.done[-1500:]; z.eyes.settle(D)
     def dump(z):
-        r5 = lambda g: {k: (float(f"{v:.6g}") if k in ("px", "lo", "hi", "отмена", "конец") and v is not None else v) for k, v in g.items()}; now = int(time.time()); return {"t": now, "версия": "сейчас 2", "монет": len(z.D.N), "начало": START, "решение": END, "написано": z.n, "шагов": z.ev, "сделок_в_ленте": z.D.got, "лента_молчит": max(0, round(now - z.D.seen)) if z.D.seen else None, "круг_секунд": z.cyc, "сейчас": [r5(g) for g in sorted(z.pub, key=lambda g: (g["h"], g["слабый"], -g["p"]))], "итоги": [r5(g) for g in [x for x in z.done[:-160] if x.get("тг")][-60:] + z.done[-160:]], "таблица": z.sc.table(), "приборы": z.eyes.table(), "дни": z.sc.days(), "громко": {k: [z.D.N[i] + ("↑" if v[i] > 0 else "↓") for i in np.where(v != 0)[0][:12]] for k, v in z.eyes.loud.items()}, "новости": [x[1][:140] for x in list(z.eyes.news)[-40:] if x[0] and x[2]], "сбои": dict(NOTE)}
+        r5 = lambda g: {k: (float(f"{v:.6g}") if k in ("px", "lo", "hi", "отмена", "конец") and v is not None else v) for k, v in g.items()}; now = int(time.time()); return {"t": now, "версия": "сейчас 2", "монет": len(z.D.N), "начало": START, "решение": END, "написано": z.n, "шагов": z.ev, "сделок_в_ленте": z.D.got, "лента_молчит": max(0, round(now - z.D.seen)) if z.D.seen else None, "круг_секунд": z.cyc, "сейчас": [r5(g) for g in sorted(z.pub, key=lambda g: (g["h"], g["слабый"], -g["p"]))], "итоги": [r5(g) for g in [x for x in z.done[:-160] if x.get("тг")][-60:] + z.done[-160:]], "таблица": z.sc.table(), "приборы": z.eyes.table(), "дни": z.sc.days(), "планка": round(z.bar(now), 4), "сегодня_в_тг": sum((x[0] + 10800) // 86400 == (now + 10800) // 86400 for x in z.said), "громко": {k: [z.D.N[i] + ("↑" if v[i] > 0 else "↓") for i in np.where(v != 0)[0][:12]] for k, v in z.eyes.loud.items()}, "новости": [x[1][:140] for x in list(z.eyes.news)[-40:] if x[0] and x[2]], "сбои": dict(NOTE)}
 def sh(c): return subprocess.run(c, shell=True, capture_output=True, text=True)
 class Post:
     """Свежая запись — одна заметка в отдельной ветке, история не растёт. Полный журнал — раз в 20 минут в основной ветке."""
@@ -292,12 +304,23 @@ class Post:
             sh("git rebase --abort"); time.sleep(3)
 def main():
     sh("git config user.name research-bot; git config user.email research-bot@users.noreply.github.com"); end = time.time() + SEC; mind = V.Mind(); C = js(f"{G}/contracts", 5) or []; crypto = {x["name"][:-5]: f(x.get("quanto_multiplier")) or 1. for x in C if not x.get("contract_type") and not x.get("in_delisting")}; T = V.tick(crypto); coins = sorted((c for c in T if T[c][4] >= V.VMIN or c in ("BTC", "ETH")), key=lambda c: -T[c][4])[:V.NMAX]; coins = sorted(set(coins) | {"BTC", "ETH"}); D = Secs(coins, crypto); D.mid(T); threading.Thread(target=lambda: asyncio.run(feed(D, end)), daemon=True).start(); t0 = int(time.time()); B = V.Bars(coins, t0); B.boot(t0); z = Now(B, D, mind); z.model(); post = Post()
-    try: s = pickle.load(open(STATE, "rb")); mind.B, mind.T, mind.GAP = s["B"], s["T"], s["GAP"]; z.sc.C, z.sc.B, z.eyes.sum, z.done, z.n, z.ev = s["C"], s["P"], s["eyes"], s["done"], s["n"], s["ev"]; z.storm = s.get("storm") or {}; [g.update(верно=None, нет="не сверила: сменилась часть записи") for g in s["pub"]]; z.done += s["pub"]; print("продолжаю:", z.n, "прогнозов")
+    try: s = pickle.load(open(STATE, "rb")); mind.B, mind.T, mind.GAP = s["B"], s["T"], s["GAP"]; z.sc.C, z.sc.B, z.eyes.sum, z.done, z.n, z.ev = s["C"], s["P"], s["eyes"], s["done"], s["n"], s["ev"]; z.storm = s.get("storm") or {}; z.cand = s.get("cand") or []; z.born = s.get("born") or z.born; z.said.extend(s.get("said") or []); [g.update(верно=None, нет="не сверила: сменилась часть записи") for g in s["pub"]]; z.done += s["pub"]; print("продолжаю:", z.n, "прогнозов")
     except Exception as e: print("с нуля:", repr(e)[:100])
+    z.sc.C, z.sc.B, seen, L_ = {}, {}, set(), []                                              # счёт всегда собираю заново из журнала: при смене части ничего не теряется и не считается дважды
+    for n in sorted(glob.glob("log/*.jsonl")):
+        for l in open(n, encoding="utf-8"):
+            try: g = json.loads(l)
+            except Exception: continue
+            if g.get("id") in seen: continue
+            seen.add(g["id"]); L_.append(g); g.get("верно") is not None and z.sc.add(g)
+    L_ += [g for g in z.done if g["id"] not in seen]; [z.sc.add(g) for g in z.done if g["id"] not in seen and g.get("верно") is not None]; z.done = sorted(L_, key=lambda g: g["до"])[-1500:]; z.n = max(z.n, len(L_)); print("из журнала:", len(seen))
     for m in range(t0 // 60, int(time.time()) // 60): B.minute(m, {}, {})
-    def keep(): os.makedirs("state", exist_ok=True); pickle.dump(dict(B=mind.B, T=mind.T, GAP=mind.GAP, C=z.sc.C, P=z.sc.B, eyes=z.eyes.sum, done=z.done[-600:], n=z.n, ev=z.ev, storm=z.storm, pub=z.pub), open(STATE + ".n", "wb")); os.replace(STATE + ".n", STATE)
+    def keep(): os.makedirs("state", exist_ok=True); pickle.dump(dict(B=mind.B, T=mind.T, GAP=mind.GAP, C=z.sc.C, P=z.sc.B, eyes=z.eyes.sum, done=z.done[-600:], n=z.n, ev=z.ev, storm=z.storm, cand=z.cand, born=z.born, said=list(z.said), pub=z.pub), open(STATE + ".n", "wb")); os.replace(STATE + ".n", STATE)
     print("монет", len(coins), "готово", flush=True); last = int(time.time()) // 60 - 1; job = tk = None; tp = tl = tt = 0; tk_t = 0
-    while time.time() < end:
+    def bye(*a): raise KeyboardInterrupt
+    signal.signal(signal.SIGTERM, bye); signal.signal(signal.SIGINT, bye); go = True
+    while time.time() < end and go:
+      try:
         now = time.time(); m = int(now) // 60 - 1
         if tk and tk.done(): x = tk.result(); tk = None; x and (D.mid(x), setattr(z, "T", x)); tk_t = time.time()
         if tk is None and now - tt >= 2: tk = EX.submit(V.tick, crypto); tt = now
@@ -309,5 +332,6 @@ def main():
         if (z.dirty and now - tp >= 8) or now - tp >= 45: tp = now; z.dirty = False; post.live(z.dump())
         if now - tl >= 1200: tl = now; X, z.new = z.new, []; keep(); EX.submit(post.log, X); print(time.strftime("%H:%M:%S", time.gmtime()), "написано", z.n, "шагов", z.ev, "лента", D.got, "круг", z.cyc, dict(NOTE), flush=True)
         time.sleep(max(0.05, 1 - (time.time() - now)))
+      except KeyboardInterrupt: print("останавливают: сохраняю", flush=True); go = False
     keep(); post.log(z.new); post.live(z.dump()); time.sleep(8)
 if __name__ == "__main__": main()
