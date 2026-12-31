@@ -1,0 +1,34 @@
+# Сдвинутый час (31.12.2026). Только ветка claude/step2-causes: открытый архив Binance, без ключей и сделок.
+name: q15
+on:
+  push:
+    branches: [claude/step2-causes]
+    paths: ["step2/Q15"]
+permissions: {contents: write}
+jobs:
+  part:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy: {fail-fast: false, matrix: {i: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy
+      - run: python -u step2/q15.py ${{ matrix.i }} 12
+      - uses: actions/upload-artifact@v4
+        with: {name: "q15-${{ matrix.i }}", path: data/q*, retention-days: 7}
+  merge:
+    needs: part
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy
+      - uses: actions/download-artifact@v4
+        with: {path: data, pattern: "q15-*"}
+      - run: mkdir -p step2/out/q15 && python -u step2/q15.py merge 2>&1 | tee step2/out/q15/log.txt
+      - run: |
+          git config user.name "research-bot"; git config user.email "research-bot@users.noreply.github.com"; git add -A step2/out && git commit -q -m "q15: слияние"
+          for i in 1 2 3 4 5 6 7 8; do git pull -q --rebase origin claude/step2-causes && git push -q origin HEAD:claude/step2-causes && break; sleep 5; done
