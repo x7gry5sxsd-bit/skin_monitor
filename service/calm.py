@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np, requests
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); import netwx as W
 G = "https://api.gateio.ws/api/v4/futures/usdt"; S = requests.Session(); S.headers["User-Agent"] = "skin_monitor paper research"; S.mount("https://", requests.adapters.HTTPAdapter(pool_connections=24, pool_maxsize=24))
-MK, TK, LAT = 2e-4, 5e-4, .3; BR, ST = "claude/calm-live", "claude/calm-state"; SEC = int(os.environ.get("SEC", "19800")); PART = os.environ.get("PART", "p0"); STATE = "state/calm.pkl"; EX = ThreadPoolExecutor(16); LOCK = threading.RLock(); NOTE = collections.Counter(); INF = 1e18
+MK, TK, LAT = 2e-4, 5e-4, .3; BR, ST = "claude/calm-live", "claude/calm-state"; SEC = int(os.environ.get("SEC", "19800")); PART = os.environ.get("PART", "p0"); STATE = "state/calm2.pkl"; EX = ThreadPoolExecutor(16); LOCK = threading.RLock(); NOTE = collections.Counter(); INF = 1e18
 CF = json.load(open(os.path.join(HERE, "cfg.json"))); NETS = CF["сети"]; UNIT = CF["заявка_$"]; f = lambda x: float(x or 0)
 def js(p, tries=3, **q):
     for i in range(tries):
@@ -17,8 +17,8 @@ def js(p, tries=3, **q):
         time.sleep(.6*(i+1))
     NOTE["нет ответа"] += 1; return None
 class Ord:
-    __slots__ = ("px", "live", "dead", "qa", "arr")
-    def __init__(z, px, live): z.px, z.live, z.dead, z.qa, z.arr = px, live, INF, 0., False
+    __slots__ = ("px", "live", "dead", "qa", "arr", "jq")
+    def __init__(z, px, live): z.px, z.live, z.dead, z.qa, z.arr, z.jq = px, live, INF, 0., False, False
 class Sea:
     """стакан и сделки одной монеты; цены — в шагах"""
     def __init__(z, c, tick, qm, mn, trad): z.c, z.tick, z.qm, z.mn, z.trad = c, tick, qm, mn, trad; z.b = z.a = -1; z.B = z.A = 0.; z.pB = z.pA = 0.; z.pb = z.pa = -1; z.t = 0.; z.mid = collections.deque(maxlen=8); z.al = 0.; z.last = 0.; z.lid = 0; z.W0 = z.WP = None; z.fund = (0, 0.); z.nets = []; z.sg = 0
@@ -37,8 +37,9 @@ class Net:
             u = z.unit(); rem = abs(z.inv) if z.inv*d < 0 else u-abs(z.inv)
             if rem <= 0: continue
             x = 0.
-            if (p < o.px) if d > 0 else (p > o.px): x = min(rem, v)
-            elif p == o.px:
+            thr = (p < o.px) if d > 0 else (p > o.px)
+            if thr and not o.jq: x = min(rem, v)
+            elif p == o.px or thr:
                 o.qa -= v
                 if o.qa < 0: x = min(rem, -o.qa); o.qa = 0.
             if x > 0: z.fill(now, d, x, o.px, 0)
@@ -60,7 +61,8 @@ class Net:
                 if not o.arr and o.live <= now:
                     if (o.px >= s.a) if d > 0 else (o.px <= s.b): z.o[d].remove(o); continue
                     o.arr = True; o.qa = sz if o.px == best else (0. if (o.px-best)*d > 0 else INF)
-                elif o.arr: o.qa = min(o.qa, osz) if o.px == best else (0. if (o.px-best)*d > 0 else o.qa)      # отмены впереди засчитываю с опозданием на полсекунды: иначе одна сделка сократила бы очередь дважды
+                    if cf.get("перебивают") and (o.px-best)*d > 0: o.jq = True; o.qa = sz
+                elif o.arr and not o.jq: o.qa = min(o.qa, osz) if o.px == best else (0. if (o.px-best)*d > 0 else o.qa)      # отмены впереди засчитываю с опозданием на полсекунды: иначе одна сделка сократила бы очередь дважды
         if z.inv and s.fund[0] and z.tin < s.fund[0] <= now and z.ff != s.fund[0]: z.ff = s.fund[0]; z.fnd += z.inv*(s.a+s.b)/2*s.tick*s.qm*s.fund[1]
         if z.inv and z.tk == INF and now-z.tin >= cf["срок"]: z.tk = now+LAT
         if z.inv and now >= z.tk:
@@ -168,7 +170,7 @@ def pick():
             b, a = f(x.get("highest_bid")), f(x.get("lowest_ask")); c = x["contract"][:-5]
             if b and a > b: A[c].append(2e4*(a-b)/(a+b)); V[c] = f(x.get("volume_24h_quote"))
         time.sleep(4)
-    L = sorted((c for c in C if c in A and V[c] >= CF["оборот_млн"]*1e6 and np.median(A[c]) >= CF["ширина_от"] and f(C[c]["quanto_multiplier"])*f(C[c]["last_price"])*f(C[c].get("order_size_min") or 1) <= UNIT*1.3), key=lambda c: -V[c])[:CF["монет"]]; return C, L
+    L = sorted((c for c in C if c in A and V[c] >= (CF["оборот_акций_млн"] if C[c].get("contract_type") else CF["оборот_млн"])*1e6 and np.median(A[c]) >= CF["ширина_от"] and f(C[c]["quanto_multiplier"])*f(C[c]["last_price"])*f(C[c].get("order_size_min") or 1) <= UNIT*1.3), key=lambda c: -V[c]); tr = [c for c in L if C[c].get("contract_type")][:CF["акций"]]; return C, tr+[c for c in L if not C[c].get("contract_type")][:CF["монет"]]
 def sh(c): return subprocess.run(c, shell=True, capture_output=True, text=True)
 class Post:
     def __init__(z): z.busy = threading.Lock(); sh(f"rm -rf /tmp/st && git clone -q --depth 1 --branch {BR} $(git remote get-url origin) /tmp/st && cd /tmp/st && git config --local --add http.https://github.com/.extraheader \"$(cd {os.getcwd()} && git config --get-regexp 'http.*extraheader' | head -1 | cut -d' ' -f2-)\" && git config user.name research-bot && git config user.email research-bot@users.noreply.github.com && git checkout -q --orphan st && git rm -rfq .")
@@ -193,7 +195,7 @@ def dump():
     with LOCK:
         for k, cf in NETS.items():
             N = [n for s in SE.values() for n in s.nets if n.k == k]; H = [n for n in N if n.inv]; mt = sum(n.inv*(n.s.b if n.inv > 0 else n.s.a)*n.s.tick*n.s.qm*(1-TK*np.sign(n.inv))-n.cost-n.fee-n.fnd for n in H if n.s.b > 0)
-            o[k] = dict(имя=cf["имя"], правила=cf, всего=rd(SEA.tot.get(k, SEA.zero())), дни={d: rd(a) for d, a in sorted(SEA.day.get(k, {}).items())[-40:]}, сетей=len(N), стоит=sum(bool(n.o[1] or n.o[-1]) and not n.inv for n in N), ждёт_выхода=len(H), вложено=round(sum(abs(n.inv)*n.px0*n.s.qm for n in H), 2), на_руках=round(float(mt), 4), монеты=sorted(([c, a["n"], round(a["итог"], 4), round(a["$"], 1)] for c, a in SEA.coin.get(k, {}).items()), key=lambda x: -x[1])[:60])
+            o[k] = dict(имя=cf["имя"], где=cf.get("где", "все"), правила=cf, всего=rd(SEA.tot.get(k, SEA.zero())), дни={d: rd(a) for d, a in sorted(SEA.day.get(k, {}).items())[-40:]}, сетей=len(N), стоит=sum(bool(n.o[1] or n.o[-1]) and not n.inv for n in N), ждёт_выхода=len(H), вложено=round(sum(abs(n.inv)*n.px0*n.s.qm for n in H), 2), на_руках=round(float(mt), 4), монеты=sorted(([c, a["n"], round(a["итог"], 4), round(a["$"], 1)] for c, a in SEA.coin.get(k, {}).items()), key=lambda x: -x[1])[:60])
         W_ = sorted(((s.WP/max(s.W0, 1), s.c, round(s.WP, 1), round(s.W0, 1), round(2e4*(s.a-s.b)/(s.a+s.b), 1) if s.a > s.b > 0 else None) for s in SE.values() if s.WP and s.nets), key=lambda x: x[0])
         return dict(t=int(now), версия="тихий скальп 1", начало=CF["начало"], решение=CF["решение"], сети=o, монет=len(SE)-1, сделок_в_ленте=GOT[0], задержка_ленты=round(float(np.median(LAG)), 3) if LAG else None, последние=list(SEA.R)[-60:][::-1], тихо=[x[1:] for x in W_[:8]], бурно=[x[1:] for x in W_[::-1][:8]], тревога_биткоина=round(now-ALB[0]) if ALB[0] else None, заявка=UNIT, сбои=dict(NOTE))
 def main():
@@ -203,7 +205,7 @@ def main():
     hold = {c for c, k, *_ in old.get("inv", [])}; names = ["BTC"]+[c for c in dict.fromkeys(list(L)+sorted(hold)) if c in C and c != "BTC"]
     for c in names: x = C[c]; SE[c] = Sea(c, f(x["order_price_round"]), f(x["quanto_multiplier"]), f(x.get("order_size_min") or 1), bool(x.get("contract_type")))
     for c in L:
-        if c != "BTC": SE[c].nets = [Net(SE[c], k) for k in NETS]
+        if c != "BTC": SE[c].nets = [Net(SE[c], k) for k, q in NETS.items() if q.get("где", "все") in ("все", "акции" if SE[c].trad else "крипта")]
     seen = set()
     for n in sorted(glob.glob("log/*.jsonl")):
         for l in open(n, encoding="utf-8"):
