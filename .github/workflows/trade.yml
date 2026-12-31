@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      - run: pip install -q requests numpy
-      - run: python -u step2/trade_min.py ${{ matrix.j[0] }} ${{ matrix.j[1] }} ${{ matrix.j[2] }}
+      - run: pip install -q requests numpy scipy numba
+      - run: python -u step2/${{ matrix.j[0] == 'mt' && 'trade_mt' || 'trade_min' }}.py ${{ matrix.j[0] }} ${{ matrix.j[1] }} ${{ matrix.j[2] }}
       - uses: actions/upload-artifact@v4
         with: {name: "tm-${{ matrix.j[0] }}-${{ matrix.j[1] }}", path: data/*.npz, retention-days: 30}
