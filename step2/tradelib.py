@@ -4,7 +4,7 @@ import warnings; warnings.simplefilter("ignore")
 from lib import *
 import glob
 from scipy.stats import rankdata
-JN = {"new": "trade_ev", "old": "trade_ev_old", "y22": "trade_ev_22"}; K = 289; NAMES = {1: "новички, вниз", 2: "шорты платят, вниз", 3: "взлёт без покупателей, вниз", 4: "старожилы, вверх", 5: "разгорается, вверх"}; COST = .004
+JN = {"new": "trade_ev", "old": "trade_ev_old", "y22": "trade_ev_22", "n6": "trade_ev6", "o6": "trade_ev6_old", "y6": "trade_ev6_22", "z6": "trade_ev6_20"}; K = 289; NAMES = {1: "новички, вниз", 2: "шорты платят, вниз", 3: "взлёт без покупателей, вниз", 4: "старожилы, вверх", 5: "разгорается, вверх", 6: "взлёт без покупателей в любую минуту, вниз"}; COST = .004
 F0, F1, F2_ = ts(2026, 1, 1), ts(2026, 7, 1), ts(2026, 12, 1)
 class Tr: pass
 def load(era, ws):
@@ -13,10 +13,10 @@ def load(era, ws):
     for f in sorted(glob.glob(f"data/**/tm_{era}_*.npz", recursive=True)):
         z = np.load(f); k = np.array([E[i]["w"] in ws for i in z["id"]])
         for q in z.files: A[q].append(z[q][k])
-    A = {q: np.concatenate(v) for q, v in A.items()}; o = np.argsort(A["id"]); A = {q: v[o] for q, v in A.items()}; D = Tr(); D.E = e = [E[i] for i in A["id"]]; D.A = A; D.n = n = len(e); D.w = np.array([x["w"] for x in e]); D.d = np.where(D.w <= 3, -1, 1); D.t0 = np.array([x["t"]+x["m"]*60 for x in e]); D.day = D.t0//86400; D.m = np.array([x["m"] for x in e]); D.s7 = np.array([x["s7"] for x in e]); D.W = np.array([x["W"] for x in e], float); D.f = np.diff(np.array([x["f"] for x in e], float)*1e-6, axis=1, prepend=0)
+    A = {q: np.concatenate(v) for q, v in A.items()}; o = np.argsort(A["id"]); A = {q: v[o] for q, v in A.items()}; D = Tr(); D.E = e = [E[i] for i in A["id"]]; D.A = A; D.n = n = len(e); D.w = np.array([x["w"] for x in e]); D.d = np.where((D.w <= 3) | (D.w == 6), -1, 1); D.t0 = np.array([x["t"]+x["m"]*60 for x in e]); D.day = D.t0//86400; D.m = np.array([x["m"] for x in e]); D.s7 = np.array([x["s7"] for x in e]); D.W = np.array([x["W"] for x in e], float); D.f = np.diff(np.array([x["f"] for x in e], float)*1e-6, axis=1, prepend=0)
     D.c = [x["c"] for x in e]; D.prem = np.array([x["pr"] for x in e], float); D.r = np.array([[np.nan if v is None else v for v in x["r"]] for x in e], float); D.sc = np.array([x["sc"] for x in e], float); D.qd = np.array([x["q"] for x in e], float)
-    if era == "new": D.era = np.where(D.t0 < F0, "учёба", np.where(D.t0 < F1, "выбор", np.where(D.t0 < F2_, "закрытое 2026", "декабрь 2026")))
-    else: D.era = np.full(n, "2023–2024" if era == "old" else "2022")
+    if era in ("new", "n6"): D.era = np.where(D.t0 < F0, "учёба", np.where(D.t0 < F1, "выбор", np.where(D.t0 < F2_, "закрытое 2026", "декабрь 2026")))
+    else: D.era = np.full(n, {"old": "2023–2024", "o6": "2023–2024", "z6": "2020–2021"}.get(era, "2022"))
     D.o, D.h, D.l, D.cl = (A["p"][:, j].astype(np.float32)*1e-4 for j in range(4)); D.C5 = np.concatenate([A["p5"].astype(np.float32)*1e-4, D.cl[:, 4:1445:5]], 1)       # закрытия пятиминуток: 288 до и 289 после
     q, b, nn = np.expm1(A["q"].astype(np.float32))[:, :1445], A["b"].astype(np.float32)[:, :1445], np.expm1(A["n"].astype(np.float32))[:, :1445]; g = lambda x: x.reshape(n, 289, 5).sum(2); Q = np.concatenate([np.expm1(A["q5"].astype(np.float32)), g(q)], 1); B = np.concatenate([np.expm1(A["q5"].astype(np.float32))*A["b5"], g(q*b)], 1); NN = np.concatenate([np.expm1(A["n5"].astype(np.float32)), g(nn)], 1); PM = g(A["pm"][:, :1445].astype(np.float32))/5
     M = A["m"]; oi = M[:, :, 0]; lo = A["m0"][:, 0][:, None]+oi; px = np.log(A["ref"])[:, None]+np.concatenate([D.C5[:, :1], D.C5[:, :576]], 1); notional = np.exp(np.clip(lo+px, 0, 30)); doi = np.concatenate([np.zeros((n, 1)), np.diff(oi, axis=1)], 1); inf = np.full((n, 577), np.nan, np.float32); inf[:, 1:] = np.minimum(.5, .1*Q[:, :576]/notional[:, 1:])+np.maximum(doi[:, 1:], 0); inf[:, 0] = inf[:, 1]   # приток пятиминутки, закончившейся в момент j

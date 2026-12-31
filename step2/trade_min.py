@@ -1,7 +1,7 @@
 """Живая сделка: минуты каждой сделки от −24 ч до +24 ч. trade_min.py ЭПОХА i n. Правила — PREREG_TRADE.md."""
 import sys; sys.path = [p for p in sys.path if not p.rstrip("/").endswith("step2")]+["step2"]
 from lib import *
-era, i_, n_ = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]); J = {"new": "trade_ev", "old": "trade_ev_old", "y22": "trade_ev_22"}[era]; V = "https://data.binance.vision/data/futures/um/daily"; S.mount("https://", requests.adapters.HTTPAdapter(pool_connections=64, pool_maxsize=64))
+era, i_, n_ = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]); J = {"new": "trade_ev", "old": "trade_ev_old", "y22": "trade_ev_22", "n6": "trade_ev6", "o6": "trade_ev6_old", "y6": "trade_ev6_22", "z6": "trade_ev6_20"}[era]; V = "https://data.binance.vision/data/futures/um/daily"; S.mount("https://", requests.adapters.HTTPAdapter(pool_connections=64, pool_maxsize=64))
 E = json.load(gzip.open(f"step2/out/{J}/ev.json.gz")); [e.update(id=k) for k, e in enumerate(E)]; import zlib; E = [e for e in E if e['w'] != 4 or zlib.crc32(e['c'].encode()) % 3 == 0]; coins = sorted({e["c"] for e in E}); by = collections.defaultdict(list); [by[e["c"]].append(e) for e in E]; PRE, POST = 1440, 1446; TL = PRE+POST
 def z(u):
     for k in range(6):
