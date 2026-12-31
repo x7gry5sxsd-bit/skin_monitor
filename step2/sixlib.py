@@ -3,10 +3,10 @@ import os, sys; sys.path.insert(0, "step2")
 import slib
 from slib import *
 from numpy.lib.stride_tricks import sliding_window_view as sw
-ERA = os.environ.get("ERA", "new"); OLD = ERA == "old"
-if OLD: slib.T0 = T0 = ts(2023, 1, 1)
+ERA = os.environ.get("ERA", "new"); OLD = ERA != "new"; Y1_ = {"new": 2025, "old": 2023, "y22": 2022}[ERA]
+if OLD: slib.T0 = T0 = ts(Y1_, 1, 1)
 else: T0 = slib.T0
-END = ts(2025, 1, 1) if OLD else ts(2026, 12, 1); NF = (END-T0)//3600; SP = (ts(2026, 1, 1)-T0)//3600
+END = ts(2023, 1, 1) if ERA == "y22" else ts(2025, 1, 1) if OLD else ts(2026, 12, 1); NF = (END-T0)//3600; SP = (ts(2026, 1, 1)-T0)//3600
 @njit(cache=False)
 def ledger2(p, c, q, b, oi, K=720):
     """→ приток часа (доля позиций, открытых за час) и доля шортов среди вошедших за сутки"""
@@ -29,7 +29,7 @@ def ledger2(p, c, q, b, oi, K=720):
     return R
 def base():
     nm, P, W, Q = build(); p = (P["o"]+P["h"]+P["l"]+P["c"])/4; G2 = np.stack([ledger2(p[i], P["c"][i], P["q"][i], Q["b"][i], P["oi"][i]) for i in range(len(nm))]); N = P["c"].shape[1]
-    V = "https://data.binance.vision/data/futures/um/monthly/fundingRate"; MO = [f"{y}-{m:02d}" for y in ((2023, 2024) if OLD else (2025, 2026)) for m in range(1, 13)]; MO = [] if os.environ.get("NOFUND") else MO if OLD else MO[:-1]; FU = np.zeros((len(nm), N))
+    V = "https://data.binance.vision/data/futures/um/monthly/fundingRate"; MO = [f"{y}-{m:02d}" for y in ((2022,) if ERA == "y22" else (2023, 2024) if OLD else (2025, 2026)) for m in range(1, 13)]; MO = [] if os.environ.get("NOFUND") else MO if OLD else MO[:-1]; FU = np.zeros((len(nm), N))
     def fz(a):
         b = get(f"{V}/{nm[a[0]]}USDT/{nm[a[0]]}USDT-fundingRate-{a[1]}.zip", raw=True, tries=4)
         if not b: return None
