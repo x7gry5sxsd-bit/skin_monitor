@@ -1,0 +1,8 @@
+sklearn 1.10.0 срок 1
+
+1 мин: перевод в доллары: сдвиг -0.016, сжатие 0.79, 67 с
+Traceback (most recent call last):
+  File "/home/runner/work/skin_monitor/skin_monitor/step2/front_live.py", line 11, in <module>
+    print(f"  {n}: в долларах верно {100*h.mean():.1f}% (обещал {100*c.mean():.1f}), ясные 10/3/1% {st(c, h)}, Brier {brier(p[nz], y).mean():.5f} частота {y.mean()*(1-y.mean()):.5f} | против рынка {100*hr.mean():.1f}%, ясные {st(cr, hr)} | внутри 80%: {100*((b.r >= Z['z'][20]*sb) & (b.r <= Z['z'][180]*sb)).mean():.1f}%", "| касание вверх (обычно %.0f%%):" % (100*yu.mean()), " ".join(f"{100*tu[w].mean():.0f}→{100*yu[w].mean():.0f}({w.sum()})" for a, b2 in ((.4, .5), (.5, .6), (.6, .7), (.7, 1)) for w in [(tu >= a) & (tu < b2)] if w.sum() > 100), "| вниз (обычно %.0f%%):" % (100*yd.mean()), " ".join(f"{100*td[w].mean():.0f}→{100*yd[w].mean():.0f}({w.sum()})" for a, b2 in ((.4, .5), (.5, .6), (.6, .7), (.7, 1)) for w in [(td >= a) & (td < b2)] if w.sum() > 100), flush=True)
+                                                                                                                      ^^^^^
+NameError: name 'brier' is not defined
