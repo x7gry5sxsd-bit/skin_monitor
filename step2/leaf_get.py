@@ -2,7 +2,7 @@
 import sys; _p = sys.path[:]; sys.path = [x for x in _p if x and 'step2' not in x]; import numpy, requests, pandas as pd; sys.path = _p
 from lib import *
 import leaf as Q, calendar, multiprocessing as mp, warnings; warnings.simplefilter("ignore")
-V = "https://data.binance.vision/data/futures/um"; SP = "https://data.binance.vision/data/spot"; S.mount("https://", requests.adapters.HTTPAdapter(pool_connections=64, pool_maxsize=64)); mm = sys.argv[1]; PER = int(os.environ.get("PER", "60")); y, m = map(int, mm.split("-")); nd = calendar.monthrange(y, m)[1]; last = mm == "2026-12"; nd = 29 if last else nd; T0 = ts(y, m, 1) if "ts" in globals() else calendar.timegm((y, m, 1, 0, 0, 0)); PRE = 2880; T = nd*1440+PRE
+V = "https://data.binance.vision/data/futures/um"; SP = "https://data.binance.vision/data/spot"; S.mount("https://", requests.adapters.HTTPAdapter(pool_connections=64, pool_maxsize=64)); mm = sys.argv[1]; PER = int(os.environ.get("PER", "130")); y, m = map(int, mm.split("-")); nd = calendar.monthrange(y, m)[1]; last = mm == "2026-12"; nd = 29 if last else nd; T0 = ts(y, m, 1) if "ts" in globals() else calendar.timegm((y, m, 1, 0, 0, 0)); PRE = 2880; T = nd*1440+PRE
 NON = {"TQQQ", "AMC", "HK0700", "HK0992", "HK1810", "HK0625", "LYTE", "STXX", "COPPER", "NATGAS", "FLEX", "BBX", "CRWD", "FWDI", "BNC", "ANTHROPIC", "BTCDOM", "USDC"}
 tf = {x["name"][:-5] for x in get(f"{G}/futures/usdt/contracts") or [] if x.get("contract_type")}; O = json.load(gzip.open("step2/out/dl_text/text.json.gz", "rt")); sy = sorted(s for s in O["bn_fut_symbols"] if s.endswith("USDT") and s[:-4] not in tf and s[:-4] not in NON); DAYS = [f"{mm}-{d:02d}" for d in range(1, nd+1)]; dd = lambda k: time.strftime("%Y-%m-%d", time.gmtime(T0+k*86400))
 def z(u, raw=False):
