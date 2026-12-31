@@ -1,0 +1,13 @@
+"""Модель «первого шага» для живой службы. Учёба январь–сентябрь 2026, подгонка октябрь–ноябрь, контроль декабрь (проверка уже открыта: это контроль, не доказательство)."""
+import sys; _p = sys.path[:]; sys.path = [x for x in _p if x and 'step2' not in x]; import sklearn; from sklearn.ensemble import HistGradientBoostingClassifier as HC; from sklearn.isotonic import IsotonicRegression as IR; sys.path = _p
+from lib import *
+import glob, pickle; TAU = (0, 5, 15, 30, 60, 180); D = {}; AF = ["Я ход", "Я ход S", "Я лучшее", "Я худшее", "Я поток", "Я деньги", "Я поток в конце", "Я ход в конце", "Я btc", "Я крупная"]
+for f in sorted(glob.glob("data/**/l*.npz", recursive=True)): z = np.load(f); D[os.path.basename(f)[1:8]] = {k: z[k] for k in "XZYK"}; FN = [str(x) for x in z["F"]]
+def B(ms): o = {k: np.concatenate([D[m][k] for m in ms if m in D]) for k in "XZYK"}; w = o["K"][:, 3] == 1; return {k: v[w] for k, v in o.items()}
+a, c, t = B([f"2026-{m:02d}" for m in range(1, 10)]), B(["2026-10", "2026-11"]), B(["2026-12"]); ix = [i for i, n in enumerate(FN) if n[0] in "ПШ"]
+for tau in (0, 5, 30):
+    ti = TAU.index(tau); M = lambda b: np.c_[b["X"][:, ix], b["Z"][:, 10*(ti-1):10*ti]] if ti else b["X"][:, ix]; PK = dict(τ=tau, F=[FN[i] for i in ix]+(AF if ti else []), h={}, версия=f"первый шаг 1, через {tau} с", sk=sklearn.__version__)
+    for hi, h in enumerate((1, 5, 15)):
+        col = (0 if ti == 0 else 10+5*(ti-1))+hi; y = [b["Y"][:, col].astype(float) for b in (a, c, t)]; k = [np.isfinite(v) & (v != 0) for v in y]; m = HC(max_iter=180, learning_rate=.05, max_leaf_nodes=15, min_samples_leaf=1500, l2_regularization=20, random_state=1).fit(M(a)[k[0]], y[0][k[0]] > 0); q = m.predict_proba(M(c)[k[1]])[:, 1]; i = IR(out_of_bounds="clip", y_min=.05, y_max=.95).fit(q, y[1][k[1]] > 0); S_ = c["K"][k[1], 4]*math.sqrt(h); u = np.abs(y[1][k[1]])/S_; PK["h"][h] = (m, i.X_thresholds_, i.y_thresholds_, (float(np.quantile(u, .25)), float(np.quantile(u, .9))))
+        p = np.interp(m.predict_proba(M(t)[k[2]])[:, 1], i.X_thresholds_, i.y_thresholds_); yy = y[2][k[2]] > 0; cc = np.maximum(p, 1-p); ok = (p >= .5) == yy; mv = y[2][k[2]]*np.where(p >= .5, 1, -1); print(f"τ {tau}, {h} мин, декабрь: верно {100*ok.mean():.1f}% |", " | ".join(f"ясные {100*x:g}% ({w.sum()}): {100*cc[w].mean():.1f}→{100*ok[w].mean():.1f}, ход {100*mv[w].mean():+.3f}%" for x in (.3, .1, .03) for w in [cc >= np.quantile(cc, 1-x)]), f"| от 55%: {100*(cc >= .55).mean():.0f}% случаев, {100*cc[cc >= .55].mean():.1f}→{100*ok[cc >= .55].mean():.1f}", flush=True)
+    pickle.dump(PK, open(f"step2/out/leaf_live/leaf{tau}.pkl", "wb"))
