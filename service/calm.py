@@ -21,7 +21,7 @@ class Ord:
     def __init__(z, px, live): z.px, z.live, z.dead, z.qa, z.arr, z.jq = px, live, INF, 0., False, False
 class Sea:
     """стакан и сделки одной монеты; цены — в шагах"""
-    def __init__(z, c, tick, qm, mn, trad): z.c, z.tick, z.qm, z.mn, z.trad = c, tick, qm, mn, trad; z.b = z.a = -1; z.B = z.A = 0.; z.pB = z.pA = 0.; z.pb = z.pa = -1; z.t = 0.; z.mid = collections.deque(maxlen=8); z.al = 0.; z.last = 0.; z.lid = 0; z.W0 = z.WP = None; z.fund = (0, 0.); z.nets = []; z.sg = 0
+    def __init__(z, c, tick, qm, mn, trad): z.c, z.tick, z.qm, z.mn, z.trad = c, tick, qm, mn, trad; z.b = z.a = -1; z.B = z.A = 0.; z.pB = z.pA = 0.; z.pb = z.pa = -1; z.t = 0.; z.mid = collections.deque(maxlen=8); z.al = 0.; z.last = 0.; z.lid = 0; z.W0 = z.WP = None; z.fund = (0, 0.); z.nets = []; z.sg = 0; z.tt = collections.deque(maxlen=240)
     def see(z, now): return z.b > 0 and z.a > z.b and now-z.t < 120
 class Net:
     """одна бумажная сеть: монета × набор правил"""
@@ -124,7 +124,7 @@ LAG = collections.deque(maxlen=3000)
 def ontrade(x):
     s = SE.get(x["contract"][:-5]); i = int(x["id"])
     if not s or i <= s.lid: return
-    s.lid = i; p = tickn(x["price"], s.tick); q = f(x["size"]); s.last = time.time(); GOT[0] += 1; now = time.time()
+    s.lid = i; p = tickn(x["price"], s.tick); q = f(x["size"]); s.tt.append(f(x.get("create_time_ms")) / 1e3 if f(x.get("create_time_ms")) > 1e11 else f(x.get("create_time_ms") or x["create_time"])); s.last = time.time(); GOT[0] += 1; now = time.time()
     for n in s.nets: n.trade(now, p, q)
 GOT = [0]
 def fillgap():
@@ -190,14 +190,20 @@ class Post:
         for _ in range(4):
             if sh(f"git pull -q --rebase -X theirs origin {BR} && git push -q origin HEAD:{BR}").returncode == 0: return
             sh("git rebase --abort"); time.sleep(3)
+def metronome(t, tol=.010):
+    """доля сделок робота-метронома: до одной из четырёх соседних сделок ровно целое число секунд от 1 до 6. У живых рынков бывает 1–5%, при случайном совпадении до 9%"""
+    t = np.sort(np.array(t)); r = np.zeros(len(t), bool)
+    for j in range(1, 5): d = t[j:]-t[:-j]; ok = (d > .9) & (d < 6.1) & (np.abs(d-np.round(d)) <= tol); r[j:] |= ok; r[:-j] |= ok
+    return float(r.mean())
 def dump():
     now = time.time(); rd = lambda A: {k: (round(v, 5) if isinstance(v, float) else v) for k, v in A.items()}; o = {}
     with LOCK:
         for k, cf in NETS.items():
             N = [n for s in SE.values() for n in s.nets if n.k == k]; H = [n for n in N if n.inv]; mt = sum(n.inv*(n.s.b if n.inv > 0 else n.s.a)*n.s.tick*n.s.qm*(1-TK*np.sign(n.inv))-n.cost-n.fee-n.fnd for n in H if n.s.b > 0)
             o[k] = dict(имя=cf["имя"], где=cf.get("где", "все"), правила=cf, всего=rd(SEA.tot.get(k, SEA.zero())), дни={d: rd(a) for d, a in sorted(SEA.day.get(k, {}).items())[-40:]}, сетей=len(N), стоит=sum(bool(n.o[1] or n.o[-1]) and not n.inv for n in N), ждёт_выхода=len(H), вложено=round(sum(abs(n.inv)*n.px0*n.s.qm for n in H), 2), на_руках=round(float(mt), 4), монеты=sorted(([c, a["n"], round(a["итог"], 4), round(a["$"], 1)] for c, a in SEA.coin.get(k, {}).items()), key=lambda x: -x[1])[:60])
+        M_ = {q: [(round(metronome(s.tt), 3), s.c) for s in SE.values() if s.trad == q and len(s.tt) >= 60] for q in (True, False)}; ro = {("акции" if q else "крипта"): dict(рынков=len(v), середина=round(float(np.median([x[0] for x in v])), 3), больше_трети=[x[1] for x in sorted(v, reverse=True) if x[0] > .3][:20]) for q, v in M_.items() if v}
         W_ = sorted(((s.WP/max(s.W0, 1), s.c, round(s.WP, 1), round(s.W0, 1), round(2e4*(s.a-s.b)/(s.a+s.b), 1) if s.a > s.b > 0 else None) for s in SE.values() if s.WP and s.nets), key=lambda x: x[0])
-        return dict(t=int(now), версия="тихий скальп 1", начало=CF["начало"], решение=CF["решение"], сети=o, монет=len(SE)-1, сделок_в_ленте=GOT[0], задержка_ленты=round(float(np.median(LAG)), 3) if LAG else None, последние=list(SEA.R)[-60:][::-1], тихо=[x[1:] for x in W_[:8]], бурно=[x[1:] for x in W_[::-1][:8]], тревога_биткоина=round(now-ALB[0]) if ALB[0] else None, заявка=UNIT, сбои=dict(NOTE))
+        return dict(t=int(now), версия="тихий скальп 1", начало=CF["начало"], решение=CF["решение"], сети=o, монет=len(SE)-1, сделок_в_ленте=GOT[0], задержка_ленты=round(float(np.median(LAG)), 3) if LAG else None, последние=list(SEA.R)[-60:][::-1], метроном=ro, тихо=[x[1:] for x in W_[:8]], бурно=[x[1:] for x in W_[::-1][:8]], тревога_биткоина=round(now-ALB[0]) if ALB[0] else None, заявка=UNIT, сбои=dict(NOTE))
 def main():
     sh("git config user.name research-bot; git config user.email research-bot@users.noreply.github.com"); end = time.time()+SEC; C, L = pick(); print("монет", len(L), L[:20], flush=True); old = {}
     try: old = pickle.load(open(STATE, "rb"))
