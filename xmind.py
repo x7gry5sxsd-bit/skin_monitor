@@ -442,6 +442,8 @@ def puzzles(n=60):
     except Exception: Y = []
     try: Y = Y + sys.modules["xany"].puzzles(n // 4) if "xany" in sys.modules else Y
     except Exception: pass
+    try: Y = Y + sys.modules["xbest"].puzzles(n // 4) if "xbest" in sys.modules else Y
+    except Exception: pass
     o = [{"вид": "закономерность в промахах", "вопрос": f"Почему причина ошибается по-разному, когда «{x['след']}» выше и ниже {x['граница']}?", **x} for x in suspects()]
     for f in reversed(L.get("log") or []):
         q = f.get("факт") or {}; x = CAUSES.get(f["code"])

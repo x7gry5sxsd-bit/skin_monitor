@@ -157,6 +157,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xany не загрузился")
 try:
+    import xbest  # 🎯 /best — лучшие ситуации: раз в час весь рынок, запись до исхода, сообщение в Telegram, сверка и планка по живому доходу; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xbest не загрузился")
+try:
     import xreg  # 🗺 /map — карта перевеса: реестр сигналов, ночная охота за вынужденными участниками, размер «было бы так»
 except Exception:
     logging.getLogger("tm").exception("xreg не загрузился")
