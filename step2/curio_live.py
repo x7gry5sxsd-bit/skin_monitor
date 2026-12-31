@@ -5,7 +5,7 @@ mm = types.ModuleType("mm_scanner"); mm.app = types.SimpleNamespace(route=lambda
 import xcurio as X
 H = int(time.time())//3600*3600; cr = {x["name"] for x in contracts()}; T = [x for x in get(f"{G}/futures/usdt/tickers") if x["contract"] in cr and float(x["volume_24h_quote"]) >= 3e5]; T = sorted(T, key=lambda x: -float(x["volume_24h_quote"]))[:260]; print("монет", len(T))
 def one(x): r = gcandles(x["contract"], "1h", H-810*3600, H-3600); k = sorted(t for t in r if t < H); return x["contract"][:-5], dict(t=k, c=[r[t][3] for t in k], v=[r[t][4] for t in k])
-C = dict(pmap(one, T, 8)); random.seed(5); X.L["loaded"] = 1; t0 = time.time()
+C = dict(pmap(one, T, 8)); random.seed(5); X.L["loaded"] = 1; X.ON = True; t0 = time.time()
 for a in range(72, -1, -1):
     h = H-a*3600; D = {}
     for c, d in C.items():

@@ -5,7 +5,7 @@
 #   ПРОВЕРИТЬ. Все прошлые случаи этого сочетания: ход против среднего рынка через 4 и 24 часа. Сторону и срок выбирает ПЕРВАЯ половина месяца, решает ВТОРАЯ: после издержек 0,8% больше нуля и t ≥ 2,
 #     вход на час позже держит знак, без лучшей монеты тоже. Рядом та же проверка на ПУСТЫШКЕ (исходы сдвинуты по времени): если пустышки проходят не реже настоящих, двигатель сам пишет, что ловит шум.
 #   НЕ ХОДИТЬ ПО КРУГУ. Закрытый вопрос помнит свою подпись и второй раз не открывается. Мало случаев — ждёт 14 дней, не больше двух раз.
-#   НЕ БРОСАТЬ НАЧАТОЕ. За час две проверки: первая — всегда продолжение начатого (если есть), вторая — самый весомый новый. Глубина цепочки до 3.
+#   НЕ БРОСАТЬ НАЧАТОЕ. За час две проверки: сначала продолжение начатого, потом самый весомый новый. Глубина цепочки до 3.
 #   ЖИВОЙ ЭКЗАМЕН. Прошло на истории — это ещё гипотеза. Дальше 30 живых случаев: доход > 0 и t ≥ 2 — «держится вживую», иначе закрыто.
 #   Свечи берёт готовые у xfree, ничего не копирует. Страницы: /curio, /curio/brief, /curio/log. Выключатель XCURIO_ON=0.
 import calendar, collections, html, json, logging, math, os, random, sys, threading, time
@@ -176,10 +176,10 @@ def intake(Z, now):
 
 def rank(q, now): return weigh({"бит": q["бит"], "сейчас": q["сейчас"], "промах": q.get("промах"), "родитель": q.get("родитель")}) + min(math.log2(q["видел"]), 4) + min((now - q["t"]) / 86400, 5) * .5      # давно ждущий понемногу поднимается
 
-def choose(now):
-    """Две проверки: продолжение начатого, потом самый весомый из остальных."""
+def choose(now, n=2):
+    """Продолжение начатого, потом самые весомые из остальных."""
     Q = [q for q in L.get("очередь") or [] if q["статус"] == "ждёт" or q["статус"] == "мало данных" and now >= q.get("снова", 0)]; o = sorted((q for q in Q if q.get("родитель")), key=lambda q: -rank(q, now))[:1]
-    return o + sorted((q for q in Q if q not in o), key=lambda q: -rank(q, now))[:2 - len(o)]
+    return o + sorted((q for q in Q if q not in o), key=lambda q: -rank(q, now))[:n - len(o)]
 
 def child(W, q, r):
     """Прошло — «у кого сильнее?»: третья черта, которая лучше всего делит случаи первой половины."""
@@ -195,12 +195,12 @@ def child(W, q, r):
 
 def answer(W, q, now, rnd=random):
     """Одна проверка: ответ, пустышка рядом, следующий вопрос."""
-    s = [tuple(x) for x in q["sig"]]; r = study(W, s); L["проверок"] = L.get("проверок", 0) + 1; q["попыток"] += 1; q["проверен"] = int(now); q["ответ"] = r
+    s = [tuple(x) for x in q["sig"]]; r = study(W, s); q["попыток"] += 1; q["проверен"] = int(now); q["ответ"] = r
     if r["итог"] == "мало":
         q["статус"] = "мало данных"; q["снова"] = int(now + WAIT); q["почему"] = f"случаев {r['n']}, нужно {MINN}"
         if q["попыток"] >= 3: shut(q, "за месяц ожидания случаев так и не хватило", now)
         return q
-    f = study(W, s, shift=rnd.randint(100, 400)); P = L.setdefault("пустышка", [0, 0]); P[0] += 1; P[1] += f["итог"] == "прошло"; L["прошло"] = L.get("прошло", 0) + (r["итог"] == "прошло")
+    L["проверок"] = L.get("проверок", 0) + 1; f = study(W, s, shift=rnd.randint(100, 400)); P = L.setdefault("пустышка", [0, 0]); P[0] += 1; P[1] += f["итог"] == "прошло"; L["прошло"] = L.get("прошло", 0) + (r["итог"] == "прошло")
     if r["итог"] == "прошло":
         z = study(W, s, late=1)
         if z.get("после") is None or z["после"] <= 0 or z["сторона"] != r["сторона"]: return shut(q, "на час позже знак не держится: это удача одной границы", now)
@@ -208,6 +208,16 @@ def answer(W, q, now, rnd=random):
         if k and key(k["sig"]) not in L.setdefault("закрыто", {}) and all(x["id"] != key(k["sig"]) for x in L["очередь"]): L["очередь"].append(ask(k, now))
         return q
     return shut(q, "первая половина месяца обещала, вторая не подтвердила" if r["до"] > 0 else "движения не хватает на издержки", now)
+
+def think(W, now, need=2, tries=12):
+    """Две настоящие проверки за обход. Вопрос, на который случаев не хватает, откладывается и места не занимает."""
+    o = []
+    for _ in range(tries):
+        z = [q for q in choose(now, 1)]
+        if not z: break
+        o.append(answer(W, z[0], now))
+        if sum(q["статус"] != "мало данных" for q in o) >= need: break
+    return o
 
 def shut(q, why, now):
     q["статус"] = "закрыто"; q["почему"] = why; r = q.get("ответ") or {}; L.setdefault("закрыто", {})[q["id"]] = {"t": int(now), "вопрос": q["вопрос"], "почему": why, "ответ": {k: r.get(k) for k in ("n", "срок", "сторона", "до", "после", "t")}, "родитель": q.get("родитель"), "видел": q["видел"], "живых": len(q.get("живые") or [])}
@@ -245,7 +255,7 @@ def step(now=None, C=None, nap=.02):
     C = C if C is not None else dict(getattr(sys.modules.get("xfree"), "CACHE", None) or {}); C = {c: d for c, d in C.items() if len(d["t"]) and int(d["t"][-1]) == h - 3600}; W = world(C, h, nap)
     if not W: L["err"] = f"свечей мало: {len(C)}"; return False
     with LOCK:
-        live(W, now); Z = notice(W, now); L["странное"] = Z[:8]; intake(misses(W)[:2] + Z, now); q_ = [answer(W, q, now) for q in choose(now)]; L.update(h=h, t=int(now), монет=len(W["монеты"]), думал=[q["id"] for q in q_]); L.pop("err", None)
+        live(W, now); Z = notice(W, now); L["странное"] = Z[:8]; intake(misses(W)[:2] + Z, now); q_ = think(W, now); L.update(h=h, t=int(now), монет=len(W["монеты"]), думал=[q["id"] for q in q_]); L.pop("err", None)
         J = L.setdefault("дневник", []); J += [{"t": int(now), "id": q["id"], "вопрос": q["вопрос"], "статус": q["статус"], "почему": q.get("почему")} for q in q_]; L["дневник"] = J[-300:]
     log.info("xcurio: монет %s, очередь %s, закрыто %s, проверено %s", L["монет"], len(L["очередь"]), len(L.get("закрыто") or {}), L["думал"]); return True
 
