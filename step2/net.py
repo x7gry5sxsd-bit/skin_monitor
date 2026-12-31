@@ -125,15 +125,7 @@ def sim(BB, BA, SB, SA, lo, tick, TT, TP, TQ, W, OP, DD, AL, SG, FT, FR, U, imp,
     for k in range(k0, k1):
         see = BB[k] >= 0; bb = BB[k]; ba = BA[k]
         for s in range(4):
-            if live[s] == k and dead[s] > k and see:                                      # заявка дошла
-                buy = s < 2
-                if (buy and px[s] >= ba) or (not buy and px[s] <= bb): dead[s] = k; continue
-                arr[s] = True; qa[s] = (SB[k] if buy else SA[k]) if px[s] == (bb if buy else ba) else (0. if (px[s] > bb if buy else px[s] < ba) else 1e18)
-            elif live[s] == k and not see: dead[s] = k
             if arr[s] and dead[s] <= k: arr[s] = False
-            if arr[s] and see:
-                if s < 2: qa[s] = min(qa[s], SB[k]) if px[s] == bb else (0. if px[s] > bb else qa[s])
-                else: qa[s] = min(qa[s], SA[k]) if px[s] == ba else (0. if px[s] < ba else qa[s])
         while j < nt and TT[j] <= k:
             p = TP[j]; a = TQ[j]; j += 1
             for s in range(4):
@@ -156,6 +148,14 @@ def sim(BB, BA, SB, SA, lo, tick, TT, TP, TQ, W, OP, DD, AL, SG, FT, FR, U, imp,
                 if abs(inv)*price < 1e-6*U:
                     if n < len(R): R[n, 0] = tin; R[n, 1] = k; R[n, 2] = -d; R[n, 3] = (-cost-fee-fnd)/U; R[n, 4] = 0; R[n, 5] = sp0; R[n, 6] = w0; R[n, 7] = q0*price; R[n, 8] = (ptk+lo)*tick
                     n += 1; inv = 0.; tk_at = INF; arr[:] = False; dead[:] = k
+        for s in range(4):                                                                 # сначала сделки этой 0,1 с, потом новые заявки и пересчёт очереди: иначе одна сделка сократила бы очередь дважды
+            if live[s] == k and dead[s] > k:
+                buy = s < 2
+                if not see or (buy and px[s] >= ba) or (not buy and px[s] <= bb): dead[s] = k; continue
+                arr[s] = True; qa[s] = (SB[k] if buy else SA[k]) if px[s] == (bb if buy else ba) else (0. if (px[s] > bb if buy else px[s] < ba) else 1e18)
+            if arr[s] and see:
+                if s < 2: qa[s] = min(qa[s], SB[k]) if px[s] == bb else (0. if px[s] > bb else qa[s])
+                else: qa[s] = min(qa[s], SA[k]) if px[s] == ba else (0. if px[s] < ba else qa[s])
         while fi < len(FT) and FT[fi] <= k:
             if FT[fi] == k and inv != 0 and see: fnd += inv*((bb+ba)/2+lo)*tick*FR[fi]
             fi += 1
