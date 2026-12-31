@@ -8,7 +8,7 @@ class T(unittest.TestCase):
     def test_gap(s): M, t = s.mk(lead=.012); g = list(V.gaps(M, t)); s.assertEqual([(x["c"], x["s"], x["г"]) for x in g], [("A", 1, "отставание 1%")])
     def test_burst(s): M, t = s.mk(jump=.03); g = list(V.bursts(M, t)); s.assertEqual([(x["c"], x["s"]) for x in g], [("A", -1)])
     def test_task(s):
-        M, t = s.mk(); L = [dict(time=(t - 20) * 1e3, user="0x1234567", hash="h", action=dict(twap=dict(a=0, b=True, s="60000", m=30)), error=None)]; seen = set(); g = list(V.tasks(M, t, ["A"], seen, L)); s.assertEqual((g[0]["s"], g[0]["г"]), (1, "обязан от 20%")); s.assertEqual(list(V.tasks(M, t, ["A"], seen, L)), []); s.assertEqual(list(V.tasks(M, t + 999, ["A"], set(), L)), [])
+        M, t = s.mk(); M.bn = {'A': 6000.0}; L = [dict(time=(t - 20) * 1e3, user="0x1234567", hash="h", action=dict(twap=dict(a=0, b=True, s="60000", m=30)), error=None)]; seen = set(); g = list(V.tasks(M, t, ["A"], seen, L)); s.assertEqual((g[0]["s"], g[0]["г"]), (1, "обязан от 20%")); s.assertEqual(list(V.tasks(M, t, ["A"], seen, L)), []); s.assertEqual(list(V.tasks(M, t + 999, ["A"], set(), L)), [])
     def test_money(s):
         M, t = s.mk(lead=.012); m = V.Mind(); last = {}; g = V.new(next(V.gaps(M, t)), M, m, t, last); s.assertEqual(g["вслух"], 0); s.assertIsNone(V.new(next(V.gaps(M, t)), M, m, t + 5, last)); P = [g]; V.follow(P, M, t + 1); s.assertNotIn("вход", g); V.follow(P, M, t + 3); s.assertEqual(g["вход"][:2], [10 * .9995, 10 * 1.0005])
         M.q["A"] = (10.1, 10.11, 1e6); s.assertEqual(V.follow(P, M, t + 62), []); V.follow(P, M, t + 64); s.assertAlmostEqual(g["и"]["1"][0], 10.1 / 10.005 - 1 - .001, 4)

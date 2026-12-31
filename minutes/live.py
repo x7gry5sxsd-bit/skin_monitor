@@ -2,7 +2,7 @@
 Только открытые данные (Gate, OKX, Hyperliquid, Hypurrscan), без ключей и сделок. Правила и срок решения: PREREG.md. Ветка claude/minutes-live.
 Голоса: «обязан» — человек дал роботу Hyperliquid задание купить или продать к сроку; «отставание» — другая биржа ушла, робот-арбитражёр подтянет Gate; «вынос» — цена улетела за минуту, ждём назад.
 Голос говорит вслух, только когда его СВЕЖИЙ живой доход после издержек уверенно больше нуля. Иначе пишет в тени и молчит."""
-import collections, glob, json, math, os, random, statistics, subprocess, sys, time
+import collections, glob, io, json, math, os, random, statistics, subprocess, sys, time, zipfile
 from concurrent.futures import ThreadPoolExecutor
 import requests
 G, OK, HL, HS = "https://api.gateio.ws/api/v4/futures/usdt", "https://www.okx.com/api/v5", "https://api.hyperliquid.xyz/info", "https://api.hypurrscan.io/twap/*"
@@ -38,9 +38,22 @@ def okx():
     return o
 def hl(): return {(k[1:] if k[0] == "k" and k[1:].isupper() else k): f(v) * (1e-3 if k[0] == "k" and k[1:].isupper() else 1) for k, v in (post({"type": "allMids"}) or {}).items() if k[0] not in "@#" and ":" not in k}
 
+def turnover(crypto, now):
+    """Обычный оборот монеты в минуту на Binance из открытого суточного архива (как в расчёте): среднее трёх последних выложенных дней."""
+    def one(c):
+        v = []
+        for k in range(2, 7):
+            for s in (c, "1000" + c):
+                try: r = S.get(f"https://data.binance.vision/data/futures/um/daily/klines/{s}USDT/1d/{s}USDT-1d-{time.strftime('%Y-%m-%d', time.gmtime(now - k * 86400))}.zip", timeout=15)
+                except Exception: continue
+                if r.status_code == 200: z = zipfile.ZipFile(io.BytesIO(r.content)); v.append(f(z.read(z.namelist()[0]).decode().splitlines()[-1].split(",")[7])); break
+            if len(v) == 3: break
+        return c, sum(v) / len(v) / 1440 if v else None
+    with ThreadPoolExecutor(12) as e: return {c: v for c, v in e.map(one, crypto) if v}
+
 class Market:
     """Последние 20 минут середины цены Gate и чужой биржи."""
-    def __init__(z): z.m = collections.defaultdict(lambda: collections.deque(maxlen=420)); z.g = collections.defaultdict(lambda: collections.deque(maxlen=60)); z.q = {}; z.lead = {}; z.vol = {}
+    def __init__(z): z.m = collections.defaultdict(lambda: collections.deque(maxlen=420)); z.g = collections.defaultdict(lambda: collections.deque(maxlen=60)); z.q = {}; z.lead = {}; z.vol = {}; z.bn = {}
     def add(z, t, Q, O, H):
         z.q = Q
         for c, (b, a, v) in Q.items():
@@ -73,8 +86,10 @@ def tasks(M, t, names, seen, L=None):
         if x.get("error") or x.get("ended") or t - x["time"] / 1e3 > 240 or a is None or a >= len(names): continue
         c = names[a]; c = c[1:] if c[0] == "k" and c[1:].isupper() else c; m = max(int(w.get("m") or 0), 1)
         if c not in M.q or m < 5: continue
-        n = f(w["s"]) * (M.q[c][0] if names[a] == c else M.q[c][0] * 1000); d = n / m / max(M.vol.get(c, 0) / 1440, 1)
-        if d >= .05: yield dict(c=c, s=1 if w["b"] else -1, г="обязан от 20%" if d >= .2 else "обязан 5–20%", сила=round(d, 3), кто=f"{x['user'][:6]}…: {'купить' if w['b'] else 'продать'} на {n:,.0f} $ за {m} мин".replace(",", " "), до=int(x["time"] / 1e3 + m * 60))
+        n = f(w["s"]) * (M.q[c][0] if names[a] == c else M.q[c][0] * 1000); base = M.bn.get(c)
+        if not base: continue                                                    # без оборота Binance доля другая, чем в расчёте: такой прогноз не пишу
+        d = n / m / max(base, 1)
+        if d >= .05: yield dict(c=c, s=1 if w["b"] else -1, г="обязан от 20%" if d >= .2 else "обязан 5–20%", сила=round(d, 3), м="binance", кто=f"{x['user'][:6]}…: {'купить' if w['b'] else 'продать'} на {n:,.0f} $ за {m} мин".replace(",", " "), до=int(x["time"] / 1e3 + m * 60))
 
 # ───────────── учёба ─────────────
 class Mind:
@@ -137,8 +152,10 @@ def read_all():
     o = []
     for n in sorted(glob.glob(f"{DIR}/*.jsonl")):
         for l in open(n, encoding="utf-8"):
-            try: o.append(json.loads(l))
-            except Exception: pass
+            try: g = json.loads(l)
+            except Exception: continue
+            if g["г"].startswith("обязан") and g.get("м") != "binance": continue                # первые часы 31.12 долю считал без оборота Binance: в счёт не идут
+            o.append(g)
     return o
 def save(NEW, P, D, M, mind, t, note):
     os.makedirs(DIR, exist_ok=True)
@@ -160,6 +177,7 @@ def main():
         a, b, c = EX.submit(gate, crypto), EX.submit(okx), EX.submit(hl); Q, O, H = a.result(), b.result(), c.result(); t = time.time()
         for n, v in (("Gate", Q), ("OKX", O), ("Hyperliquid", H)): note[n] += not v
         if len(Q) < 40: time.sleep(5); continue
+        if not M.bn: M.bn = turnover(list(Q), t); print('оборот Binance', len(M.bn), 'монет', flush=True)
         M.add(t, Q, O, H); X = list(gaps(M, t)) + list(bursts(M, t)); loud = False
         if t - tt > 90 and task is None: task = EX.submit(js, HS); tt = t
         if task and task.done():
