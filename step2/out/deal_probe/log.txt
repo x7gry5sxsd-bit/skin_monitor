@@ -1,0 +1,12 @@
+fapi.binance.com time 451 224 {   "code": 0,   "msg": "Service unavailable from a restricted location according to 'b. Eligibility' in https://www.binance.com/en/terms. Please contact custom
+fapi.binance.com klines 451 224 {   "code": 0,   "msg": "Service unavailable from a restricted location according to 'b. Eligibility' in https://www.binance.com/en/terms. Please contact custom
+api.bybit.com time 403 96 {     error:The Amazon CloudFront distribution is configured to block access from your country }
+www.okx.com tickers 200 170082 {"code":"0","data":[{"instType":"SWAP","instId":"KBLAMINATES-USDT-SWAP","last":"2.747","lastSz":"4","askPx":"2.7567","askSz":"5","bidPx":"2.7556","bidSz":"182",
+www.okx.com taker-volume-contract 200 327 {"code":"0","data":[["1798738200000","1515.47000000000003","1352.5"],["1798737900000","37651.6999999999971","38780.0800000000017"],["1798737600000","24966.77999
+www.okx.com long-short-account-ratio-contract 200 147 {"code":"0","data":[["1798738200000","1.7206115409713806"],["1798737900000","1.7177193963107881"],["1798737600000","1.6859645898425535"]],"msg":""}
+api.bitget.com tickers 200 467665 {"code":"00000","msg":"success","requestTime":1798738354967,"data":[{"symbol":"BTCUSDT","lastPr":"49145.3","askPr":"49145.3","bidPr":"49145.2","bidSz":"4.9363",
+api.gateio.ws contract_stats 200 1861 [{"time":1798737600,"lsr_taker":0.9432336881297985,"lsr_account":1.292982456140351,"long_liq_size":0,"short_liq_size":0,"open_interest":823352410,"short_liq_usd
+api.hyperliquid.xyz info 200 72414 [{"universe":[{"szDecimals":5,"name":"BTC","maxLeverage":40,"marginTableId":56},{"szDecimals":4,"name":"ETH","maxLeverage":25,"marginTableId":55},{"szDecimals":
+data-api.binance.vision klines 200 339 [[1798738260000,"49200.00000000","49209.92000000","49162.38000000","49162.39000000","9.16324000",1798738319999,"450772.08823390",4753,"5.11804000","251786.98107
+contract.mexc.com ticker 200 613926 {"success":true,"code":0,"data":[{"contractId":10,"symbol":"BTC_USDT","lastPrice":49139.8,"bid1":49139.7,"ask1":49139.8,"volume24":790085347,"amount24":39607100
+futures.kraken.com tickers 200 124085 {"result":"success","serverTime":"2026-12-31T17:32:37.245Z","tickers":[{"symbol":"PF_RENDERUSD","last":0.9837,"lastTime":"2026-12-31T17:27:28.737014743Z","tag":
