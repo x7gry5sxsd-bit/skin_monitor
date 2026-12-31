@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/home/runner/work/skin_monitor/skin_monitor/step2/trade_b.py", line 16, in <module>
+    D0 = load(era, (wv,)); k_ = D0.has & np.ones(D0.n, bool); D = cut(D0, k_); del D0; X, NX, NP = feats(D); y, y2 = target(D); n, m, F_ = X.shape; I = np.repeat(np.arange(n), m); XX = X.reshape(n*m, F_); yy = y.reshape(-1); Y2 = y2.reshape(-1); g = D.day; h0 = pnl(D, hold(D)); print("\n=== ПРИЧИНА %d: %s, %s, сделок %d, строк %d, рывков ≥10%% против за час %.2f%% ===" % (wv, NAMES[wv], era, n, len(XX), 100*Y2.mean()), flush=True)
+                                                                                                   ^^^^^^^^
+  File "/home/runner/work/skin_monitor/skin_monitor/step2/trade_feat.py", line 14, in feats
+    pm = (D.cP[:, j]-D.cP[:, j-12])/12 if k >= 12 else (D.cP[:, j]-D.cP[:, 288])/k; f["премия"] = d*pm; f["премия сдвиг"] = d*(pm-(D.cP[:, 291]-D.cP[:, 288])/3); f["премия суток"] = d*D.prem; f["оборот 1ч"] = np.log((D.cQ[:, j]-D.cQ[:, j-12])/12/q24+.01); f["сделок 1ч"] = np.log((D.cN[:, j]-D.cN[:, j-12])/12/n24+.01)
+                                                        ~~~~^^^^^^
+IndexError: index 291 is out of bounds for axis 1 with size 290
