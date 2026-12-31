@@ -169,7 +169,7 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xlive не загрузился")
 try:
-    import xfore  # 🌦 /fore — служба прогнозов: 1, 5, 15 минут, 1 час, 4 часа, сутки; запись и сверка на GitHub, здесь страница и сообщения; ничего не торгует
+    import xfore  # 🌦 /fore — служба прогнозов: 1, 5, 15 минут без остановки, рядом час, 4 часа и сутки; запись и сверка на GitHub, здесь страница, сообщения и ответы с итогом; ничего не торгует
 except Exception:
     logging.getLogger("tm").exception("xfore не загрузился")
 try:

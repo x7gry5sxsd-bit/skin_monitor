@@ -66,13 +66,13 @@ def _chunks(text):
     if cur: out.append(cur)
     return out
 
-def tg_send(text, tries=5):
-    """Синхронная отправка одного куска с повторами. → (ok, message_id или None, причина)."""
-    why = None
+def tg_send(text, tries=5, reply=None, quiet=False):
+    """Синхронная отправка одного куска с повторами. reply — номер сообщения, на которое отвечаем; quiet — без звука. → (ok, message_id или None, причина)."""
+    why = None; more = {**({"reply_parameters": {"message_id": reply, "allow_sending_without_reply": True}} if reply else {}), **({"disable_notification": True} if quiet else {})}
     for k in range(tries):
         try:
             r = requests.post(f"https://api.telegram.org/bot{TG_TOKEN}/sendMessage",
-                              json={"chat_id": TG_CHAT, "text": text, "disable_web_page_preview": True}, timeout=15)
+                              json={"chat_id": TG_CHAT, "text": text, "disable_web_page_preview": True, **more}, timeout=15)
             if r.status_code == 200:
                 return True, (r.json().get("result") or {}).get("message_id"), None
             why = f"HTTP {r.status_code}: {r.text[:150]}"

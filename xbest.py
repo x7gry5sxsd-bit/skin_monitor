@@ -8,6 +8,7 @@
 #   ИСТОЧНИК: часовые свечи фьючерсов Binance — открытый адрес, без ключа, только чтение. Не отвечает или закрыт для страны — не обхожу: считаю по Gate и пишу, что сигнал слабее.
 #   ПЛАНКА: показываю, если ожидаемый остаток не ниже планки. Ожидание = история, смешанная с живыми итогами. Планка = 1% + живой недобор против обещанного. Растёт сама, когда вживую хуже, и опускается, когда лучше.
 #   КРУГ: запись до исхода → через сутки сверка (ход, фандинг, издержки, рынок, худшее по дороге) → планка → крупный промах уходит загадкой. Листинги Кореи не беру: у них своё место в /mind.
+#   TELEGRAM (v1.2): только доказанное. Обе ступени взлёта и снятие с Binance — пока гипотезы, поэтому они на странице; заговорят, если экзамен их подтвердит. Формат общий (xsay), итог — ответом на то же сообщение.
 #   Страницы: /best, /best/brief, /best/log. Выключатель XBEST_ON=0.
 import html, json, logging, math, os, statistics, sys, threading, time
 import requests
@@ -15,9 +16,10 @@ from flask import request, jsonify
 import mm_scanner as mm
 import xage
 import xpaper
+import xsay
 
 log = logging.getLogger("xbest")
-VERSION = "xbest v1.1 · 31.12"
+VERSION = "xbest v1.2 · 31.12"
 ON = os.environ.get("XBEST_ON", "1") == "1"
 FAPI, GATE = "https://fapi.binance.com/fapi/v1", "https://api.gateio.ws/api/v4/futures/usdt"
 BARS, COST, BASE_BAR, LIQ, LIQ_G, MINC, LOG_MAX, HIST_W = 176, .004, .01, 5e6, 1e6, 40, 2000, 40    # часов свечей; издержки; планка; оборот Binance и Gate; монет для рынка; записей; вес истории в сделках
@@ -260,11 +262,21 @@ def step(now=None, G=None, tell=None):
     o = scan(now, G)
     with LOCK: new = add(o, now, G); L["h"] = h
     log.info("xbest: просмотр, источник %s, монет %s, ситуаций %s%s", L.get("src"), L.get("n"), len(new), f", {L['src_err']}" if L.get("src_err") else "")      # видно в журнале Render, отвечает ли Binance
-    z = [g for g in new if g["показал"] and KIND[g["вид"]]["тг"]]
-    if z: (tell or send)("🎯 ЛУЧШИЕ СИТУАЦИИ\n\n" + "\n\n".join(words(g) for g in z) + f"\n\n{exam_words()}.\nСделок не открываю. Все ситуации и сверка: /best")
+    for g in new:
+        if g["показал"] and proven(g["вид"]): g["tg"] = (tell or send)(words(g))
     return True
 
-def send(t): mm.tg(t)                                                              # зовётся отсюда, чтобы отправитель был xbest
+SAY = xsay.post
+def send(t, reply=None): return SAY(t, "xbest", reply, quiet=bool(reply))
+
+def answer(tell=None):
+    """Срок вышел — итог ответом на то же сообщение."""
+    ch = False
+    for g in L.get("log") or []:
+        q = g.get("факт")
+        if not g.get("tg") or not q: continue
+        m, g["tg"] = g["tg"], None; ch = True; (tell or send)(xsay.result(q.get("верно") if "ход" in q else None, g["c"], g["px"], g["px"] * (1 + q.get("ход", 0)), q.get("ход", 0), 1440, f"После издержек {pc(q.get('итог'))}."), m)
+    return ch
 
 # ───────────── слова ─────────────
 def num(v): return f"{v:.1f}".replace(".", ",").replace("-", "−")
@@ -278,11 +290,15 @@ def cancel(g): return "Binance отменит снятие" if g["вид"] == "�
 def ctx(g):
     v = g.get("вокруг") or {}; return "" if not v else "\nЧто ещё видно: " + "; ".join(f"{k}: {x}" for k, x in v.items()) + "."
 
+def proven(k):
+    """Пускать ли в Telegram: доказано на закрытом времени или подтверждено живым экзаменом."""
+    x = KIND[k]; return bool(x["тг"]) and (x["статус"].startswith("проверено") or bool(x.get("экзамен")) and exam()["итог"] == "подтверждена")
+
 def words(g):
-    x = KIND[g["вид"]]; m = "✅ проверено на истории" if x["статус"].startswith("проверено") else "🟡 ГИПОТЕЗА"
-    return (f"{g['c']}: {'ВНИЗ' if x['s'] < 0 else 'ВВЕРХ'}, в долларах, до {lt(g['T'])} Мск. Цена {g['px']:g}. {m}\nВерно {g['обещаю'] * 100:.0f} из 100. После издержек в среднем {pc(g['жду'])}, худший случай {pc(x['худший'], 0)}" + (f", один из двадцати хуже {pc(x['двадцатый'], 0)}" if x["двадцатый"] is not None else "")
-            + (f". Цена уходила против на 40% и больше в {x['против40'] * 100:.0f} случаях из 100" if x.get("против40") else "") + (f". Оговорка: {x['оговорка']}" if x.get("оговорка") else "")
-            + f".\nПочему сейчас: {why(g)}.{ctx(g)}\nОтменит: {cancel(g)}.\nИстория: {x['n']} случаев, t {str(x['t']).replace('.', ',')}.")
+    """Единый формат (xsay), ниже — то, что важно на сутки: издержки и худший случай."""
+    x = KIND[g["вид"]]; V = lives(g["вид"]); w = sum(v > -COST for _, v in V); s = x["s"]; a = abs(g["жду"]) + COST; r = sorted((g["px"] * (1 + s * a * .5), g["px"] * (1 + s * a * 2)))
+    return (xsay.card(g["c"], s, max(1, round((g["T"] - g["t"]) / 60)), g["t"], g["px"], g["обещаю"], f"{xsay.num(r[0])}–{xsay.num(r[1])}", (len(V), w), f"{why(g)}.{ctx(g)}", cancel(g), xsay.OK if proven(g["вид"]) else xsay.HYP)
+            + f"\nПосле издержек в среднем {pc(g['жду'])}, худший случай {pc(x['худший'], 0)}" + (f", один из двадцати хуже {pc(x['двадцатый'], 0)}" if x["двадцатый"] is not None else "") + "." + (f" Цена уходила против на 40% и больше в {x['против40'] * 100:.0f} случаях из 100." if x.get("против40") else "") + (f"\nОговорка: {x['оговорка']}." if x.get("оговорка") else "") + f"\nИстория: {x['n']} случаев, t {str(x['t']).replace('.', ',')}.")
 
 # ───────────── хранение ─────────────
 def load():
@@ -300,7 +316,7 @@ def loop():
         except Exception as e: L["err"] = f"загрузка: {type(e).__name__}"; log.exception("xbest load"); time.sleep(60)
     while True:
         try:
-            if step(): save()
+            if step() | answer(): save()
         except Exception as e: L["err"] = f"шаг: {type(e).__name__}"; log.exception("xbest step")
         time.sleep(30)
 
