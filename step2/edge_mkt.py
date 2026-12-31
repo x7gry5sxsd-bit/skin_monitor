@@ -16,5 +16,5 @@ if ERA == "new":
         p0 = P["o"][i, a]; r = None; x = a+72
         for z in range(a, a+72):
             if P["h"][i, z] >= p0*1.28: r = -.2928; x = z+1; break
-        r = 1-math.exp(lc[i, a+71])/p0 if r is None else r; m = np.median(np.expm1(lc[ok[:, a-1], a+71]-lc[ok[:, a-1], a-1])[np.isfinite(lc[ok[:, a-1], a+71])]); q.append((T0+a*3600, r+cf[i, min(x, N)]-cf[i, a]-.004, m))
-    q = np.array(q); g = (q[:, 0]//604800).tolist(); print("переплата ≥5%%: n %d, шорт 72 ч сырой %+.2f%% (t %.2f) = рынок %+.2f + монета %+.2f (t %.2f)" % (len(q), 100*q[:, 1].mean(), ct(q[:, 1], g), -100*q[:, 2].mean(), 100*(q[:, 1]+q[:, 2]).mean(), ct(q[:, 1]+q[:, 2], g)))
+        r = 1-math.exp(lc[i, a+71])/p0 if r is None else r; m = np.nanmean(np.expm1(lc[ok[:, a-1], x-1]-lc[ok[:, a-1], a-1])); q.append((T0+a*3600, r+cf[i, min(x, N)]-cf[i, a]-.004, m))
+    q = np.array(q); g = (q[:, 0]//604800).tolist(); print("переплата ≥5%%: n %d, шорт 72 ч сырой %+.2f%% (t %.2f) = средний рынок %+.2f + монета %+.2f (t %.2f)" % (len(q), 100*q[:, 1].mean(), ct(q[:, 1], g), -100*q[:, 2].mean(), 100*(q[:, 1]+q[:, 2]).mean(), ct(q[:, 1]+q[:, 2], g)))
