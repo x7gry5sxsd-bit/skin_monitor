@@ -32,10 +32,10 @@ def words(g):
     return xsay.card(g["c"], g["s"], g["h"], g["t"], g["px"], g["p"], wait, (g.get("таких", 0), g.get("сбылось", 0)), g["почему"], cancel, MARK.get(g.get("статус"), xsay.HYP), note, "утихнет" if g["г"] == "затишье" else None)
 
 def verdict(g):
-    if g.get("верно") is None: return xsay.result(None, g["c"], g["px"], None, None, g["h"])
+    if g.get("верно") is None: return xsay.result(None, g["c"], g["px"], g.get("конец"), None, g["h"])
     if g["г"] == "затишье": return f"{'✅ Сбылось' if g['верно'] else '❌ Промах'}. {g['c']}: было {xsay.num(g['px'])}, стало {xsay.num(g['конец'])}. " + (f"За {g['h']} минут дальше ±{num(g['ход_жду'] * 100, 1)}% не ушла." if g["верно"] else f"Вышла за границу {'вверх' if g['куда'] > 0 else 'вниз'}: буря не кончилась.")
     a = max(1, round((g.get("сверено", g["до"]) - g["t"]) / 60)); tail = (f"Качнуло {'вверх' if g['куда'] > 0 else 'вниз'}, {'меньше минуты' if g['сверено'] - g['t'] < 60 else f'за {a} мин'}." if g["верно"] else f"До {num(g['ход_жду'] * 100, 1)}% не дошла.") if g["г"] == "буря" else ("По дороге прогноз был отменён." if g.get("отменён") else "")
-    if g["г"] == "буря" and g["верно"]: return f"✅ Сбылось. {g['c']}: было {xsay.num(g['px'])}, дошла до {xsay.num(g['конец'])}, ход {xsay.pc(g['ход'], 2)}. {tail}"
+    if g["г"] == "буря" and g["верно"]: q = g["hi"] if g["куда"] > 0 else g["lo"]; return f"✅ Сбылось. {g['c']}: было {xsay.num(g['px'])}, дошла до {xsay.num(q)}, это {xsay.pc(q / g['px'] - 1, 1)}. {tail}"      # уровень, которого коснулась сделка
     return xsay.result(g["верно"], g["c"], g["px"], g["конец"], g["ход"], g["h"], tail)
 
 # ───────────── Telegram ─────────────

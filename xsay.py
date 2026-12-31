@@ -30,8 +30,9 @@ def card(c, s, m, t, px, p, wait=None, such=None, why="", cancel=None, mark=HYP,
 
 def result(ok, c, px, end, move, m, tail=""):
     """Ответ на сообщение, когда срок вышел."""
+    if ok is None and end is not None: return f"⚪️ {c}: цена не сдвинулась, {num(px)} как и было. Ни промах, ни попадание, в счёт не идёт."
     if ok is None: return f"⚪️ {c}: не сверила, запись прервалась. В счёт не идёт."
-    return f"{'✅ Сбылось' if ok else '❌ Промах'}. {c}: было {num(px)}, стало {num(end)}, ход {pc(move, 2)} за {span(m)}.{(' ' + tail) if tail else ''}"
+    return f"{'✅ Сбылось' if ok else '❌ Промах'}. {c}: было {num(px)}, стало {num(end)}, ход {pc(move, 2)} за {span(m).replace('минута', 'минуту')}.{(' ' + tail) if tail else ''}"
 
 def post(text, src, reply=None, quiet=False):
     """Отправить и вернуть номер сообщения: на него потом придёт итог. Молчит, если модуль не в списке разрешённых."""

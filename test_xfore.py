@@ -23,9 +23,10 @@ class Fore(unittest.TestCase):
         n = self.M.xsay.num; self.assertEqual([n(x) for x in (0.000001976, 5.006, 96321.5, .04, None, 100)], ["0,000001976", "5,006", "96322", "0,04", "—", "100"]); self.assertIn("до 10:00:50", self.M.words(g(h=1)))
     def test_one_message_then_answer(self):
         M, mm = self.M, self.mm; M.step(T, D([st(), g(тг=0), st(id="б2", t=T - 400), g(id="с9", h=1, t=T - 50)])); M.step(T + 5, D([st()])); self.assertEqual(len(mm.sent), 1); self.assertIsNone(mm.sent[0][1])
-        w = st(верно=1, куда=1, сверено=T + 110, конец=.0487, ход=.0219); M.step(T + 120, D(done=[w], t=T + 120)); M.step(T + 130, D(done=[w], t=T + 130)); self.assertEqual(len(mm.sent), 2); t, r, q = mm.sent[1]; self.assertEqual((r, q), (101, True)); [self.assertIn(x, t) for x in ("✅ Сбылось. MINA: было 0,047655, дошла до 0,0487", "+2,19%", "вверх", "за 2 мин")]
+        w = st(верно=1, куда=1, сверено=T + 110, конец=.0487, ход=.0219); M.step(T + 120, D(done=[w], t=T + 120)); M.step(T + 130, D(done=[w], t=T + 130)); self.assertEqual(len(mm.sent), 2); t, r, q = mm.sent[1]; self.assertEqual((r, q), (101, True)); [self.assertIn(x, t) for x in ("✅ Сбылось. MINA: было 0,047655, дошла до 0,0486, это +2,0%", "вверх", "за 2 мин")]
     def test_miss_and_lost(self):
         M, mm = self.M, self.mm; M.step(T, D([g(), st()])); M.step(T + 900, D(done=[g(верно=0, конец=5.03, ход=.0048, сверено=T + 890)], t=T + 900)); self.assertIn("❌ Промах. MAGMA: было 5,006, стало 5,03, ход +0,48% за 15 минут", mm.sent[2][0]); M.step(T + 3000, D(t=T + 3000)); self.assertIn("не сверила", mm.sent[3][0]); self.assertEqual(mm.sent[3][1], [x["id"] for x in M.L["sent"].values() if x["г"] == "буря"][0]); self.assertIn("До 1,9% не дошла", M.verdict(st(верно=0, конец=.0477, ход=.001, сверено=T + 290)))
+    def test_flat_price_is_not_a_break(self): self.assertIn("цена не сдвинулась", self.M.verdict(g(верно=None, конец=5.006, ход=0.0, сверено=T))); self.assertIn("за 1 минуту.", self.M.verdict(g(h=1, верно=1, конец=5.0, ход=-.001, сверено=T)))
     def test_not_allowed_is_silent(self): self.mm.TG_ALLOW.clear(); self.M.step(T, D([st()])); self.assertEqual(self.mm.sent, [])
     def test_old_record_is_silent(self): self.M.step(T + 4000, D([st(t=T + 3990)])); self.assertEqual(self.mm.sent, [])
     def test_day(self):
