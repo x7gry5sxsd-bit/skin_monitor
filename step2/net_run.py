@@ -3,9 +3,9 @@ import sys; sys.path = [p for p in sys.path if not p.rstrip("/").endswith("step2
 from lib import *
 import net as X, netwx as W, netrun as N
 S.mount("https://", requests.adapters.HTTPAdapter(pool_connections=48, pool_maxsize=48)); A = X.A; a = sys.argv[1].split(":"); BAD = a[0][0] == "b"; m = a[0].lstrip("b"); sh, K = map(int, a[1].split("/")); y, mm = int(m[:4]), int(m[4:]); T0 = ts(y, mm, 1); T1 = ts(y+(mm == 12), mm % 12+1, 1); pm = f"{y-(mm == 1)}{(mm-2)%12+1:02d}"; TM = ts(int(pm[:4]), int(pm[4:]), 1)
-D = [T0+86400*(int(x)-1) for x in a[2].split(",")] if len(a) > 2 else [T0+86400*i for i in range(0, 31, 3) if T0+86400*i < T1]
+D = [T0+86400*(int(x)-1) for x in a[2].split(",")] if len(a) > 2 and a[2] else [T0+86400*i for i in range(0, 31, 3) if T0+86400*i < T1]
 LADR = os.environ.get("NETPH") == "3"; CF_ = N.LAD if LADR else N.CFG; FIN = json.load(open("step2/NETFIN")) if os.path.exists("step2/NETFIN") and os.environ.get("NETPH") == "2" else None
-UN = json.load(open("step2/out/net_wx/universe.json")); U2 = json.load(open("step2/out/net_uni2/universe.json")); un = json.load(open("step2/out/net_bad/universe.json"))["bad"+m] if BAD else [d for d in UN[m] if d["оборот"] > 0]; L = [d for d in un if d["спред"] >= 4][:200]+([] if BAD else [d for d in U2["gone"+m] if d["спред"] >= 4]); CT = {x["name"][:-5]: x for x in get(f"{G}/futures/usdt/contracts")}; L = L[sh::K]; mod = pickle.load(open("step2/out/net_wx/wx.pkl", "rb"))["mod"]; print(m, "монет", len(L), "дней", len(D), flush=True); t_0 = time.time()
+UN = json.load(open("step2/out/net_wx/universe.json")); U2 = json.load(open("step2/out/net_uni2/universe.json")); un = json.load(open("step2/out/net_bad/universe.json"))["bad"+m] if BAD else [d for d in UN[m] if d["оборот"] > 0]; L = [d for d in un if d["спред"] >= 4][:200]+([] if BAD else [d for d in U2["gone"+m] if d["спред"] >= 4]); CT = {x["name"][:-5]: x for x in get(f"{G}/futures/usdt/contracts")}; L = [d for d in L if len(a) < 4 or bool(d["трад"]) == (a[3] == "t")][sh::K]; mod = pickle.load(open("step2/out/net_wx/wx.pkl", "rb"))["mod"]; print(m, "монет", len(L), "дней", len(D), flush=True); t_0 = time.time()
 gz = lambda u, tries=4: (lambda b: gzip.decompress(b) if b else None)(get(u, raw=True, tries=tries)); raw = lambda u, tries=3: get(u, raw=True, tries=tries)
 cn = lambda c: W.candles([get(f"{A}/candlesticks_1m/{q}/{c}_USDT-{q}.csv.gz", raw=True, tries=4) for q in (pm, m)], TM, T1)
 BR = W.base(cn("BTC")); b = np.frombuffer(gz(f"{A}/trades/{m}/BTC_USDT-{m}.csv.gz"), np.uint8); BO = X.parse_tr(b); del b; BG = {}
@@ -40,4 +40,4 @@ for ci, u in enumerate(L):
             import netfin; netfin.day(FIN, g, c, d, U, QM, px, TR, N, X)
     del tr, R, O; gc.collect()
     if ci % 5 == 0: print(ci, c, "монето-дней", len(M), round(time.time()-t_0), "память ГБ", round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1e6, 1), flush=True)
-os.makedirs("art", exist_ok=True); pickle.dump(dict(M=M, Z=np.stack(Z) if Z else None, F=np.stack(F) if F else None, TR=TR), open(f"art/{a[0]}_{sh}.pkl", "wb")); print("готово", len(M), round(time.time()-t_0))
+os.makedirs("art", exist_ok=True); pickle.dump(dict(M=M, Z=np.stack(Z) if Z else None, F=np.stack(F) if F else None, TR=TR), open(f"art/{a[0]}_{''.join(a[3:])}{sh}.pkl", "wb")); print("готово", len(M), round(time.time()-t_0))
