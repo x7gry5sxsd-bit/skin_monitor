@@ -1,0 +1,28 @@
+name: net
+on:
+  push:
+    branches: [claude/step2-causes]
+    paths: ["step2/NRUN"]
+permissions: {contents: read}
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: {jobs: "${{ steps.p.outputs.jobs }}", ph: "${{ steps.p.outputs.ph }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: python3 -c "import json;l=open('step2/NRUN').read().split();print('ph='+l[0]);print('jobs='+json.dumps([[x,x.replace(':','_').replace('/','of').replace(',','-')[:60]] for x in l[1:]]))" >> "$GITHUB_OUTPUT"
+  run:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy: {fail-fast: false, max-parallel: 12, matrix: {job: "${{ fromJson(needs.plan.outputs.jobs) }}"}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy scipy scikit-learn numba
+      - run: NETPH=${{ needs.plan.outputs.ph }} python -u step2/net_run.py "${{ matrix.job[0] }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "net${{ needs.plan.outputs.ph }}-${{ matrix.job[1] }}", path: art, retention-days: 30}

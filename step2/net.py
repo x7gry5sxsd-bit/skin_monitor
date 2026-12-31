@@ -116,7 +116,7 @@ def day_trades(O, t0, g):
 # ───────────── сеть ─────────────
 # параметры набора: [шаг лучше, порог ширина/размах (0 — без), вид погоды, срок (0,1 с), тревога, сторона, задержка, бежать при тревоге]
 @nb.njit(cache=True)
-def sim(BB, BA, SB, SA, lo, tick, TT, TP, TQ, W, AL, SG, FT, FR, U, imp, kap, hold, use_al, use_sg, LAT, flee, smin, R, k0, k1):
+def sim(BB, BA, SB, SA, lo, tick, TT, TP, TQ, W, OP, DD, AL, SG, FT, FR, U, imp, kap, hold, use_al, use_sg, LAT, flee, smin, R, k0, k1):
     """одна монета, один день, один набор. R — сделки: [вход, выход, сторона, итог в долях, рынком ли вышли, ширина при входе б.п., размах, исполнено $ , цена входа, до какой меры прошёл рынок за 10 с]"""
     n = 0; j = 0; nt = len(TT); INF = 1 << 40
     px = np.zeros(4, np.int64); live = np.full(4, INF); dead = np.zeros(4, np.int64); qa = np.zeros(4); arr = np.zeros(4, np.bool_)     # 0,1 — покупка (старая и новая), 2,3 — продажа
@@ -166,7 +166,7 @@ def sim(BB, BA, SB, SA, lo, tick, TT, TP, TQ, W, AL, SG, FT, FR, U, imp, kap, ho
             if n < len(R): R[n, 0] = tin; R[n, 1] = k; R[n, 2] = np.sign(inv); R[n, 3] = (-cost-fee-fnd)/U; R[n, 4] = 1; R[n, 5] = sp0; R[n, 6] = w0; R[n, 7] = q0*price; R[n, 8] = (ptk+lo)*tick
             n += 1; inv = 0.; tk_at = INF; arr[:] = False; dead[:] = k
         if k % 5 or not see: continue
-        sp = ba-bb; bps = 1e4*sp/((bb+ba)/2+lo); op = k > al_until and bps >= smin and bps >= kap*W[k//600] and k < k1-3000; qt += op
+        sp = ba-bb; bps = 1e4*sp/((bb+ba)/2+lo); op = k > al_until and (bps >= smin or DD[k//600] > 0) and bps >= kap*W[k//600] and OP[k//600] and k < k1-3000; qt += op; off = int(DD[k//600]*1e-4*((bb+ba)/2+lo)) if inv == 0 else 0
         for side in range(2):
             buy = side == 0; a0 = side*2; cur = a0 if (arr[a0] or (live[a0] > k and dead[a0] > k)) else -1; nx = a0+1 if (arr[a0+1] or (live[a0+1] > k and dead[a0+1] > k)) else -1
             if cur >= 0 and nx >= 0: continue                                             # замена ещё в пути
@@ -175,6 +175,9 @@ def sim(BB, BA, SB, SA, lo, tick, TT, TP, TQ, W, AL, SG, FT, FR, U, imp, kap, ho
             elif inv != 0: want = (inv < 0) == buy
             else: want = op and not (use_sg and (SG[k] < 0 if buy else SG[k] > 0))
             tgt = (bb+1 if imp and sp >= 2 else bb) if buy else (ba-1 if imp and sp >= 2 else ba)
+            if off > 0:                                                                   # сеть поодаль: переставляю, только если снесло больше чем на половину глубины
+                tgt = bb-off if buy else ba+off
+                if cur >= 0 and abs(px[cur]-tgt) <= off/2: tgt = px[cur]
             if imp and cur >= 0 and arr[cur]:                                             # я сам лучший — не перебиваю себя
                 if buy and px[cur] > bb and px[cur] < ba and px[cur] == bb+1: tgt = px[cur]
                 if not buy and px[cur] < ba and px[cur] > bb and px[cur] == ba-1: tgt = px[cur]
