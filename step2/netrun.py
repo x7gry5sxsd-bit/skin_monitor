@@ -22,11 +22,11 @@ def day(files, tr, R, BR, mod, t0, tm0, trad, bg, fund, deep=False):
         d = lagd(bg, 50)*1e4; bw = np.repeat(np.maximum(BR["W0"][i], 3), 600); al |= np.abs(d) >= .5*bw; q = np.abs(d) >= .25*bw; sg[q] = np.sign(d[q]).astype(np.int8)
     ft = np.array([int((a-t0)*10) for a, r in fund if t0 <= a < t0+86400], np.int64); fr = np.array([r for a, r in fund if t0 <= a < t0+86400], float)
     g.update(tt=tt, tp=tp, tq=tq, WW=[np.zeros(1440), W0, Wp, up], AL=al, SG=sg, FT=ft, FR=fr, lm=lm, v=v, trad=trad); return g
-def run(g, c, U, QM, LAT=3, R=None, flee=0, W_=None, AL=None, k0=0, k1=X.DS, smin=5.):
+def run(g, c, U, QM, LAT=3, R=None, flee=0, W_=None, AL=None, k0=0, k1=X.DS, smin=5., jump=False):
     imp, w, kap, h, al, sg = c; R = np.zeros((9000, 9)) if R is None else R
     ww = g["WW"][w] if W_ is None else W_; op = np.ones(1440, np.bool_); dd = np.zeros(1440); kk = kap
     if imp >= 2: dd = ww*(.5 if imp == 2 else 1.); op = (ww <= kap*g["WW"][1]) if kap > 0 else op; kk = 0.
-    n, qt = X.sim(g["BB"], g["BA"], g["SB"], g["SA"], g["lo"], g["tick"], g["tt"], g["tp"], g["tq"], ww, op, dd, g["AL"] if AL is None else AL, g["SG"], g["FT"], g["FR"], U/QM, imp == 1, kk, h, al, sg, LAT, flee, smin, R, k0, k1); R[:, 7] *= QM; return R[:min(n, len(R))], qt
+    n, qt = X.sim(g["BB"], g["BA"], g["SB"], g["SA"], g["lo"], g["tick"], g["tt"], g["tp"], g["tq"], ww, op, dd, g["AL"] if AL is None else AL, g["SG"], g["FT"], g["FR"], U/QM, imp == 1, kk, h, al, sg, LAT, flee, smin, R, k0, k1, jump); R[:, 7] *= QM; return R[:min(n, len(R))], qt
 def fisher(g, QM):
     """средний рыбак: каждое исполнение чужой лимитной заявки. → по часу и виду [n, $, ширина·$, ход против через 10, 60, 300 с·$]; вид 0 — уровень устоял, 1 — уровень пробит"""
     tt, tp, tq = g["tt"], g["tp"], g["tq"]; o = np.zeros((24, 2, 6))

@@ -118,10 +118,10 @@ def day_trades(O, t0, g):
 # ───────────── сеть ─────────────
 # параметры набора: [шаг лучше, порог ширина/размах (0 — без), вид погоды, срок (0,1 с), тревога, сторона, задержка, бежать при тревоге]
 @nb.njit(cache=True, nogil=True)
-def sim(BB, BA, SB, SA, lo, tick, TT, TP, TQ, W, OP, DD, AL, SG, FT, FR, U, imp, kap, hold, use_al, use_sg, LAT, flee, smin, R, k0, k1):
+def sim(BB, BA, SB, SA, lo, tick, TT, TP, TQ, W, OP, DD, AL, SG, FT, FR, U, imp, kap, hold, use_al, use_sg, LAT, flee, smin, R, k0, k1, jump=False):
     """одна монета, один день, один набор. R — сделки: [вход, выход, сторона, итог в долях, рынком ли вышли, ширина при входе б.п., размах, исполнено $ , цена входа, до какой меры прошёл рынок за 10 с]"""
     n = 0; j = 0; nt = len(TT); INF = 1 << 40
-    px = np.zeros(4, np.int64); live = np.full(4, INF); dead = np.zeros(4, np.int64); qa = np.zeros(4); arr = np.zeros(4, np.bool_)     # 0,1 — покупка (старая и новая), 2,3 — продажа
+    px = np.zeros(4, np.int64); live = np.full(4, INF); dead = np.zeros(4, np.int64); qa = np.zeros(4); arr = np.zeros(4, np.bool_); jq = np.zeros(4, np.bool_)     # 0,1 — покупка (старая и новая), 2,3 — продажа
     inv = 0.; cost = 0.; fee = 0.; tin = 0; fnd = 0.; q0 = 0.; sp0 = 0.; w0 = 0.; tk_at = INF; fi = 0; quiet = 0; ptk = 0; qt = 0; al_until = -1
     while j < nt and TT[j] < k0: j += 1
     for k in range(k0, k1):
@@ -137,8 +137,8 @@ def sim(BB, BA, SB, SA, lo, tick, TT, TP, TQ, W, OP, DD, AL, SG, FT, FR, U, imp,
                 v = abs(a); f = 0.; price = (px[s]+lo)*tick; unit = U/price
                 rem = (max(-inv, 0.) if inv < 0 else unit-inv) if buy else (max(inv, 0.) if inv > 0 else unit+inv)
                 if rem <= 0: continue
-                if (p < px[s]) if buy else (p > px[s]): f = min(rem, v)
-                elif p == px[s]:
+                if ((p < px[s]) if buy else (p > px[s])) and not jq[s]: f = min(rem, v)
+                elif p == px[s] or jq[s] and ((p < px[s]) if buy else (p > px[s])):
                     qa[s] -= v
                     if qa[s] < 0: f = min(rem, -qa[s]); qa[s] = 0.
                 if f <= 0: continue
@@ -155,7 +155,9 @@ def sim(BB, BA, SB, SA, lo, tick, TT, TP, TQ, W, OP, DD, AL, SG, FT, FR, U, imp,
                 buy = s < 2
                 if not see or (buy and px[s] >= ba) or (not buy and px[s] <= bb): dead[s] = k; continue
                 arr[s] = True; qa[s] = (SB[k] if buy else SA[k]) if px[s] == (bb if buy else ba) else (0. if (px[s] > bb if buy else px[s] < ba) else 1e18)
-            if arr[s] and see:
+                jq[s] = jump and (px[s] > bb if buy else px[s] < ba)
+                if jq[s]: qa[s] = SB[k] if buy else SA[k]                                  # меня тут же перебили таким же размером, какой стоял на лучшей цене
+            if arr[s] and see and not jq[s]:
                 if s < 2: qa[s] = min(qa[s], SB[k]) if px[s] == bb else (0. if px[s] > bb else qa[s])
                 else: qa[s] = min(qa[s], SA[k]) if px[s] == ba else (0. if px[s] < ba else qa[s])
         while fi < len(FT) and FT[fi] <= k:
