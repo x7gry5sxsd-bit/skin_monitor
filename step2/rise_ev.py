@@ -29,7 +29,7 @@ E = []; J = lambda v: None if v is None or not np.isfinite(v) else round(float(v
 for lay, ok, R in (("5", ok5, {h: RO[h][0] for h in RO}), ("1", ok1, RL)):
     I, T = np.where((np.abs(np.nan_to_num(rz4)) >= 5) & ok & (np.abs(r1) >= math.log(1.03)) & (np.sign(r1) == np.sign(np.nan_to_num(rz4))))
     for i, t in zip(I, T):
-        if t < 1000 or t+74 >= N: continue
+        if t < 1000 or t+26 >= N: continue
         d = lambda k: loi[i, t]-loi[i, t-k]; g = lambda k: lc[i, t]-lc[i, t-k]
         e = dict(c=nm[i], h=int(T0//3600+t), L=lay, r1=r1[i, t], b=by[i, t], z=rz4[i, t], s7=s7[i, t], vh=q[i, t]/max(q7[i, t-1], 1), q=q7[i, t]*24, o1=d(1), o4=d(4), o24=d(24), нов=W[i, 7, t], зш=W[i, 3, t], зл=W[i, 2, t], бш=W[i, 1, t], f=f24[i, t], пр=P["prem"][i, t], пр0=np.nanmean(P["prem"][i, t-24:t]) if np.isfinite(P["prem"][i, t-24:t]).any() else np.nan, тол=np.log(P["lsr"][i, t]) if P["lsr"][i, t] > 0 else np.nan,
                  д24=g(24), д72=g(72), д168=g(168), age=ag[i, t]/24, m24=m24[t], k7=int(up5[i, max(0, t-168):t-3].sum()), b24=b24[i, t], b1=by[i, t-1], b4=np.nansum((by[i, t-3:t+1]+.5)*q[i, t-3:t+1])/max(q[i, t-3:t+1].sum(), 1)-.5, r1p=r1[i, t-1], хв=(np.log(P["h"][i, t])-lc[i, t]), мх=int(q[i, t] < q[i, t-3:t].max()),
