@@ -13,9 +13,11 @@ def later(D, first, mx=144):
 def report(D, lab, M):
     g = D.day; h0 = pnl(D, hold(D)); print("\n--", lab, "входов", D.n, "суток", len(set(g))); print(line("без выхода, 24 ч", h0, g)); f = lambda u: ", ".join("%s %+.1f%% (%d)" % (y, 100*h0[m].mean(), m.sum()) for y in sorted({day(t)[:7] for t in D.t0}) if (m := np.array([day(t)[:7] == y for t in D.t0])).sum()); print("   по месяцам:", f(0)); h = D.has
     print("   срок: "+"; ".join("%d ч %+.2f%% (t %.1f)" % (q, 100*(x := pnl(D, hold(D), end=12*q)).mean(), ct(x, g)) for q in (1, 4, 8, 12, 24)))
+    for q in (2, 4, 8): v = pnl(D, hold(D), end=12*q); print(line("держать %d ч" % q, v, g, h0))
+    for q in (4, 8): v, hit, _ = stop(D, .25, 12*q); print(line("держать %d ч, стоп 25%% (%.0f%%)" % (q, 100*hit.mean()), v, g, h0))
     for s in (.15, .25, .40): v, hit, _ = stop(D, s); print(line("стоп %.0f%% (сработал в %.0f%%)" % (100*s, 100*hit.mean()), v, g, h0))
     if h.sum() < 25: return
-    D = cut(D, h); g = D.day; h0 = h0[h]; F = flags(D); w = rule_a(F); print(line("  с данными о позициях: без выхода", h0, g)); print(line("правило А (выход по причине)", pnl(D, w), g, h0)); P = path(D); X = P[:, 1441]; an = lambda js: np.where(F[:, 1:, js].any(2).any(1), F[:, 1:, js].any(2).argmax(1)+1, 0)
+    D = cut(D, h); g = D.day; h0 = h0[h]; F = flags(D); w = rule_a(F); print(line("  с данными о позициях: без выхода", h0, g)); print(line("правило А (выход по причине)", pnl(D, w), g, h0)); print(line("правило А, срок 4 ч", pnl(D, w, end=48), g, h0)); print(line("правило А, срок 8 ч", pnl(D, w, end=96), g, h0)); P = path(D); X = P[:, 1441]; an = lambda js: np.where(F[:, 1:, js].any(2).any(1), F[:, 1:, js].any(2).argmax(1)+1, 0)
     for j in range(6):
         k = an([j]); i = np.where((k > 0) & (k < 276))[0]
         if len(i) < 15: continue
@@ -32,8 +34,8 @@ def report(D, lab, M):
             for q in range(5): a = fo[I] != q; p[~a] = mk().fit(XX[a][:, ix], y.reshape(-1)[a]).predict(XX[~a][:, ix])
             mo = mk().fit(XX[:, ix], y.reshape(-1)); M[nm_] = (mo, np.quantile(p, [.2, .5, .8]))
         else: p = M[nm_][0].predict(XX[:, ix])
-        q2, q5, q8 = M[nm_][1]; e = np.quantile(p, [.2, .5, .8, .95]); z = np.searchsorted(e, p); v = y.reshape(-1); print("   прогноз остатка, %s: по ступеням %s; связь t %.2f" % (nm_, ", ".join("%+.2f" % (100*v[z == s].mean()) for s in range(5)), slope_t(rankdata(v)/len(v), rankdata(p)/len(p), np.repeat(g, m))[1])); p = p.reshape(n, m); w = np.minimum.accumulate(np.where(p >= 0, 1, np.where(p >= min(q2, 0), .5, 0)), 1); Wb = np.ones((n, K), np.float32); Wb[:, 3:288] = np.repeat(w, 3, 1)[:, :285]; Wb[:, 288] = Wb[:, 287]; print(line(f"правило Б, {nm_}", pnl(D, Wb), g, h0))
-        s = np.where(p >= q8, 1., np.where(p >= q5, .5, 0.)); s = np.maximum.accumulate(s, 1); Ws = np.zeros((n, K), np.float32); Ws[:, 3:288] = np.repeat(s, 3, 1)[:, :285]; v = expo(D, Ws); u = Ws.max(1) > 0; av = Ws[:, :288].mean(1); print(line(f"вход, когда причина крепнет ({nm_})", v[u], g[u])+" | вошли в %.0f%%, средняя доля времени %.2f; на единицу занятых денег %+.2f%% против %+.2f%% у «сразу»" % (100*u.mean(), av[u].mean(), 100*v[u].sum()/av[u].sum(), 100*h0.mean()))
+        q2, q5, q8 = M[nm_][1]; e = np.quantile(p, [.2, .5, .8, .95]); z = np.searchsorted(e, p); v = y.reshape(-1); print("   прогноз остатка, %s: по ступеням %s; связь t %.2f" % (nm_, ", ".join("%+.2f" % (100*v[z == s].mean()) for s in range(5)), slope_t(rankdata(v)/len(v), rankdata(p)/len(p), np.repeat(g, m))[1])); p = p.reshape(n, m); w = np.minimum.accumulate(np.where(p >= 0, 1, np.where(p >= min(q2, 0), .5, 0)), 1); Wb = np.ones((n, K), np.float32); Wb[:, 3:285] = np.repeat(w, 3, 1); Wb[:, 285:] = w[:, -1:]; print(line(f"правило Б, {nm_}", pnl(D, Wb), g, h0))
+        s = np.where(p >= q8, 1., np.where(p >= q5, .5, 0.)); s = np.maximum.accumulate(s, 1); Ws = np.zeros((n, K), np.float32); Ws[:, 3:285] = np.repeat(s, 3, 1); Ws[:, 285:] = s[:, -1:]; v = expo(D, Ws); u = Ws.max(1) > 0; av = Ws[:, :288].mean(1); print(line(f"вход, когда причина крепнет ({nm_})", v[u], g[u])+" | вошли в %.0f%%, средняя доля времени %.2f; на единицу занятых денег %+.2f%% против %+.2f%% у «сразу»" % (100*u.mean(), av[u].mean(), 100*v[u].sum()/av[u].sum(), 100*h0.mean()))
     bad = np.argsort(h0)[:12]; print("   худшие:", "; ".join("%s %s %+.0f%%" % (D.c[i], day(D.t0[i]), 100*h0[i]) for i in bad))
 M = pickle.load(open(FM, "rb")) if OPEN else {}
 for lab in ("учёба", "выбор")+(("закрытое 2026", "декабрь 2026") if OPEN else ()): report(cut(D0, D0.era == lab), lab, M)
