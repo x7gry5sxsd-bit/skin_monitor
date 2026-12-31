@@ -37,8 +37,14 @@ def dl(a):
     if not H: return None
     o = {}
     for d in (28, 27, 26, 25, 24, 23, 22, 21, 20, 18):
-        e, x = D0-d*3600, D0-3600
-        if e-3600 in H and x-3600 in H and T_ < e: o[d] = 1-H[x-3600][1]/H[e-3600][1]-.004
+        i0 = D0-d*3600
+        if i0 not in H or T_ >= i0: continue
+        p0 = H[i0][0]; r = None; end = i0
+        for t in range(i0, D0, 3600):
+            if t not in H: continue
+            end = t
+            if H[t][1] >= p0*1.25: r = -.2575; break
+        o[d] = (1-H[end][3]/p0 if r is None else r)-.004                                       # фандинг не вычтен: он почти не зависит от сдвига
     return (c, D_, o) if 24 in o else None
 Q = [x for x in pmap(dl, EV, 6) if x]; print("монет", len(Q))
 for d in (28, 27, 26, 25, 24, 23, 22, 21, 20, 18):
