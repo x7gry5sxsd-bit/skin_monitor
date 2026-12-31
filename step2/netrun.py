@@ -9,9 +9,9 @@ def btc_grid(O, t0):
     """цена биткоина на конец каждой 0,1 с по последней сделке Gate"""
     w = (O[:, 0] >= t0-60) & (O[:, 0] < t0+86400); o = O[w]; g = np.full(X.DS, np.nan); k = np.clip(((o[:, 0]-t0)*10).astype(int), 0, X.DS-1); g[k] = np.log(o[:, 1]); return ff(np.where(np.isfinite(g), g, np.nan)) if len(o) else None
 def lagd(x, k): y = np.zeros(len(x)); y[k:] = x[k:]-x[:-k]; return np.nan_to_num(y)
-def day(files, tr, R, BR, mod, t0, tm0, trad, bg, fund):
+def day(files, tr, R, BR, mod, t0, tm0, trad, bg, fund, deep=False):
     """files — 24 файла; tr — сделки месяца; R, BR — признаки по минутам от tm0"""
-    g = X.day_book(files, t0)
+    g = X.day_book(files, t0, deep=deep)
     if g is None or (g["BB"] >= 0).mean() < .3: return None
     tt, tp, tq = X.day_trades(tr, t0, g); i = np.arange(1440)+(t0-tm0)//60-1; f = W.feats({k: v[i] for k, v in R.items()}, {k: v[i] for k, v in BR.items()}, t0+60*np.arange(1440), trad)
     v = g["BB"] >= 0; mid = np.where(v, (g["BB"]+g["BA"])/2.+g["lo"], np.nan); lm = ff(np.log(mid)); 
@@ -26,7 +26,7 @@ def run(g, c, U, QM, LAT=3, R=None, flee=0, W_=None, AL=None, k0=0, k1=X.DS, smi
     imp, w, kap, h, al, sg = c; R = np.zeros((9000, 9)) if R is None else R
     ww = g["WW"][w] if W_ is None else W_; op = np.ones(1440, np.bool_); dd = np.zeros(1440); kk = kap
     if imp >= 2: dd = ww*(.5 if imp == 2 else 1.); op = (ww <= kap*g["WW"][1]) if kap > 0 else op; kk = 0.
-    n, qt = X.sim(g["BB"], g["BA"], g["SB"], g["SA"], g["lo"], g["tick"], g["tt"], g["tp"], g["tq"], ww, op, dd, g["AL"] if AL is None else AL, g["SG"], g["FT"], g["FR"], U/QM, imp == 1, kk, h, al, sg, LAT, flee, smin, R, k0, k1); return R[:min(n, len(R))], qt
+    n, qt = X.sim(g["BB"], g["BA"], g["SB"], g["SA"], g["lo"], g["tick"], g["tt"], g["tp"], g["tq"], ww, op, dd, g["AL"] if AL is None else AL, g["SG"], g["FT"], g["FR"], U/QM, imp == 1, kk, h, al, sg, LAT, flee, smin, R, k0, k1); R[:, 7] *= QM; return R[:min(n, len(R))], qt
 def fisher(g, QM):
     """средний рыбак: каждое исполнение чужой лимитной заявки. → по часу и виду [n, $, ширина·$, ход против через 10, 60, 300 с·$]; вид 0 — уровень устоял, 1 — уровень пробит"""
     tt, tp, tq = g["tt"], g["tp"], g["tq"]; o = np.zeros((24, 2, 6))
@@ -38,3 +38,7 @@ def fisher(g, QM):
         o[:, a, 0] += np.bincount(hh, minlength=24); o[:, a, 1] += np.bincount(hh, u, 24); o[:, a, 2] += np.bincount(hh, u*h[z], 24)
         for j, d in enumerate((100, 600, 3000)): o[:, a, 3+j] += np.bincount(hh, u*1e4*s[z]*(g["lm"][np.minimum(k[z]+d, X.DS-1)]-g["lm"][pv[z]]), 24)
     return o
+
+LAD = [(4, w, kap, h, al, pl) for pl in (1, 2) for w, kap in ((0, 0.), (1, .3), (1, .6), (2, .3), (2, .6), (3, .3), (3, .6)) for h in (600, 3000, 18000) for al in (0, 1)]      # сеть поставлена заранее на 1 или 2 шага позади лучшей цены и не двигается
+def run4(g, c, U, QM, LAT=3, W_=None, AL=None, smin=5.):
+    _, w, kap, h, al, pl = c; R = np.zeros((9000, 9)); n, qt = X.sim4(g["DB"], g["DA"], pl, g["BB"], g["BA"], g["SB"], g["SA"], g["lo"], g["tick"], g["tt"], g["tp"], g["tq"], g["WW"][w] if W_ is None else W_, np.ones(1440, np.bool_), np.zeros(1440), g["AL"] if AL is None else AL, g["SG"], g["FT"], g["FR"], U/QM, 0, kap, h, al, 0, LAT, 0, smin, R, 0, X.DS); R[:, 7] *= QM; return R[:min(n, len(R))], qt

@@ -2,7 +2,12 @@
 import sys; sys.path = [p for p in sys.path if not p.rstrip("/").endswith("step2")]+["step2"]; import pickle
 from lib import *
 import netrun as N
-P = [pickle.load(open(f, "rb")) for f in sorted(glob.glob("data/**/*.pkl", recursive=True))] if (glob := __import__("glob")) else 0; P = [p for p in P if p["Z"] is not None]; M = [tuple(m) for p in P for m in p["M"]]; Z = np.concatenate([p["Z"] for p in P]).astype(float); F = np.concatenate([p["F"] for p in P]).astype(float); C = np.array([m[0] for m in M]); D = np.array([m[1] for m in M]); Q = np.array([m[2:] for m in M], float); SP, W0, WP, V, NT, TO, TR, TK_ = Q.T; ST = D < ts(2026, 6, 1); TU = ~ST; print("монето-дней", len(M), "монет", len(set(C)), "дней учёбы", len(set(D[ST])), "выбора", len(set(D[TU])))
+P = [pickle.load(open(f, "rb")) for f in sorted(glob.glob("data/**/*.pkl", recursive=True))] if (glob := __import__("glob")) else 0; P = [p for p in P if p["Z"] is not None]; M = [tuple(m) for p in P for m in p["M"]]; Z = np.concatenate([p["Z"] for p in P]).astype(float); F = np.concatenate([p["F"] for p in P]).astype(float); C = np.array([m[0] for m in M]); D = np.array([m[1] for m in M]); Q = np.array([m[2:] for m in M], float); SP, W0, WP, V, NT, TO, TR, TK_ = Q.T;
+QM = {x["name"][:-5]: float(x["quanto_multiplier"] or 0) for x in get(f"{G}/futures/usdt/contracts")}
+if os.environ.get("FIXQM", "1") == "1":                                                  # в первом прогоне исполненная доля заявки записана без множителя контракта: восстанавливаю по монете; больше целой заявки быть не может
+    mx = np.array([Z[i][:, 8].sum()/max(Z[i][:, 0].sum(), 1) for i in range(len(Z))]); k = np.array([QM.get(c, 0) for c in C])
+    for c in set(C[k == 0]): w = C == c; r = np.nanmax(Z[w][:, :, 8]/np.maximum(Z[w][:, :, 0], 1)); k[w] = 10.**math.floor(-math.log10(max(r, 1e-12))+1e-9)
+    Z[:, :, 8] *= k[:, None]; print("доля заявки, что исполняется: середина", np.round(np.median(Z[:, :, 8].sum(1)/np.maximum(Z[:, :, 0].sum(1), 1)), 2), "больше целой:", (Z[:, :, 8] > 1.02*Z[:, :, 0]).mean()) ST = D < ts(2026, 6, 1); TU = ~ST; print("монето-дней", len(M), "монет", len(set(C)), "дней учёбы", len(set(D[ST])), "выбора", len(set(D[TU])))
 def tt(x, d): u, i = np.unique(d, return_inverse=True); s = np.bincount(i, x); return s, u
 print("\n=== СРЕДНИЙ РЫБАК: все чужие лимитные заявки, взвешено по $, сотые доли процента; остаток = ширина − ход против − комиссия 2 (вход)")
 def fish(w, nm, hrs=slice(None)):
