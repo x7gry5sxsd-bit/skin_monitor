@@ -11,7 +11,7 @@ cn = lambda c: W.candles([get(f"{A}/candlesticks_1m/{q}/{c}_USDT-{q}.csv.gz", ra
 BR = W.base(cn("BTC")); b = np.frombuffer(gz(f"{A}/trades/{m}/BTC_USDT-{m}.csv.gz"), np.uint8); BO = X.parse_tr(b); del b; BG = {}
 for d in D: BG[d] = N.btc_grid(BO, d)
 del BO; print("биткоин готов", round(time.time()-t_0), flush=True); M, Z, F, ST, TR = [], [], [], [], []
-ex = ThreadPoolExecutor(24)
+ex = ThreadPoolExecutor(24); cx = ThreadPoolExecutor(4)
 for ci, u in enumerate(L):
     c = u["c"]; QM = float(CT[c]["quanto_multiplier"] or 0) if c in CT else 0; mn = float(CT[c].get("order_size_min") or 1) if c in CT else 1
     try:
@@ -30,10 +30,11 @@ for ci, u in enumerate(L):
         U = max(round(50/(QM*px*mn)), 1)*QM*px*mn; sp = float(np.median((1e4*(g["BA"]-g["BB"])/((g["BB"]+g["BA"])/2+g["lo"]))[g["v"]])); M.append((c, d, sp, float(np.median(g["WW"][1])), float(np.median(g["WW"][2])), float(g["v"].mean()), len(g["tt"]), float(np.abs(g["tq"]).sum()*QM*px), int(u["трад"]), g["tick"]/px*1e4)); F.append(N.fisher(g, QM).astype(np.float32))
         if FIN is None:
             z = np.zeros((len(N.CFG), 9), np.float32)
-            for i, q in enumerate(N.CFG):
-                r, qt = N.run(g, q, U, QM)
+            def go(i):
+                r, qt = N.run(g, N.CFG[i], U, QM)
                 if len(r): p = 1e4*r[:, 3]; cs = np.cumsum(p); z[i] = (len(p), p.sum(), (p**2).sum(), p.min(), (r[:, 4] > 0).sum(), qt/7200, (cs-np.maximum.accumulate(np.maximum(cs, 0))).min(), (p > 0).sum(), r[:, 7].sum()/U)
                 else: z[i, 5] = qt/7200
+            list(cx.map(go, range(len(N.CFG))))
             Z.append(z)
         else:
             import netfin; netfin.day(FIN, g, c, d, U, QM, px, TR, N, X)
