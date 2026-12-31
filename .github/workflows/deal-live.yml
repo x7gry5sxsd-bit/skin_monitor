@@ -1,0 +1,1507 @@
+# «Живая сделка» на бумаге. Только ветка claude/deal-live. Без ключей и сделок, открытые данные. Цепочка частей до 04.02.2027.
+name: deal-live
+on:
+  push:
+    branches: [claude/deal-live]
+    paths: ["RUN"]
+permissions: {contents: write, actions: write}
+concurrency: {group: deal-live, cancel-in-progress: true}
+jobs:
+  p1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p1 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-001"}}
+  p2:
+    needs: p1
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p2 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-002"}}
+  p3:
+    needs: p2
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p3 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-003"}}
+  p4:
+    needs: p3
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p4 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-004"}}
+  p5:
+    needs: p4
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p5 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-005"}}
+  p6:
+    needs: p5
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p6 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-006"}}
+  p7:
+    needs: p6
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p7 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-007"}}
+  p8:
+    needs: p7
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p8 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-008"}}
+  p9:
+    needs: p8
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p9 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-009"}}
+  p10:
+    needs: p9
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p10 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-010"}}
+  p11:
+    needs: p10
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p11 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-011"}}
+  p12:
+    needs: p11
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p12 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-012"}}
+  p13:
+    needs: p12
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p13 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-013"}}
+  p14:
+    needs: p13
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p14 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-014"}}
+  p15:
+    needs: p14
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p15 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-015"}}
+  p16:
+    needs: p15
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p16 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-016"}}
+  p17:
+    needs: p16
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p17 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-017"}}
+  p18:
+    needs: p17
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p18 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-018"}}
+  p19:
+    needs: p18
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p19 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-019"}}
+  p20:
+    needs: p19
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p20 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-020"}}
+  p21:
+    needs: p20
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p21 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-021"}}
+  p22:
+    needs: p21
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p22 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-022"}}
+  p23:
+    needs: p22
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p23 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-023"}}
+  p24:
+    needs: p23
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p24 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-024"}}
+  p25:
+    needs: p24
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p25 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-025"}}
+  p26:
+    needs: p25
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p26 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-026"}}
+  p27:
+    needs: p26
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p27 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-027"}}
+  p28:
+    needs: p27
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p28 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-028"}}
+  p29:
+    needs: p28
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p29 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-029"}}
+  p30:
+    needs: p29
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p30 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-030"}}
+  p31:
+    needs: p30
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p31 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-031"}}
+  p32:
+    needs: p31
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p32 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-032"}}
+  p33:
+    needs: p32
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p33 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-033"}}
+  p34:
+    needs: p33
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p34 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-034"}}
+  p35:
+    needs: p34
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p35 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-035"}}
+  p36:
+    needs: p35
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p36 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-036"}}
+  p37:
+    needs: p36
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p37 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-037"}}
+  p38:
+    needs: p37
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p38 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-038"}}
+  p39:
+    needs: p38
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p39 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-039"}}
+  p40:
+    needs: p39
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p40 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-040"}}
+  p41:
+    needs: p40
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p41 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-041"}}
+  p42:
+    needs: p41
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p42 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-042"}}
+  p43:
+    needs: p42
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p43 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-043"}}
+  p44:
+    needs: p43
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p44 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-044"}}
+  p45:
+    needs: p44
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p45 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-045"}}
+  p46:
+    needs: p45
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p46 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-046"}}
+  p47:
+    needs: p46
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p47 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-047"}}
+  p48:
+    needs: p47
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p48 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-048"}}
+  p49:
+    needs: p48
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p49 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-049"}}
+  p50:
+    needs: p49
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p50 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-050"}}
+  p51:
+    needs: p50
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p51 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-051"}}
+  p52:
+    needs: p51
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p52 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-052"}}
+  p53:
+    needs: p52
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p53 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-053"}}
+  p54:
+    needs: p53
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p54 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-054"}}
+  p55:
+    needs: p54
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p55 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-055"}}
+  p56:
+    needs: p55
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p56 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-056"}}
+  p57:
+    needs: p56
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p57 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-057"}}
+  p58:
+    needs: p57
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p58 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-058"}}
+  p59:
+    needs: p58
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p59 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-059"}}
+  p60:
+    needs: p59
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p60 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-060"}}
+  p61:
+    needs: p60
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p61 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-061"}}
+  p62:
+    needs: p61
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p62 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-062"}}
+  p63:
+    needs: p62
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p63 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-063"}}
+  p64:
+    needs: p63
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p64 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-064"}}
+  p65:
+    needs: p64
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p65 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-065"}}
+  p66:
+    needs: p65
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p66 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-066"}}
+  p67:
+    needs: p66
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p67 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-067"}}
+  p68:
+    needs: p67
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p68 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-068"}}
+  p69:
+    needs: p68
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p69 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-069"}}
+  p70:
+    needs: p69
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p70 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-070"}}
+  p71:
+    needs: p70
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p71 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-071"}}
+  p72:
+    needs: p71
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p72 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-072"}}
+  p73:
+    needs: p72
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p73 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-073"}}
+  p74:
+    needs: p73
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p74 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-074"}}
+  p75:
+    needs: p74
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p75 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-075"}}
+  p76:
+    needs: p75
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p76 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-076"}}
+  p77:
+    needs: p76
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p77 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-077"}}
+  p78:
+    needs: p77
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p78 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-078"}}
+  p79:
+    needs: p78
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p79 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-079"}}
+  p80:
+    needs: p79
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p80 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-080"}}
+  p81:
+    needs: p80
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p81 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-081"}}
+  p82:
+    needs: p81
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p82 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-082"}}
+  p83:
+    needs: p82
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p83 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-083"}}
+  p84:
+    needs: p83
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p84 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-084"}}
+  p85:
+    needs: p84
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p85 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-085"}}
+  p86:
+    needs: p85
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p86 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-086"}}
+  p87:
+    needs: p86
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p87 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-087"}}
+  p88:
+    needs: p87
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p88 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-088"}}
+  p89:
+    needs: p88
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p89 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-089"}}
+  p90:
+    needs: p89
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p90 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-090"}}
+  p91:
+    needs: p90
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p91 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-091"}}
+  p92:
+    needs: p91
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p92 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-092"}}
+  p93:
+    needs: p92
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p93 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-093"}}
+  p94:
+    needs: p93
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p94 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-094"}}
+  p95:
+    needs: p94
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p95 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-095"}}
+  p96:
+    needs: p95
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p96 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-096"}}
+  p97:
+    needs: p96
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p97 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-097"}}
+  p98:
+    needs: p97
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p98 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-098"}}
+  p99:
+    needs: p98
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p99 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-099"}}
+  p100:
+    needs: p99
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p100 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-100"}}
+  p101:
+    needs: p100
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p101 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-101"}}
+  p102:
+    needs: p101
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p102 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-102"}}
+  p103:
+    needs: p102
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p103 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-103"}}
+  p104:
+    needs: p103
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p104 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-104"}}
+  p105:
+    needs: p104
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p105 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-105"}}
+  p106:
+    needs: p105
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p106 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-106"}}
+  p107:
+    needs: p106
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p107 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-107"}}
+  p108:
+    needs: p107
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p108 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-108"}}
+  p109:
+    needs: p108
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p109 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-109"}}
+  p110:
+    needs: p109
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p110 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-110"}}
+  p111:
+    needs: p110
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p111 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-111"}}
+  p112:
+    needs: p111
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p112 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-112"}}
+  p113:
+    needs: p112
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p113 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-113"}}
+  p114:
+    needs: p113
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p114 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-114"}}
+  p115:
+    needs: p114
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p115 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-115"}}
+  p116:
+    needs: p115
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p116 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-116"}}
+  p117:
+    needs: p116
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p117 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-117"}}
+  p118:
+    needs: p117
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p118 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-118"}}
+  p119:
+    needs: p118
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p119 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-119"}}
+  p120:
+    needs: p119
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p120 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-120"}}
+  p121:
+    needs: p120
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p121 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-121"}}
+  p122:
+    needs: p121
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p122 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-122"}}
+  p123:
+    needs: p122
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p123 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-123"}}
+  p124:
+    needs: p123
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p124 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-124"}}
+  p125:
+    needs: p124
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p125 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-125"}}
+  p126:
+    needs: p125
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p126 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-126"}}
+  p127:
+    needs: p126
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p127 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-127"}}
+  p128:
+    needs: p127
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p128 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-128"}}
+  p129:
+    needs: p128
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p129 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-129"}}
+  p130:
+    needs: p129
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p130 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-130"}}
+  p131:
+    needs: p130
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p131 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-131"}}
+  p132:
+    needs: p131
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p132 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-132"}}
+  p133:
+    needs: p132
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p133 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-133"}}
+  p134:
+    needs: p133
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p134 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-134"}}
+  p135:
+    needs: p134
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p135 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-135"}}
+  p136:
+    needs: p135
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p136 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-136"}}
+  p137:
+    needs: p136
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p137 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-137"}}
+  p138:
+    needs: p137
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p138 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-138"}}
+  p139:
+    needs: p138
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p139 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-139"}}
+  p140:
+    needs: p139
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p140 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-140"}}
+  p141:
+    needs: p140
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p141 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-141"}}
+  p142:
+    needs: p141
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p142 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-142"}}
+  p143:
+    needs: p142
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p143 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-143"}}
+  p144:
+    needs: p143
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p144 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-144"}}
+  p145:
+    needs: p144
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p145 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-145"}}
+  p146:
+    needs: p145
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p146 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-146"}}
+  p147:
+    needs: p146
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p147 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-147"}}
+  p148:
+    needs: p147
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p148 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-148"}}
+  p149:
+    needs: p148
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p149 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-149"}}
+  p150:
+    needs: p149
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/deal-live, fetch-depth: 1}}
+      - {uses: actions/cache/restore@v4, with: {path: state, key: "deal-none", restore-keys: "deal-state-"}}
+      - {run: "pip install -q requests numpy scipy numba websockets && PART=p150 python -u service/deal.py"}
+      - {uses: actions/cache/save@v4, if: always(), with: {path: state, key: "deal-state-${{ github.run_id }}-150"}}
