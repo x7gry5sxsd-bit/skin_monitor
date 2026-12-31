@@ -4,7 +4,7 @@
 import asyncio, collections, glob, json, math, os, pickle, random, re, signal, subprocess, sys, threading, time, xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import serve as V, front as Q, leaf as Lf
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import serve as V, front as Q, leaf as Lf, wind as Wi
 G, HZ, S, js, f, lg, sg, NOTE = V.G, (1, 5, 15), V.S, V.js, V.f, V.lg, V.sg, V.NOTE; BR, ST = "claude/now-live", "claude/now-state"; SEC = int(os.environ.get("SEC", "19800")); PART = V.PART; STATE = "state/now.pkl"; START, END = 1798675200, 1800489600; CAP, KEEPS = 4 * 3600, 3 * 3600
 HERE = os.path.dirname(os.path.abspath(__file__)); STORM = json.load(open(os.path.join(HERE, "storm.json"))) if os.path.exists(os.path.join(HERE, "storm.json")) else None; QQ = np.linspace(0, 1, 201)
 NAME = {1: "минуту", 5: "5 минут", 15: "15 минут"}; EX = ThreadPoolExecutor(16); LOCK = threading.RLock(); BIG = (1, 1.5, 2, 3, 4); BAR0, BAR1 = .025, .04
@@ -49,17 +49,17 @@ class Secs:
         j = z.now()
         if j - 1 > z.last: z.A["p"][:, z.last + 1:j] = z.cur[:, None]; z.last = j - 1
         return z.last
-async def feed(D, stop):
+async def feed(D, W, stop):
     import websockets
     while time.time() < stop:
         try:
             async with websockets.connect("wss://fx-ws.gateio.ws/v4/ws/usdt", ping_interval=15, max_size=None, open_timeout=20) as w:
-                for k in range(0, len(D.N), 40): await w.send(json.dumps({"time": int(time.time()), "channel": "futures.trades", "event": "subscribe", "payload": [c + "_USDT" for c in D.N[k:k + 40]]}))
+                for k in range(0, len(D.N + W.N), 40): await w.send(json.dumps({"time": int(time.time()), "channel": "futures.trades", "event": "subscribe", "payload": [c + "_USDT" for c in (D.N + W.N)[k:k + 40] if c != "EUR"]}))
                 while time.time() < stop:
                     m = json.loads(await asyncio.wait_for(w.recv(), 40))
                     if m.get("channel") == "futures.trades" and m.get("event") == "update":
                         with LOCK:
-                            for x in m["result"]: D.trade(x["contract"][:-5], f(x.get("create_time_ms") or x["create_time"] * 1000) / 1e3, f(x["price"]), f(x["size"]))
+                            for x in m["result"]: (W if x["contract"][:-5] in W.ix else D).trade(x["contract"][:-5], f(x.get("create_time_ms") or x["create_time"] * 1000) / 1e3, f(x["price"]), f(x["size"]))
         except Exception as e: NOTE["лента сделок оборвалась"] += 1; print("лента:", repr(e)[:120], flush=True); await asyncio.sleep(3)
 
 # ───────────── приборы, которые смотрят на сторону ─────────────
@@ -170,16 +170,19 @@ class Score:
 
 # ───────────── служба ─────────────
 class Now:
-    def __init__(z, B, D, mind): z.B, z.D, z.mind = B, D, mind; z.desk = V.Desk(); z.eyes = Eyes(); z.sc = Score(); z.pub, z.done, z.new, z.cool, z.said, z.steps, z.todo = [], [], [], {}, collections.deque(maxlen=60), {}, []; z.M = None; z.T = {}; z.n = 0; z.leaf = None; z.dirty = False; z.cyc = None; z.ev = 0; z.storm = {}; z.cand = []; z.born = int(time.time())
+    def __init__(z, B, D, mind, W=None): z.B, z.D, z.mind, z.W = B, D, mind, W; z.wi = Wi.Wind(js, G, f); z.blow = {}; z.desk = V.Desk(); z.eyes = Eyes(); z.sc = Score(); z.pub, z.done, z.new, z.cool, z.said, z.steps, z.todo = [], [], [], {}, collections.deque(maxlen=60), {}, []; z.M = None; z.T = {}; z.n = 0; z.leaf = None; z.dirty = False; z.cyc = None; z.ev = 0; z.storm = {}; z.cand = []; z.born = int(time.time())
         # модель первого шага: появится после проверки на истории
     def model(z):
         try: z.leaf = pickle.load(open(os.path.join(HERE, "leaf.pkl"), "rb"))
         except Exception as e: print("первый шаг без модели:", repr(e)[:80])
+        for v, n in (("волна", "wave.pkl"), ("ветер", "wind.pkl")):
+            try: z.wi.mods[v] = pickle.load(open(os.path.join(HERE, n), "rb"))
+            except Exception as e: print(v, "без модели:", repr(e)[:80])
     def put(z, **g):
         """запись прогноза; одна монета в одном голосе и сроке — один прогноз за раз"""
         k = (g["г"], g["c"], g["h"])
         if g["t"] < z.cool.get(k, 0): return
-        z.cool[k] = g["t"] + max(g["h"], 5) * 60 if g["г"] != "первый шаг" else g["t"] + 600; g.update(id=f"{g['г'][0]}{g['t']}-{g['c']}-{g['h']}", до=g["t"] + g["h"] * 60); r = z.sc.row(z.sc.key(g)); b = z.sc.such(g); g.update(таких=b[0], сбылось=b[1], движений=r.get("движений", 0), статус=r["статус"], тг=0)
+        z.cool[k] = g["t"] + max(g["h"], 5) * 60 if g["г"] != "первый шаг" else g["t"] + 600; g.update(id=f"{ {'ветер': 'в', 'волна': 'в2'}.get(g['г'], g['г'][0]) }{g['t']}-{g['c']}-{g['h']}", до=g["t"] + g["h"] * 60); r = z.sc.row(z.sc.key(g)); b = z.sc.such(g); g.update(таких=b[0], сбылось=b[1], движений=r.get("движений", 0), статус=r["статус"], тг=0)
         if r["тг"] and z.big(g): z.said.append((g["t"], g["h"], g["c"])); g["тг"] = 1
         with LOCK: z.pub.append(g); z.n += 1; z.dirty |= bool(g["тг"])
     def big(z, g):
@@ -187,9 +190,11 @@ class Now:
         t = g["t"]; day = lambda u: (u + 10800) // 86400
         if g["г"] == "затишье" or g["p"] < (.7 if g["г"] == "буря" else .55): return False
         if g["г"] == "буря":
-            if g["ход_жду"] < BAR0 or any(c == g["c"] and t - u < 10800 for u, c, _ in z.cand): return False
-            z.cand.append((t, g["c"], g["ход_жду"])); z.cand = [x for x in z.cand if t - x[0] < 7 * 86400]
+            old = [x for x in z.cand if x[1] == g["c"] and t - x[0] < 10800]
+            if g["ход_жду"] < BAR0 or any(x[2] >= g["ход_жду"] for x in old): return False
+            z.cand = [x for x in z.cand if t - x[0] < 7 * 86400 and x not in old] + [(t, g["c"], g["ход_жду"])]      # у монеты за три часа остаётся одна, самая сильная
             if g["ход_жду"] < z.bar(t): return False
+        elif max(abs(g["lo"] / g["px"] - 1), abs(g["hi"] / g["px"] - 1)) < .01: return False            # сторона на доли процента владельцу не помогает
         return sum(day(x[0]) == day(t) for x in z.said) < 8 and all(not (x[2] == g["c"] and t - x[0] < 10800) for x in z.said)
     def bar(z, t):
         """планка сама держит около шести сообщений в день: шестая по силе буря за сутки в среднем за последнюю неделю"""
@@ -225,11 +230,26 @@ class Now:
                 q = np.where(np.isfinite(p), p if up else 1 - p, -1); i = int(np.argmax(q))
                 if q[i] < .52: continue
                 px = math.exp(D.cur[i]); Z = a["C"]["z"]; s = a["s"][i]; r = sorted((Z[120] * s, Z[180] * s) if up else (Z[20] * s, Z[80] * s)); z.put(г="сторона", c=B.N[i], h=h, s=1 if up else -1, t=t, p=round(float(q[i]), 3), обычно=.5, px=px, lo=px * math.exp(r[0]), hi=px * math.exp(r[1]), отмена=px * math.exp((Z[20] if up else Z[180]) * s), слабый=int(q[i] < .55), почему=mind.why(N, X, i, h, up))
+        if z.W is not None and time.time() - z.wi.at > 6 * 3600:
+            try: z.wi.fit(B, int(time.time()), z.W.N)
+            except Exception as e: NOTE["ветер: чувствительность не посчитал"] += 1; z.wi.at = time.time() - 6 * 3600 + 600; print("ветер:", repr(e)[:200], flush=True)
         z.cyc = round(time.time() - t0, 1)
         if m % 15 == z.rnd(m): z.desk.write(B, mind, o, ok, N, X, m, gap, spread, False); z.desk.pub, z.desk.done, z.desk.new = [], [], []
         if m % 5 == 0:
             books = dict(EX.map(lambda c: (c, z.eyes.book(c)), B.N)); z.eyes.hyper(T); time.time() - z.eyes.nt > 240 and z.eyes.read(B.N)
             with LOCK: z.eyes.say(D, T, gap, books, D.last)
+    def gust(z):
+        """штурман: ветер снаружи. Каждые 5 секунд: кто дует и до кого не дошло"""
+        D, W, w = z.D, z.W, z.wi; j = D.last
+        if W is None or z.M is None or w.g is None or time.time() - D.begin < 640 or W.last != j: return
+        ix = np.where(z.M["ok"] & np.isfinite(D.cur) & np.isfinite(D.A["p"][:, j - 601]))[0]; Sm = z.M["S"]; F, dw = w.feats(D, W, j, Sm, ix); un = F["В не дошло 120"]; o = np.argsort(un)
+        z.blow = {"дует": [{"имя": Wi.RU[c], "код": c, "минута": round(float(W.A["p"][a, j] - W.A["p"][a, j - 60]), 5), "десять": round(float(dw[600][a]), 5)} for a, c in enumerate(Wi.WIND) if w.live[a]], "не дошло вверх": [D.N[ix[i]] for i in o[::-1][:8] if un[i] > 1], "не дошло вниз": [D.N[ix[i]] for i in o[:8] if un[i] < -1]}
+        t = D.t0 + j; sp = np.array([z.T[D.N[i]][1] if D.N[i] in z.T else 1. for i in ix])
+        for vo, h, (mod, xs, ys, z80, th), nm in [(v, h, q, m_["N"]) for v, m_ in w.mods.items() for h, q in m_["h"].items()]:
+            X = np.stack([F[n] for n in nm], 1).astype(np.float32); p = np.interp(mod.predict_proba(X)[:, 1], xs, ys); q = np.maximum(p, 1 - p); q = np.where(sp < .002, q, 0)
+            for i in np.argsort(-q)[:2]:
+                if q[i] < th: break
+                k = ix[i]; up = p[i] >= .5; go = 1 if up else -1; px = math.exp(D.cur[k]); s = Sm[k] * math.sqrt(h); r = sorted((z80[0] * s * go, z80[1] * s * go)); z.put(г=vo, c=D.N[k], h=h, s=go, t=t, p=round(float(q[i]), 3), обычно=.5, px=px, lo=px * math.exp(r[0]), hi=px * math.exp(r[1]), отмена=px * math.exp(-go * z80[1] * s), слабый=int(q[i] < .55), почему=w.why(k, dw, D, j, up) if vo == "ветер" else w.wave(k, D, j, F, i))
     def rnd(z, m): return random.Random(m // 15).randrange(1, 14)
     def second(z):
         """трейдер: первый шаг. Ловлю на каждой секунде, говорю через τ секунд"""
@@ -274,14 +294,15 @@ class Now:
             else:
                 p = math.exp(D.A["p"][i, min(j, e)]); (not g.get("отменён")) and j < e and g["отмена"] and (p < g["отмена"] if g["s"] > 0 else p > g["отмена"]) and g.update(отменён=D.t0 + j)
                 if j < e: keep.append(g); continue
-                r = p / g["px"] - 1; g["верно"] = None if abs(r) < 1e-9 else int(r * g["s"] > 0)
-            u = min(j, e); q = math.exp(D.A["p"][i, u]); g.update(конец=q, ход=round(q / g["px"] - 1, 5), сверено=D.t0 + u, btc=int(np.sign(D.A["p"][bi, u] - D.A["p"][bi, a])))
+                if g["г"] in ("волна", "ветер"): g["вход"] = float(f"{math.exp(D.A['p'][i, min(j, a + 2)]):.6g}")          # раньше чем через 2 секунды никто не успеет
+                r = p / g.get("вход", g["px"]) - 1; g["верно"] = None if abs(r) < 1e-9 else int(r * g["s"] > 0)
+            u = min(j, e); q = math.exp(D.A["p"][i, u]); g.update(конец=q, ход=round(q / g.get("вход", g["px"]) - 1, 5), сверено=D.t0 + u, btc=int(np.sign(D.A["p"][bi, u] - D.A["p"][bi, a])))
             if g.get("шаг") and g["h"] == 5: g["шаг_ход"] = round(g["ход"] * g["шаг"][0] / (g["шаг"][1] * math.sqrt(5)), 3)
             if g["верно"] is not None: z.sc.add(g)
             z.done.append(g); z.new.append(g); z.dirty |= bool(g.get("тг"))
         z.pub = keep; z.done = z.done[-1500:]; z.eyes.settle(D)
     def dump(z):
-        r5 = lambda g: {k: (float(f"{v:.6g}") if k in ("px", "lo", "hi", "отмена", "конец") and v is not None else v) for k, v in g.items()}; now = int(time.time()); return {"t": now, "версия": "сейчас 2", "монет": len(z.D.N), "начало": START, "решение": END, "написано": z.n, "шагов": z.ev, "сделок_в_ленте": z.D.got, "лента_молчит": max(0, round(now - z.D.seen)) if z.D.seen else None, "круг_секунд": z.cyc, "сейчас": [r5(g) for g in sorted(z.pub, key=lambda g: (g["h"], g["слабый"], -g["p"]))], "итоги": [r5(g) for g in [x for x in z.done[:-160] if x.get("тг")][-60:] + z.done[-160:]], "таблица": z.sc.table(), "приборы": z.eyes.table(), "дни": z.sc.days(), "планка": round(z.bar(now), 4), "сегодня_в_тг": sum((x[0] + 10800) // 86400 == (now + 10800) // 86400 for x in z.said), "громко": {k: [z.D.N[i] + ("↑" if v[i] > 0 else "↓") for i in np.where(v != 0)[0][:12]] for k, v in z.eyes.loud.items()}, "новости": [x[1][:140] for x in list(z.eyes.news)[-40:] if x[0] and x[2]], "сбои": dict(NOTE)}
+        r5 = lambda g: {k: (float(f"{v:.6g}") if k in ("px", "lo", "hi", "отмена", "конец") and v is not None else v) for k, v in g.items()}; now = int(time.time()); return {"t": now, "версия": "сейчас 2", "монет": len(z.D.N), "начало": START, "решение": END, "написано": z.n, "шагов": z.ev, "сделок_в_ленте": z.D.got, "лента_молчит": max(0, round(now - z.D.seen)) if z.D.seen else None, "круг_секунд": z.cyc, "сейчас": [r5(g) for g in sorted(z.pub, key=lambda g: (g["h"], g["слабый"], -g["p"]))], "итоги": [r5(g) for g in [x for x in z.done[:-160] if x.get("тг")][-60:] + z.done[-160:]], "таблица": z.sc.table(), "приборы": z.eyes.table(), "дни": z.sc.days(), "планка": round(z.bar(now), 4), "сегодня_в_тг": sum((x[0] + 10800) // 86400 == (now + 10800) // 86400 for x in z.said), "громко": {k: [z.D.N[i] + ("↑" if v[i] > 0 else "↓") for i in np.where(v != 0)[0][:12]] for k, v in z.eyes.loud.items()}, "ветер": z.blow, "новости": [x[1][:140] for x in list(z.eyes.news)[-40:] if x[0] and x[2]], "сбои": dict(NOTE)}
 def sh(c): return subprocess.run(c, shell=True, capture_output=True, text=True)
 class Post:
     """Свежая запись — одна заметка в отдельной ветке, история не растёт. Полный журнал — раз в 20 минут в основной ветке."""
@@ -303,7 +324,7 @@ class Post:
             if sh(f"git pull -q --rebase -X theirs origin {BR} && git push -q origin HEAD:{BR}").returncode == 0: return
             sh("git rebase --abort"); time.sleep(3)
 def main():
-    sh("git config user.name research-bot; git config user.email research-bot@users.noreply.github.com"); end = time.time() + SEC; mind = V.Mind(); C = js(f"{G}/contracts", 5) or []; crypto = {x["name"][:-5]: f(x.get("quanto_multiplier")) or 1. for x in C if not x.get("contract_type") and not x.get("in_delisting")}; T = V.tick(crypto); coins = sorted((c for c in T if T[c][4] >= V.VMIN or c in ("BTC", "ETH")), key=lambda c: -T[c][4])[:V.NMAX]; coins = sorted(set(coins) | {"BTC", "ETH"}); D = Secs(coins, crypto); D.mid(T); threading.Thread(target=lambda: asyncio.run(feed(D, end)), daemon=True).start(); t0 = int(time.time()); B = V.Bars(coins, t0); B.boot(t0); z = Now(B, D, mind); z.model(); post = Post()
+    sh("git config user.name research-bot; git config user.email research-bot@users.noreply.github.com"); end = time.time() + SEC; mind = V.Mind(); C = js(f"{G}/contracts", 5) or []; crypto = {x["name"][:-5]: f(x.get("quanto_multiplier")) or 1. for x in C if not x.get("contract_type") and not x.get("in_delisting")}; T = V.tick(crypto); coins = sorted((c for c in T if T[c][4] >= V.VMIN or c in ("BTC", "ETH")), key=lambda c: -T[c][4])[:V.NMAX]; coins = sorted(set(coins) | {"BTC", "ETH"}); D = Secs(coins, crypto); D.mid(T); wm = {x["name"][:-5]: f(x.get("quanto_multiplier")) or 1. for x in C if x.get("contract_type") and x["name"][:-5] in Wi.WIND and not x.get("in_delisting")}; wm["EUR"] = 1.; allm = {**crypto, **wm}; W = Secs(Wi.WIND, {**{c: 1. for c in Wi.WIND}, **wm}); W.t0, W.last = D.t0, D.last; print("ветры:", sorted(wm), flush=True); threading.Thread(target=lambda: asyncio.run(feed(D, W, end)), daemon=True).start(); t0 = int(time.time()); B = V.Bars(coins, t0); B.boot(t0); z = Now(B, D, mind, W); z.model(); post = Post()
     try: s = pickle.load(open(STATE, "rb")); mind.B, mind.T, mind.GAP = s["B"], s["T"], s["GAP"]; z.sc.C, z.sc.B, z.eyes.sum, z.done, z.n, z.ev = s["C"], s["P"], s["eyes"], s["done"], s["n"], s["ev"]; z.storm = s.get("storm") or {}; z.cand = s.get("cand") or []; z.born = s.get("born") or z.born; z.said.extend(s.get("said") or []); [g.update(верно=None, нет="не сверила: сменилась часть записи") for g in s["pub"]]; z.done += s["pub"]; print("продолжаю:", z.n, "прогнозов")
     except Exception as e: print("с нуля:", repr(e)[:100])
     z.sc.C, z.sc.B, seen, L_ = {}, {}, set(), []                                              # счёт всегда собираю заново из журнала: при смене части ничего не теряется и не считается дважды
@@ -322,9 +343,11 @@ def main():
     while time.time() < end and go:
       try:
         now = time.time(); m = int(now) // 60 - 1
-        if tk and tk.done(): x = tk.result(); tk = None; x and (D.mid(x), setattr(z, "T", x)); tk_t = time.time()
-        if tk is None and now - tt >= 2: tk = EX.submit(V.tick, crypto); tt = now
-        with LOCK: D.roll(); D.tick(); z.settle(); z.second()
+        if tk and tk.done(): x = tk.result(); tk = None; x and (D.mid(x), W.mid(x), setattr(z, "T", x)); tk_t = time.time()
+        if tk is None and now - tt >= 2: tk = EX.submit(V.tick, allm); tt = now
+        with LOCK:
+            D.roll(); D.tick(); W.roll(); W.tick(); z.settle(); z.second()
+            if int(now) % 5 == 0: z.gust()
         if job and job.done():
             if job.exception(): NOTE["круг: сбой"] += 1; print("круг:", repr(job.exception())[:300], flush=True)
             job = None

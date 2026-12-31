@@ -8,7 +8,7 @@ def ny(t):
     """смещение Нью-Йорка от UTC в секундах: второе воскресенье марта — первое воскресенье ноября"""
     y = time.gmtime(t).tm_year; import calendar; sun = lambda m, n: [d for d in range(1, 32 if m == 3 else 31) if calendar.weekday(y, m, d) == 6][n - 1]; a, b = calendar.timegm((y, 3, sun(3, 2), 7, 0, 0)), calendar.timegm((y, 11, sun(11, 1), 6, 0, 0)); return 14400 if a <= t < b else 18000
 class Wind:
-    def __init__(z, js, G, f): z.js, z.G, z.f = js, G, f; z.S = None; z.g = z.b = None; z.at = 0; z.names = []; z.mod = None; z.last = {}
+    def __init__(z, js, G, f): z.js, z.G, z.f = js, G, f; z.S = None; z.g = z.b = None; z.at = 0; z.names = []; z.mods = {}; z.last = {}
     def fit(z, B, now, names):
         """чувствительность монет к BTC и к каждому ветру: пятиминутки прошлых шести-семи дней, как на истории"""
         n = 1700; e = now // 300 * 300; g = e - n * 300 + 300 * np.arange(n); W = np.full((len(WIND), n), np.nan)
@@ -34,3 +34,7 @@ class Wind:
         """простая фраза: кто дул и сколько дошло"""
         n1 = lambda a: f"{a:+.2f}%".replace(".", ",").replace("-", "−"); best = max(((abs(z.g[i, a] * dw[k][a]) / math.sqrt(k), a, k) for k in (30, 120, 600) for a in range(len(WIND)) if z.live[a]), default=(0, 0, 30)); v, a, k = best; b = D.ix["BTC"]; t = {30: "за полминуты", 120: "за 2 минуты", 600: "за 10 минут"}[k]; m = D.A["p"][i, s] - D.A["p"][i, s - k]; q = D.A["p"][b, s] - D.A["p"][b, s - k]
         return f"{t} {RU[WIND[a]]} {n1(100 * dw[k][a])}, биткоин {n1(100 * q)}, а монета {n1(100 * m)}"
+    def wave(z, i, D, s, F, j):
+        """почему говорит «волна»: что уже случилось вокруг и чего ещё нет у монеты"""
+        n1 = lambda a: f"{100 * a:+.2f}%".replace(".", ",").replace("-", "−"); P = D.A["p"]; b = D.ix["BTC"]; m = lambda a, k: float(P[a, s] - P[a, s - k]); k = max((5, 30, 120), key=lambda k: abs(F[f"С не дошло BTC {k}"][j])); t = {5: "за 5 секунд", 30: "за полминуты", 120: "за 2 минуты"}[k]; f = float(F["С поток монеты 30"][j]); fl = "" if abs(f) < .4 else f"; по рынку её {'покупают' if f > 0 else 'продают'}"
+        return f"{t} биткоин {n1(m(b, k))}, монета {n1(m(i, k))}{fl}"
