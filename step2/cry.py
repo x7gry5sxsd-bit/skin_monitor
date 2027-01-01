@@ -15,7 +15,7 @@ P = collections.defaultdict(list); TT = []
 for Y in YY:
     m = np.load(glob.glob(f"m15/**/m15_{Y}.npz", recursive=True)[0]); nm = [str(x) for x in m["names"]]; X = m["X"][2]; T0 = int(m["T0"]); z = next(z for z in ZZ.values() if z["T0"] <= T0+86400*40 and T0+86400*300 < z["T0"]+z["ok"].shape[1]*3600); ix = {n: i for i, n in enumerate(z["names"])}; iz = np.array([ix[n] for n in nm]); D = worlds(z)[0]; n = X.shape[1]; hz = (T0-z["T0"])//3600; NZ = z["ok"].shape[1]
     with Pool(4) as p: Q = p.map(rsi, list(X), 8)
-    R = np.stack([q[0] for q in Q]); C = np.log(np.stack([q[1] for q in Q])); h = np.minimum(hz+(np.arange(n)+1)//4-1, NZ-1); u, iv = np.unique(h, return_inverse=True); W = np.full((len(nm), len(u)), -1, np.int8)
+    R = np.stack([q[0] for q in Q]).transpose(1, 0, 2); C = np.log(np.stack([q[1] for q in Q])); h = np.minimum(hz+(np.arange(n)+1)//4-1, NZ-1); u, iv = np.unique(h, return_inverse=True); W = np.full((len(nm), len(u)), -1, np.int8)
     for a, t in enumerate(u):
         if t >= 740: W[:, a] = np.where(z["ok"][iz, t], wof(at(D, t))[iz], -1)
     W = W[:, iv]; live = h < NZ-1; cf = z["cf"][iz].astype(float)
