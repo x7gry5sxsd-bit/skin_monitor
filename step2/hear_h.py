@@ -1,0 +1,6 @@
+"""Вскрытие второго листа: очевидность. PREREG_HEAR.md"""
+from hear_c import *
+fetch(int(sys.argv[1]), "hear_g", "k"); KEY = {x["n"]: x for x in json.load(open(glob.glob("k/**/gkey.json", recursive=True)[0]))}; AN = {x["n"]: x["s"] for x in json.load(open("step2/exam/hear_answers2.json"))}; z = load(("new",))["new"]; c, r, s, do, ok = prep_(z); CM = np.cumsum(np.nan_to_num(np.nanmean(np.where(ok, r, np.nan), 0))); Q = []
+for n in range(1, 49):
+    i, t = KEY[n]["i"], KEY[n]["t"]; f = np.expm1(c[i, t+73]-c[i, t+1]); m = CM[t+73]-CM[t+1]; fu = z["cf"][i, t+74]-z["cf"][i, t+2]; d = -AN[n]; Q.append((d, f-m, d*(f-fu)-.004, -d*(f-fu)-.004, np.sign(c[i, t]-c[i, t-24]), t//24)); print("%2d %-10s %s очевидно %s | против рынка %+.1f%%, сам %+.1f%%" % (n, z["names"][i], time.strftime("%d.%m %H", time.gmtime(z["T0"]+(t+1)*3600)), "вверх" if d < 0 else "вниз ", 100*(f-m), 100*f))
+Q = np.array(Q); h = (np.sign(Q[:, 1]) == Q[:, 0]).sum(); x = Q[:, 0]*Q[:, 1]; print("ОБРАТНАЯ ОЧЕВИДНОЙ: верна %d из 48, против рынка %+.2f%% (t %.1f), деньги %+.2f%%, без лучшей %+.2f%%; очевидная: деньги %+.2f%%; вчерашний ход вернулся %d из 48" % (h, 100*x.mean(), x.mean()/x.std(ddof=1)*math.sqrt(48), 100*Q[:, 2].mean(), 100*np.sort(Q[:, 2])[:-1].mean(), 100*Q[:, 3].mean(), (np.sign(Q[:, 1]) == -Q[:, 4]).sum())); print("конец")
