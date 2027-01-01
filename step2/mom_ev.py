@@ -111,8 +111,8 @@ def gate(a):
         except Exception: pass
         time.sleep(3)
     return a, None
-if T0 > time.time()-178*86400:
-    JG = sorted({(e[0], x//480) for e in EV for x in (int(e[1])-120, min(int(e[1])+60, N-1)) if x >= 0})
+if T0+ND*86400 > time.time()-176*86400:
+    JG = sorted({(e[0], x//480) for e in EV for x in (int(e[1])-120, min(int(e[1])+60, N-1)) if x >= 0 and T0+x*60 > time.time()-177*86400})
     with ThreadPoolExecutor(12) as p: GG = list(p.map(gate, JG))
     for (s, h), v in GG:
         if not v: continue
@@ -122,7 +122,7 @@ if T0 > time.time()-178*86400:
             if 0 <= k < N5: GT[s][:, k] = [float(x.get(g) or 0) for g in GK]
     print("Gate запросов", len(JG), "монет", len(GT), "за %.0f с" % (time.time()-t_), flush=True)
 # ── признаки ──
-FN = []; ROW = []; TR = []; OUT = []
+RNG = np.random.default_rng(M+Y); FN = []; ROW = []; TR = []; OUT = []
 def ms(v, a, b): x = v[max(a, 0):max(b, 0)]; return float(np.nansum(x))
 for s, t, e, b, d, R, kind, sg in EV:
     t, e, b = int(t), int(e), int(b); X = K[s]; c = lc[s]; h, l = np.log(X[0]), np.log(X[1]); q, n, bq = np.nan_to_num(X[3]), np.nan_to_num(X[4]), np.nan_to_num(X[5]); F = {}
@@ -152,7 +152,7 @@ for s, t, e, b, d, R, kind, sg in EV:
     f5 = [bs(t+1, t+6), lg(vm(t+1, t+6))-lg(vm(t-4, t1)), d*(mk[min(t+6, N-1)]-mk[t])/max(sg, 1e-6), bs(t+1, t+11), lg(vm(t+1, t+11))-lg(vm(t-9, t1)), d*(mk[min(t+11, N-1)]-mk[t])/max(sg, 1e-6)]
     if m is not None and kt+2 < N5: f5 += [o[kt+1]-o[kt], d*(L[kt+1]-L[kt]), o[kt+2]-o[kt], d*(L[kt+2]-L[kt])]
     else: f5 += [np.nan]*4
-    ROW.append(F); OUT.append([T0+(t+1)*60, NM.index(s), d, R, kind, sg, y, tm, *fw, mxf, mnf, t-e, e-b, *f5])
+    k = min(t+tm, N-1); bx = (up if y < 0 else dn) if y else d*at(k); pa = -(max(bx, d*at(k))-d*p0) if y < 0 else -(bx-d*p0); pw = (bx-d*p0) if y < 0 else (min(bx, d*at(k))-d*p0); z0 = big[RNG.integers(len(big))]; rr = float(lc[z0][k]-lc[z0][t+1]); ROW.append(F); OUT.append([T0+(t+1)*60, NM.index(s), d, R, kind, sg, y, tm, *fw, mxf, mnf, t-e, e-b, *f5, pa, pw, -d*rr, -d*float(btc[k]-btc[t+1])])
     if kind == 0 and e >= 90 and e+60 < N:                                               # дорожки по 5 минут от −60 до +30 вокруг крайней точки
         g5 = range(e-59, e+32, 5); tr = [[lg(vm(a, a+5))-lg(vm(e-120, e-60)) for a in g5], [bs(a, a+5) for a in g5], [d*(at(min(a+4, N-1))-at(a-1))/R for a in g5], [d*(mk[min(a+4, N-1)]-mk[a-1])/R for a in g5]]
         for v, sd in ((o, 0), (L, 1), (TP, 1)) if m is not None else (): tr.append([(d if sd else 1)*(v[min((a+5)//5, N5-1)]-v[a//5]) for a in g5])
