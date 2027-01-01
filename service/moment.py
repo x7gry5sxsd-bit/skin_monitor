@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np, requests
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import mcore as C
 G = "https://api.gateio.ws/api/v4/futures/usdt"; BR, ST = "claude/moment-live", "claude/moment-state"; SEC = int(os.environ.get("SEC", "19800")); STATE = "state/moment.pkl"; HERE = os.path.dirname(os.path.abspath(__file__)); B0 = json.load(open(os.path.join(HERE, "brain.json")))
-NL, COST, LIQ, KEEP, MAXS, STAKE = 1700, .004, 3e6, 4000, 45, .02                                 # минут в памяти монеты; издержки; оборот; событий; бурь за круг; доля счёта на бумаге
+NL, COST, LIQ, KEEP, MAXS, STAKE = 1700, .004, 1e6, 4000, 45, .02                                 # минут в памяти монеты; издержки; оборот; событий; бурь за круг; доля счёта на бумаге
 S = requests.Session(); S.headers["User-Agent"] = "skin_monitor"; S.mount("https://", requests.adapters.HTTPAdapter(pool_maxsize=20)); EX = ThreadPoolExecutor(12); NOTE = collections.Counter(); GO = [1]; f = lambda x: float(x or 0); lock = threading.Lock(); gate_n = [0.]
 STAB = {"USDC", "FDUSD", "TUSD", "USDP", "DAI", "BUSD", "USDE", "USD1", "BTCDOM", "XAUT", "PAXG", "EUR"}
 def js(path, **p):
