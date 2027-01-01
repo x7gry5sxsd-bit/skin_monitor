@@ -1,0 +1,21 @@
+# Решение: данные для машины и экзамена (01.01.2027). Только ветка claude/step2-causes: открытые архивы, без ключей и сделок.
+name: decide
+on:
+  push:
+    branches: [claude/step2-causes]
+    paths: ["step2/DECIDE"]
+permissions: {contents: read}
+jobs:
+  get:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy scipy numba
+      - id: p
+        run: echo "j=$(cut -d' ' -f1 step2/DECIDE)" >> "$GITHUB_OUTPUT"
+      - run: python -u step2/${{ steps.p.outputs.j }}.py
+      - uses: actions/upload-artifact@v4
+        with: {name: "${{ steps.p.outputs.j }}", path: data/*.npz, retention-days: 60}
