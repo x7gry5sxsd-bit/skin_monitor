@@ -185,6 +185,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xdecide не загрузился")
 try:
+    import xpupil  # 🎓 /decide/pupil — Ученик: второй бумажный счёт, взлёты без покупателей каждые 15 минут, у каждого вида входа свой счёт и доверие; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xpupil не загрузился")
+try:
     import xreg  # 🗺 /map — карта перевеса: реестр сигналов, ночная охота за вынужденными участниками, размер «было бы так»
 except Exception:
     logging.getLogger("tm").exception("xreg не загрузился")
