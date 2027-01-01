@@ -189,6 +189,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xpupil не загрузился")
 try:
+    import xfast  # ⚡ /fast — Быстрый: взлёты «Ученика», бумажный шорт с маленьким тейком и стопом, три варианта, цена раз в минуту; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xfast не загрузился")
+try:
     import xmoment  # ⚡ /decide/now — Сейчас в моменте: бури, что меняется, какой закон включился, стрелка или «ждём»; пока не доказан, только наблюдает; ничего не торгует
 except Exception:
     logging.getLogger("tm").exception("xmoment не загрузился")

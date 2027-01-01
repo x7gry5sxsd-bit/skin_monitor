@@ -13,6 +13,7 @@ def candles(jump=.25, buy=.48, n=700, end=T, tf=900):
     for i in range(n):
         p *= math.exp(r.gauss(0, .001)) * ((1 + jump) ** .25 if i >= n - 4 else 1); v = 1e5; o.append([(end - (n - i) * tf) * 1000, p, p, p, str(p), 1, 0, str(v), 1, 1, str(v * (buy if i >= n - 4 else .5))])
     return o
+def G_(k): return {"sy": "AAAUSDT", "вид": k, "мир": 2, "gate": True, "след": {"rsi": 80., "полоса": 1.2, "сутки": .2, "покупки": .48}, "час": .1, "z": 6., "px": 1.25}
 class Pupil(unittest.TestCase):
     def setUp(s):
         s.M, s.mm = load(); M = s.M; s.c = s.mm.app.test_client(); s.out = []; s.post = lambda t, r=None: s.out.append((t, r)) or len(s.out); M.L["sym"] = {"AAAUSDT": "AAA", "BTCUSDT": "BTC", "ETHUSDT": "ETH", **{f"C{i}USDT": f"C{i}" for i in range(50)}}; M.L["sym_t"] = T + 9e9; s.k = candles()
@@ -54,7 +55,16 @@ class Pupil(unittest.TestCase):
     def test_trust(s): M = s.M; s.Z(60, lambda i: -.1); s.assertLess(M.trust("обычный")[0], 0); s.assertIn("ушёл в тень", s.get("/decide/pupil")); s.Z(3, lambda i: .05); s.assertEqual(M.trust("обычный")[1], 1.)
     def test_learn(s): M = s.M; r = random.Random(3); s.Z(40, lambda i: (.1 if i % 2 else -.1) + r.gauss(0, .02)); x = M.learn(T + 9e5); s.assertEqual([v["a"] for v in x], ["rsi"]); s.assertEqual(M.learn(T + 9e5), []); s.assertEqual(M.link(x[0]), ([], [])); s.assertIn("RSI на часе выше обычного", s.get("/decide/pupil"))
     def test_exam(s): s.Z(99, lambda i: .05 + (i % 3) * .01); s.assertIn("99 из 100", s.M.exam(T)); s.Z(100, lambda i: .05 + (i % 3) * .01); s.assertIn("Экзамен сдан", s.M.exam(T)); s.Z(100, lambda i: -.05 + (i % 3) * .01); s.assertIn("не сдан", s.M.exam(T))
-    def test_telegram_limit(s): M = s.M; M.D.L["n"] = {M.D.lt(T + 900, "%Y-%m-%d"): 2}; s.run_(); M.step(T + 910, s.P(1.25), s.G(1.25), s.post, lambda *a: 0.); s.assertEqual(s.out, [])
+    def sig(s, i, k, t0, c="AAA", d=.05): return {**G_(k), "id": str(i), "c": c, "t0": t0, "t": t0 + 900, "T": t0 + 900 + 86400, "доля": d}
+    def test_one_rise_one_message(s):
+        M = s.M; E = []; M.xsay.edit = lambda i, t, src: E.append((i, t)) or True; M.L["log"] = [s.sig(1, "частый", T)]; M.speak(T + 905, s.post); self_ = s.out[0][0]; s.assertIn("Бумага", self_)
+        M.L["log"].append(s.sig(2, "обычный", T + 900)); M.speak(T + 1805, s.post); M.L["log"].append(s.sig(3, "резкий", T + 1800, d=0)); M.speak(T + 2705, s.post); s.assertEqual((len(s.out), len(E), E[-1][0], E[-1][1].count("Ещё вход")), (1, 2, 1, 2)); s.assertIn("только слежу", E[-1][1]); s.assertIn("Бумага", E[-1][1])
+        for g in M.L["log"]: g["факт"] = {"выход": 1., "итог": .1}
+        M.speak(T + 90000, s.post); s.assertEqual([r for _, r in s.out[1:]], [1, 1, 1]); s.assertTrue(all("Бумага" in a for a, _ in s.out)); M.L["log"].append(s.sig(4, "обычный", T + 90000)); M.speak(T + 90905, s.post); s.assertEqual(len(s.out), 5)
+    def test_results_first(s):
+        M = s.M; d = M.D.lt(T + 905, "%Y-%m-%d"); M.D.L["n"] = {d: 8}; a = s.sig(1, "обычный", T - 86400, "BBB"); a.update(tg=77, вх=77); b = s.sig(2, "обычный", T - 85800, "DDD"); b.update(tg=78, вх=78); M.L["log"] = [a, b, s.sig(3, "частый", T)]; M.speak(T + 905, s.post); s.assertEqual(s.out, [])
+        a["факт"] = b["факт"] = {"выход": 1., "итог": .1}; M.speak(T + 910, s.post); s.assertEqual([r for _, r in s.out], [77, 78]); s.assertEqual(M.D.left(T + 910), 0)
+    def test_telegram_limit(s): M = s.M; M.D.L["n"] = {M.D.lt(T + 900, "%Y-%m-%d"): 9}; s.run_(); M.step(T + 910, s.P(1.25), s.G(1.25), s.post, lambda *a: 0.); s.assertEqual(s.out, [])
     def test_pages(s): [s.assertEqual(s.c.get(u).status_code, 403) for u in ("/decide/pupil", "/decide/pupil/log")]; t = s.get("/decide/pupil"); [s.assertIn(w, t) for w in ("Сегодня пропускаем", "Виды входов", "Экзамен идёт", "−451%")]; s.assertEqual(s.c.get("/decide/pupil/log?t=S").get_json()["версия"], s.M.VERSION)
     def test_closed(s):
         def no(*a, **k): raise s.M.Closed("Binance не отдаёт данные отсюда (код 451)")

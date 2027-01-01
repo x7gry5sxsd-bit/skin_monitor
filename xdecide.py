@@ -1,6 +1,6 @@
 # xdecide.py — 🧭 РЕШЕНИЕ, страница и Telegram (01.01.2027). Бумага: один счёт, одно решение в день. Считает GitHub (ветка claude/decide-live), сервер только показывает и пересказывает. НИЧЕГО НЕ ТОРГУЕТ.
 #   Погода рынка разрешает вход, приборы выбирают одну монету из тех, что обновили максимум, размер даёт опасность, выход — когда умерла причина. Каждый прибор показан: что сказал и изменил ли решение.
-#   Telegram: вход, выход ответом, смена погоды, по воскресеньям итог недели. Не больше трёх в день, всегда «бумага, гипотеза». Правила: PREREG_DECIDE.md в той ветке, разбор — docs/DECIDE.md.
+#   Telegram: вход, выход ответом, смена погоды, по воскресеньям итог недели. Не больше десяти в день вместе с «Учеником», всегда «бумага, гипотеза». Правила: PREREG_DECIDE.md в той ветке, разбор — docs/DECIDE.md.
 #   Страницы: /decide, /decide/brief, /decide/log. Выключатель XDECIDE_ON=0, сообщения отдельно XDECIDE_TG=0.
 import html, json, logging, os, sys, threading, time
 from flask import request, jsonify
@@ -10,7 +10,7 @@ import xpaper, xsay
 log = logging.getLogger("xdecide")
 VERSION = "xdecide v1.0 · 01.01"
 ON = os.environ.get("XDECIDE_ON", "1") == "1"; TG = os.environ.get("XDECIDE_TG", "1") == "1"
-BR, FILE, KEY, DAYMAX, LATE = "claude/decide-state", "decide.json", "xdecide", 3, 10800
+BR, FILE, KEY, DAYMAX, LATE = "claude/decide-state", "decide.json", "xdecide", 10, 10800
 L, LOCK = {"sent": {}, "n": {}, "w": None, "wk": None}, threading.RLock()
 # другие приборы проекта: почему у них нет голоса (docs/DECIDE.md и прежние разборы)
 REST = (("Мысли аналитика правилами (шесть штук)", "в те же дни случайная монета дала столько же"), ("Рынок вниз (зеркало)", "в плюсе не во всех трёх отрезках времени, ведём только тенью"), ("Приток, толпа, боль лонгов и шортов", "знак у них меняется от года к году, вес 0, ждут живых теней"), ("Буря, ветер, минуты", "угадывают размах на минуты и часы, а здесь решение на дни и недели"), ("Новости", "по заголовкам решение не стало лучше"))
@@ -38,7 +38,7 @@ def week(d): a = d["счета"]["решение"]; s = d["стоит"]; return 
 
 def left(now): return DAYMAX - L["n"].get(lt(now, "%Y-%m-%d"), 0)
 def say(t, r, now, post=None):
-    """Один предел на «Решение» и «Ученика»: не больше трёх сообщений в день."""
+    """Один предел на «Решение» и «Ученика»: не больше десяти сообщений в день."""
     with LOCK:
         if left(now) <= 0: return None
         i = (post or (lambda t, r=None: xsay.post(t, "xdecide", r)))(t, r); day = lt(now, "%Y-%m-%d")
@@ -46,17 +46,17 @@ def say(t, r, now, post=None):
         return i
 
 def speak(d, now, post=None):
-    """выходы важнее входов; не больше трёх сообщений в день, итог недели отдельно"""
+    """выходы важнее входов; последнее место в пределе дня — для итогов, итог недели отдельно"""
     post = post or (lambda t, r=None: xsay.post(t, "xdecide", r)); T = L["sent"]; ch = False; m = d.get("утро")
     def tell(t, r=None): return say(t, r, now, post)
     for g in d.get("закрытые") or []:
         x = T.get(g["id"])
         if x and not x.get("итог") and tell(bye(g, d), x["id"]): x["итог"] = 1; ch = True
     for g in d.get("открытые") or []:
-        if g["id"] not in T and now - g["t"] <= LATE:
+        if g["id"] not in T and now - g["t"] <= LATE and left(now) > 1:
             i = tell(hello(g))
             if i: T[g["id"]] = {"id": i, "t": now}; ch = True
-    if m and L.get("w") != m["биткоин"]["рост"] and tell(weather(m)): L["w"] = m["биткоин"]["рост"]; ch = True
+    if m and L.get("w") != m["биткоин"]["рост"] and left(now) > 1 and tell(weather(m)): L["w"] = m["биткоин"]["рост"]; ch = True
     w = lt(now, "%Y-%W")
     if lt(now, "%w") == "0" and int(lt(now, "%H")) >= 10 and L.get("wk") != w and post(week(d)): L["wk"] = w; ch = True
     for k in [k for k, x in T.items() if x.get("итог") and now - x["t"] > 200 * 86400]: T.pop(k); ch = True
@@ -73,7 +73,7 @@ def step(d=None, now=None, post=None):
 
 def loop():
     time.sleep(95)
-    if TG: mm.TG_ALLOW.add("xdecide")                                                # владелец просил до трёх сообщений в день и итоги (01.01)
+    if TG: mm.TG_ALLOW.add("xdecide")                                                # владелец просил до десяти сообщений в день и итоги (01.01)
     while not L.get("loaded"):
         try: load()
         except Exception: log.exception("xdecide load"); time.sleep(60)
@@ -126,7 +126,7 @@ def decide_page():
             b += "<div class=g>" + "".join(f"<div class=m>{k}<b>{esc(v)}</b></div>" for k, v in (("Вход", xsay.num(w["px"])), ("Отмена", f"{xsay.num(w['стоп'])} ({pc(w['стоп'] / w['px'] - 1)})"), ("Размер", f"{100 * z:.0f}% счёта"), ("Риск", "1% счёта"), ("Срок", "дни и недели"), ("Выход", "когда умрёт причина"))) + f"</div><div>Почему: {esc(why(x))}.</div><div class=m>Причина умирает, когда день закрылся ниже жёлтой линии или за месяц больше нет роста. Цели нет: выигрышу даём расти.</div>"
         s, a = d["стоит"], d["счета"]; P = [("Решение", "решение"), ("Случайная монета", "случайная монета"), ("Думающий аналитик", "аналитик")]; b += "<h2>Один общий счёт, начали со 100 $</h2>" + tab(("Кто", "Сейчас", "В плюсе", "Всего", "Просадка"), [(n, usd(s[k]), f"{a[k]['плюс']} из {a[k]['сделок']}", R_(a[k]["R"]), f"{100 * a[k]['просадка']:.0f}%".replace("-", "−")) for n, k in P if k in a] + [("Биткоин, купил и держу", usd(s["биткоин"]), "—", "—", "—")], "n") + f"<div class=m>Случайная монета берётся из той же очереди с тем же размером и выходом. R — риск одной сделки, 1% счёта. Ждём: правым примерно в 1 случае из 4, выигрыш около 5 R, ошибка около 1 R. Итог подведём {lt(d['решение'] if isinstance(d.get('решение'), (int, float)) else 1809129600, '%d.%m.%Y')} или после 60 сделок.</div>"
         if d["открытые"]: b += f"<h2>Открыто: {len(d['открытые'])} из 5</h2>" + tab(("Монета", "Вошли", "Вход", "Сейчас", "Итог", "Отмена", "Доля счёта"), [trade(g) for g in d["открытые"]], "n")
-        N = sys.modules.get("xmoment"); b += N.section(now) if N and N.ON else ""; U = sys.modules.get("xpupil"); b += U.section(now) if U else ""
+        N = sys.modules.get("xmoment"); b += N.section(now) if N and N.ON else ""; F = sys.modules.get("xfast"); b += F.section(now) if F and F.ON else ""; U = sys.modules.get("xpupil"); b += U.section(now) if U else ""
         if m: b += "<h2>Кто как повлиял сегодня</h2>" + tab(("Прибор", "За что отвечает", "Что сказал", "Изменил решение?"), [("Погода: биткоин и его средняя", "разрешает новые входы", f"{'выше' if m['биткоин']['рост'] else 'ниже'} на {pc(abs(m['биткоин']['px'] / m['биткоин']['sma'] - 1)).lstrip('+')}", "нет, вход разрешён" if m["биткоин"]["рост"] else "да, запретила вход" if m.get("очередь") else "нет, брать и так нечего"), ("Тренд и новый максимум", "оставляет живые монеты", f"{m['вверх']} из {m['монет']}", f"да, отсеял {m['монет'] - m['вверх']}"), *[(y["имя"], f"выбор, доверие {y['вес']:g}".replace(".", ","), heard(y), f"да, без него была бы {y['без_него']}" if y["изменил"] else "нет голоса, слушаю тенью" if not y["вес"] else "нет, выбор тот же") for y in m["приборы"]], ("Опасность: дневной размах", "размер и отмена", pc(x["s"]).lstrip("+") if x else "—", f"да, доля {100 * x['доля']:.0f}% счёта" if x else "—")]) + "<details><summary class=m>Остальные приборы проекта и почему у них нет голоса</summary>" + tab(("Прибор", "Почему молчит"), REST) + "</details>"
         q = m.get("очередь") or []
         if len(q) > 1: b += "<h2>Кто ещё в очереди</h2>" + tab(("Монета", "Балл", "Цена", "За 30 дней"), [(y["c"], str(y["балл"]).replace(".", ","), xsay.num(y["px"]), pc(y["r30"], 0)) for y in q[1:]])

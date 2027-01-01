@@ -39,6 +39,12 @@ def post(text, src, reply=None, quiet=False):
     if "*" not in mm.TG_ALLOW and src not in mm.TG_ALLOW: return None
     ok, mid, why = mm.tg_send(text[:3900], tries=2, reply=reply, quiet=quiet); return mid if ok else None
 
+def edit(mid, text, src):
+    """Дописать уже отправленное сообщение: новые входы в ту же монету не плодят новых сообщений."""
+    if "*" not in mm.TG_ALLOW and src not in mm.TG_ALLOW: return False
+    try: r = S.post(f"https://api.telegram.org/bot{mm.TG_TOKEN}/editMessageText", json={"chat_id": mm.TG_CHAT, "message_id": mid, "text": text[:3900], "disable_web_page_preview": True}, timeout=15); return r.status_code == 200 or "not modified" in r.text
+    except requests.RequestException: return False
+
 def sha(branch):
     """Номер последней записи ветки. Обычный адрес git, без ключа и без лимита в 60 запросов в час."""
     with LOCK:
