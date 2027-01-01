@@ -58,8 +58,8 @@ if not OPEN:
                 for lo, hi in (P1, P2):
                     if sel == "случайная": z = [res(*sim(sel, wea, k0, lo, hi, seed=s), k0) for s in range(25)]; q.append({k: float(np.median([x[k] for x in z])) for k in z[0]})
                     else: q.append(res(*sim(sel, wea, k0, lo, hi), k0))
-                A.append((min(q[0]["sh"], q[1]["sh"]), sel, wea, k0)); print(f"{sel}, погода {wea}, отмена {k0}:\n    2020–22 {F_(q[0])}\n    2023–24 {F_(q[1])}")
-    A.sort(reverse=True); print("\nЛУЧШИЕ по худшему из двух периодов:", [(round(a, 2),)+b for a, *b in [(x[0], x[1:]) for x in A[:10]]]); m = collections.defaultdict(list)
+                A.append((min(q[0]["sh"], q[1]["sh"]), sel, wea, k0)); None
+    A.sort(reverse=True); print("\nЛУЧШИЕ по худшему из двух периодов:", [(round(x[0], 2),)+tuple(x[1:]) for x in A[:12]]); m = collections.defaultdict(list)
     for a, s, w, k in A: m["выбор", s].append(a); m["погода", w].append(a); m["отмена", k].append(a)
     print("средний худший Шарп по каждой ручке:", {str(k): round(float(np.mean(v)), 2) for k, v in m.items()})
 # --- мысли аналитика правилами, по часам, раз в день в 00 UTC ---
