@@ -5,7 +5,7 @@ for e, z in Z.items(): c = np.log(z["H"][:, 3].astype(float)); k = np.maximum.ac
 def rk(v): g = np.isfinite(v); o = np.full(len(v), np.nan); o[g] = (rankdata(v[g])-.5)/max(g.sum(), 1); return o
 FE = {}
 for e, z in Z.items():
-    for t in range(1000, z["H"].shape[2]-130, 6):
+    for t in range(1001-(z["T0"]//3600) % 6, z["H"].shape[2]-130, 6):
         k = np.where(z["ok"][:, t] & (wof(at(DW[e], t)) == 2))[0]
         if len(k) < 12: continue
         x = snap(z, t)[k]; FE[e, t] = (k, rk(x[:, 8]), rk(x[:, 16]), rk(x[:, 13]), rk(x[:, 12]), rk(x[:, 15]))
