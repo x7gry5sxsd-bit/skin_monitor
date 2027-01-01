@@ -23,4 +23,4 @@ for tf in TFS:
                 # что дают по отдельности
                 one = (lambda a, st: 100*np.nanmean(A0[j][:, a, a, st*4, h])) if m == "s" else (lambda a, st: np.nan); KEEP.append((tf, m, j, str(nm[p]), str(nm[q]), int(k), int(hp[h]), float(c[j][p, q, k, h]), bool(g > thr)))
                 print("  %s %s [%s] + %s [%s] %d ч: t %+.1f | %s | порознь %+.2f и %+.2f | %s" % ("*" if g > thr else " ", str(nm[p])[:40], ST[k//3], str(nm[q])[:40], ST[k % 3], hp[h], c[j][p, q, k, h], " ".join("%+.2f" % (100*v) if np.isfinite(v) else "—" for v in y), one(p, k//3), one(q, k % 3), ty))
-json.dump(KEEP, open("give/pairs.json", "w"), ensure_ascii=False); print("конец")
+os.makedirs("give", exist_ok=True); json.dump(KEEP, open("give/pairs.json", "w"), ensure_ascii=False); print("конец")

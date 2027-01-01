@@ -14,7 +14,7 @@ def loadtf(tf, sh):
     return nm, [str(x) for x in P["new"]["kind"]], [int(h) for h in P["new"]["HZ"]], T, A, P["new"]["fam"], P["new"]["bad"]
 def comb(T): n = np.isfinite(T).sum(-1); return np.nansum(T, -1)/np.sqrt(np.maximum(n, 1)), np.where(n >= 4, (np.nansum(np.sign(T), -1) == np.sign(np.nansum(T, -1))*n) & (n >= 4), False)
 if __name__ == "__main__":
-    tot = 0; G = []; PL = collections.defaultdict(list); LAB = lambda h: [f"{x} ч" for x in h]+["люди: покупки 24 ч", "люди: толпа 24 ч", "люди: позиции 24 ч"]
+    os.makedirs("give", exist_ok=True); tot = 0; G = []; PL = collections.defaultdict(list); LAB = lambda h: [f"{x} ч" for x in h]+["люди: покупки 24 ч", "люди: толпа 24 ч", "люди: позиции 24 ч"]
     for tf in (1, 4, 24):
         nm, kind, hz, T, A, fam, bad = loadtf(tf, 0); C, S = comb(T); lb = LAB(hz); np.savez(f"give/real_{tf}.npz", nm=nm, kind=kind, T=T, A=A, C=C, S=S, lb=lb)
         print(f"\n=== СВЕЧА {tf} ч: выходов {len(nm)}, из них свечных моделей {sum(k == 'событие' for k in kind)} ===")

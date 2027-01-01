@@ -35,4 +35,4 @@ Z = load(("new",)); z = Z["new"]; D = worlds(z)[0]; d = D[:, -1]; wd = {str(n).r
 print("повторяются ли удачи:"); rep(hum, "все"); [rep(hum & (wc == x), x) for x in WN]
 for x in WN+("?",): g = hum & (wc == x); print("   %s: эпизодов %d, в плюсе %.0f%%, после комиссий %+.2f%% на сделку, держат %.1f ч, лонгов %.0f%%" % (x, g.sum(), 100*np.mean(R[g] > 0) if g.any() else 0, 100*np.clip(net[g], -1, 1).mean() if g.any() else 0, np.median(H[g]) if g.any() else 0, 100*np.mean(E[g, 3] > 0) if g.any() else 0))
 g = hum & (E[:, 11] == 1); g2 = hum & (E[:, 11] == 0); print("вошли по рынку %+.3f%%, вошли заявкой %+.3f%% (после комиссий, n %d / %d)" % (100*net[g].mean(), 100*net[g2].mean(), g.sum(), g2.sum()))
-json.dump([[x[0], x[1], int(x[3]), int(x[2]), x[4], round(x[5], 5), round(x[11], 6), round(x[6], 3), x[7], x[8], x[9]] for x in EP], gzip.open("give/ep.json.gz", "wt")); print("конец")
+os.makedirs("give", exist_ok=True); json.dump([[x[0], x[1], int(x[3]), int(x[2]), x[4], round(x[5], 5), round(x[11], 6), round(x[6], 3), x[7], x[8], x[9]] for x in EP], gzip.open("give/ep.json.gz", "wt")); print("конец")
