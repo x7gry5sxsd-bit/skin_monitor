@@ -1,0 +1,19 @@
+# «Решение» на бумаге по расписанию: раз в час берёт код из ветки claude/decide-live и делает один проход. Без ключей биржи и без сделок.
+# Пока жива цепочка в той ветке, сразу выходит: двух записей не бывает. Когда цепочка кончится (начало февраля), продолжает с того же места.
+# Думающий аналитик выключен. Включает только владелец: секрет ANTHROPIC_API_KEY и переменная DECIDE_AI=1 в настройках репозитория.
+name: decide
+on:
+  schedule: [{cron: "17 * * * *"}]
+  workflow_dispatch:
+permissions: {contents: write}
+concurrency: {group: decide-hourly, cancel-in-progress: false}
+jobs:
+  once:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - run: pip install -q requests numpy && python -u service/decide.py once
+        env:
+          DECIDE_AI: ${{ vars.DECIDE_AI }}
+          ANTHROPIC_API_KEY: ${{ vars.DECIDE_AI == '1' && secrets.ANTHROPIC_API_KEY || '' }}
