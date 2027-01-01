@@ -1,6 +1,6 @@
 """Сводка связей: золото на настоящих и перемешанных"""
 from two_lib import *
-fetch(int(sys.argv[1]), "scan-*", "pr"); TFS = [int(x) for x in sys.argv[2].split(",")]; SHS = (0, 1, 2); ST = ("низ", "середина", "верх"); KEEP = []
+fetch(int(sys.argv[1]), "scan-*", "pr"); TFS = [int(x) for x in sys.argv[2].split(",")]; SHS = (0, -1, -2); ST = ("низ", "середина", "верх"); KEEP = []
 def ld(tf, sh, m):
     T, A = [], []
     for e in ("y22", "old", "new"): z = np.load(glob.glob(f"pr/**/pair_{e}_{tf}_{sh}.npz", recursive=True)[0]); T.append(z["T_"+m].astype(np.float32)); A.append(z["A_"+m]); nm, hp, nr = z["NM"], z["HP"], int(z["nr"])
