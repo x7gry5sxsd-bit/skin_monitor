@@ -1,0 +1,7 @@
+2020 клеток 281
+2021 клеток 841
+Traceback (most recent call last):
+  File "/home/runner/work/skin_monitor/skin_monitor/step2/consts.py", line 62, in <module>
+    e = int(np.nanargmax(px[i, t-48:t+48])) if np.isfinite(px[i, t-48:t+48]).any() else 0; v = float(px[i, t-48+e]); p10 = 10**math.floor(math.log10(v)); f = (v/p10*2) % 1; T.append(f > .94 or f < .02)
+                                                                                                                               ^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: cannot convert float NaN to integer
