@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "/home/runner/work/skin_monitor/skin_monitor/step2/cry.py", line 24, in <module>
+    g = (W == 0) & np.isfinite(R[i]); k = g.sum(0); P["br", s, per].append(np.where(k >= 5, (f(R[i]) & g).sum(0)/np.maximum(k, 1), np.nan)); bt = R[i][nm.index("BTC")]; P["bt", s, per].append(np.where(np.isfinite(bt), f(bt)*1., np.nan))
+        ~~~~~~~~~^~~~~~~~~~~~~~~~~~~
+ValueError: operands could not be broadcast together with shapes (160,35040) (3,35040) 
