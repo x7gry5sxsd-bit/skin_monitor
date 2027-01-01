@@ -28,6 +28,11 @@ class Decide(unittest.TestCase):
         e = G(выход=3., итог=.45, R=3., конец=T + 9 * 86400, почему_вышли="причина умерла: рост закончился"); [s.M.step(D([], [e], t=T + 9 * 86400 + k), T + 9 * 86400 + k, s.post) for k in (0, 600)]; x = [o for o in s.out if "вышли" in o[0]]; s.assertEqual(len(x), 1); s.assertEqual(x[0][1], 1); s.assertIn("+45,0%", x[0][0]); s.assertIn("9 дн", x[0][0])
     def test_weather_once(s): [s.M.step(D(m=Y(False, False)), T + k, s.post) for k in (0, 600)]; s.assertEqual(len(s.out), 1); s.assertIn("Стоим в стороне", s.out[0][0]); s.M.step(D(t=T + 86400), T + 86400, s.post); s.assertTrue(any("можно входить" in o[0] for o in s.out))
     def test_day_limit(s): s.M.step(D([G(f"C{i}") for i in range(5)]), T, s.post); s.assertEqual(len(s.out), 3)
+    def test_pupil_section(s):
+        sys.modules["xpupil"] = types.SimpleNamespace(section=lambda now: "<h2>Ученик</h2>")
+        try: s.M.step(D(), T, s.post); x = s.get("/decide"); s.assertLess(x.index("Ученик"), x.index("Кто как повлиял"))
+        finally: sys.modules.pop("xpupil")
+        s.M.L["n"] = {}; [s.assertTrue(s.M.say("а", None, T, s.post)) for _ in range(3)]; s.assertIsNone(s.M.say("а", None, T, s.post)); s.assertEqual(s.M.left(T), 0)
     def test_week(s): s.M.L["w"] = True; t = T + 86400 + 8 * 3600; [s.M.step(D(t=t + k), t + k, s.post) for k in (0, 600)]; s.assertEqual(len(s.out), 1); s.assertIn("итог недели", s.out[0][0])
     def test_old_entry_silent(s): s.M.L["w"] = True; s.M.step(D([G(t=T - 86400)]), T, s.post); s.assertEqual(s.out, [])
     def test_stale_silent(s): s.M.step(D([G()], t=T - 9000), T, s.post); s.assertEqual(s.out, []); s.assertIn("молчит", s.M.status(T))
