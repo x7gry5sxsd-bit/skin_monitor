@@ -1,27 +1,7 @@
-ta_sig.py y22 4 0
-ta_sig.py y22 24 0
-ta_sig.py y22 1 0
-ta_sig.py old 4 0
-ta_sig.py old 24 0
-ta_sig.py old 1 0
-ta_sig.py new 4 0
-ta_sig.py new 24 0
-ta_sig.py new 1 0
-ta_sig.py y22 4 1
-ta_sig.py y22 24 1
-ta_sig.py y22 1 1
-ta_sig.py old 4 1
-ta_sig.py old 24 1
-ta_sig.py old 1 1
-ta_sig.py new 4 1
-ta_sig.py new 24 1
-ta_sig.py new 1 1
-ta_sig.py y22 4 2
-ta_sig.py y22 24 2
-ta_sig.py y22 1 2
-ta_sig.py old 4 2
-ta_sig.py old 24 2
-ta_sig.py old 1 2
-ta_sig.py new 4 2
-ta_sig.py new 24 2
-ta_sig.py new 1 2
+m15_get.py 2022
+m15_get.py 2023
+m15_get.py 2024
+m15_get.py 2025
+m15_get.py 2026
+m15_get.py 2020
+m15_get.py 2021
