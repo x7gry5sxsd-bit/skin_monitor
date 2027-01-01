@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      - run: pip install -q requests numpy scipy numba scikit-learn
+      - run: pip install -q requests numpy scipy numba scikit-learn matplotlib
       - id: p
         run: echo "j=$(cut -d' ' -f1 step2/DECIDE)" >> "$GITHUB_OUTPUT"
       - run: J=${{ steps.p.outputs.j }}; mkdir -p step2/out/$J give; set -o pipefail; python -u step2/$J.py $(cut -d' ' -f2- -s step2/DECIDE) 2>&1 | tail -c 300000 | tee step2/out/$J/log.txt
