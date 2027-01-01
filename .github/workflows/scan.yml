@@ -1,0 +1,30 @@
+# Каталог индикаторов: один и тот же скрипт с разными наборами (эпоха, срок свечи, перемешано или нет). Открытые архивы, без ключей и сделок.
+name: scan
+on:
+  push:
+    branches: [claude/step2-causes]
+    paths: ["step2/SCAN"]
+permissions: {contents: read, actions: read}
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: {m: "${{ steps.a.outputs.m }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - id: a
+        run: echo "m=$(python3 -c "import json;print(json.dumps([l.strip() for l in open('step2/SCAN') if l.strip()]))")" >> "$GITHUB_OUTPUT"
+  go:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy: {fail-fast: false, max-parallel: 8, matrix: {a: "${{ fromJson(needs.plan.outputs.m) }}"}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests numpy scipy numba scikit-learn pandas
+      - run: python -u step2/${{ matrix.a }}
+        env: {GH_TOKEN: "${{ github.token }}"}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "scan-${{ strategy.job-index }}", path: give/*, retention-days: 60, if-no-files-found: ignore}
