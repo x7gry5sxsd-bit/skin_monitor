@@ -1,0 +1,1207 @@
+# «Решение» на бумаге. Только ветка claude/decide-live. Без ключей и сделок, открытые данные Gate. Цепочка частей (мост, пока в main нет decide.yml по расписанию)
+name: decide-live
+on:
+  push:
+    branches: [claude/decide-live]
+    paths: ["RUN"]
+permissions: {contents: write}
+concurrency: {group: decide-live, cancel-in-progress: true}
+jobs:
+  p1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p2:
+    needs: p1
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p3:
+    needs: p2
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p4:
+    needs: p3
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p5:
+    needs: p4
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p6:
+    needs: p5
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p7:
+    needs: p6
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p8:
+    needs: p7
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p9:
+    needs: p8
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p10:
+    needs: p9
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p11:
+    needs: p10
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p12:
+    needs: p11
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p13:
+    needs: p12
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p14:
+    needs: p13
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p15:
+    needs: p14
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p16:
+    needs: p15
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p17:
+    needs: p16
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p18:
+    needs: p17
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p19:
+    needs: p18
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p20:
+    needs: p19
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p21:
+    needs: p20
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p22:
+    needs: p21
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p23:
+    needs: p22
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p24:
+    needs: p23
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p25:
+    needs: p24
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p26:
+    needs: p25
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p27:
+    needs: p26
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p28:
+    needs: p27
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p29:
+    needs: p28
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p30:
+    needs: p29
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p31:
+    needs: p30
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p32:
+    needs: p31
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p33:
+    needs: p32
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p34:
+    needs: p33
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p35:
+    needs: p34
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p36:
+    needs: p35
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p37:
+    needs: p36
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p38:
+    needs: p37
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p39:
+    needs: p38
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p40:
+    needs: p39
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p41:
+    needs: p40
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p42:
+    needs: p41
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p43:
+    needs: p42
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p44:
+    needs: p43
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p45:
+    needs: p44
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p46:
+    needs: p45
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p47:
+    needs: p46
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p48:
+    needs: p47
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p49:
+    needs: p48
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p50:
+    needs: p49
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p51:
+    needs: p50
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p52:
+    needs: p51
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p53:
+    needs: p52
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p54:
+    needs: p53
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p55:
+    needs: p54
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p56:
+    needs: p55
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p57:
+    needs: p56
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p58:
+    needs: p57
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p59:
+    needs: p58
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p60:
+    needs: p59
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p61:
+    needs: p60
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p62:
+    needs: p61
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p63:
+    needs: p62
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p64:
+    needs: p63
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p65:
+    needs: p64
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p66:
+    needs: p65
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p67:
+    needs: p66
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p68:
+    needs: p67
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p69:
+    needs: p68
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p70:
+    needs: p69
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p71:
+    needs: p70
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p72:
+    needs: p71
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p73:
+    needs: p72
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p74:
+    needs: p73
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p75:
+    needs: p74
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p76:
+    needs: p75
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p77:
+    needs: p76
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p78:
+    needs: p77
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p79:
+    needs: p78
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p80:
+    needs: p79
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p81:
+    needs: p80
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p82:
+    needs: p81
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p83:
+    needs: p82
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p84:
+    needs: p83
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p85:
+    needs: p84
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p86:
+    needs: p85
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p87:
+    needs: p86
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p88:
+    needs: p87
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p89:
+    needs: p88
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p90:
+    needs: p89
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p91:
+    needs: p90
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p92:
+    needs: p91
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p93:
+    needs: p92
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p94:
+    needs: p93
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p95:
+    needs: p94
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p96:
+    needs: p95
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p97:
+    needs: p96
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p98:
+    needs: p97
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p99:
+    needs: p98
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p100:
+    needs: p99
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p101:
+    needs: p100
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p102:
+    needs: p101
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p103:
+    needs: p102
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p104:
+    needs: p103
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p105:
+    needs: p104
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p106:
+    needs: p105
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p107:
+    needs: p106
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p108:
+    needs: p107
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p109:
+    needs: p108
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p110:
+    needs: p109
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p111:
+    needs: p110
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p112:
+    needs: p111
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p113:
+    needs: p112
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p114:
+    needs: p113
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p115:
+    needs: p114
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p116:
+    needs: p115
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p117:
+    needs: p116
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p118:
+    needs: p117
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p119:
+    needs: p118
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p120:
+    needs: p119
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p121:
+    needs: p120
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p122:
+    needs: p121
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p123:
+    needs: p122
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p124:
+    needs: p123
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p125:
+    needs: p124
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p126:
+    needs: p125
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p127:
+    needs: p126
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p128:
+    needs: p127
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p129:
+    needs: p128
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p130:
+    needs: p129
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p131:
+    needs: p130
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p132:
+    needs: p131
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p133:
+    needs: p132
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p134:
+    needs: p133
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p135:
+    needs: p134
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p136:
+    needs: p135
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p137:
+    needs: p136
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p138:
+    needs: p137
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p139:
+    needs: p138
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p140:
+    needs: p139
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p141:
+    needs: p140
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p142:
+    needs: p141
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p143:
+    needs: p142
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p144:
+    needs: p143
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p145:
+    needs: p144
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p146:
+    needs: p145
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p147:
+    needs: p146
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p148:
+    needs: p147
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p149:
+    needs: p148
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
+  p150:
+    needs: p149
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - {uses: actions/checkout@v4, with: {ref: claude/decide-live, fetch-depth: 1}}
+      - {run: "pip install -q requests numpy && python -u service/decide.py loop"}
