@@ -1,0 +1,2 @@
+# Живой мозг «Сейчас в моменте»
+Открытые данные Gate, без ключей и сделок. Правила: `PREREG_LIVE.md`. Код: `service/moment.py` (служба), `service/mcore.py` (волны и изменения), `service/brain.json` (старт с истории), `test_moment.py` (тесты без сети). Свежая запись: ветка `claude/moment-state`, файл `moment.json`. Журнал исходов: `log/`. Работает цепочкой задач GitHub Actions около 36 суток; запуск — изменение файла `RUN`.
