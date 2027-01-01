@@ -3,6 +3,8 @@ import inspect, subprocess, sys, warnings; warnings.simplefilter("ignore")
 if "--noinst" not in sys.argv: subprocess.run([sys.executable, "-m", "pip", "install", "-q", "TA-Lib", "pandas-ta-classic", "finta", "pandas"], check=True)
 import numpy as np, math, pandas as pd, talib
 from talib import abstract
+ONLY = None                                                                            # если задано — считать только эти функции
+need = lambda p: ONLY is None or any(n == p or n.startswith(p+".") for n in ONLY)
 SKIP = {"Math Operators", "Math Transform"}; NOFN = {"MAVP": "нужен ряд периодов", "ACCBANDS": ""}
 PTA = "bias brar cfo inertia lrsi pgo po psl qqe rsx rvgi slope td_seq trixh vwmacd squeeze_pro fwma hilo hwma jma pwma rainbow sinwma swma ttm_trend decreasing increasing decay pmax amat aberration hvol hwc pdist thermo entropy zscore tos_stdevall mad stderr quantile aobv eom pvol pvr vfi vosc wad cdl_z cdl_inside ebsw dsp msw smc_sweep dpo ichimoku long_run short_run mmar".split()
 FIN = "APZ BASP CFI DYMI EBBP EVSTC EVWMA EV_MACD FVE IFT_RSI MOBO MSD PZO SWI TMF VAMA VBM VZO WOBV WTO".split()
@@ -18,14 +20,14 @@ def raw(o, h, l, c, v, tb, cdl=True):
     for g, F in talib.get_function_groups().items():
         if g in SKIP: continue
         for fn in F:
-            if fn in ("MAVP",) or (g == "Pattern Recognition") != (cdl == 2) and cdl != 1 and (g == "Pattern Recognition"): continue
+            if not need(fn) or fn in ("MAVP",) or (g == "Pattern Recognition") != (cdl == 2) and cdl != 1 and (g == "Pattern Recognition"): continue
             try:
                 a = abstract.Function(fn); x = a(I); x = [x] if isinstance(x, np.ndarray) else x
                 for n, y in zip(a.output_names, x): O[f"{fn}" if len(x) == 1 else f"{fn}.{n}"] = np.asarray(y, float)
             except Exception as e: BAD[fn] = repr(e)[:80]
     df = pd.DataFrame(I); df.index = pd.date_range("2020-01-01", periods=len(c), freq="h")
     import pandas_ta_classic as p, finta
-    for fn in PTA:
+    for fn in (f for f in PTA if need("pta "+f)):
         try:
             f = getattr(p, fn); n = list(inspect.signature(inspect.unwrap(f)).parameters); kw = {k: df[k] for k in ("open", "high", "low", "close", "volume") if k in n or k+"_" in n}; kw = {(k+"_" if k+"_" in n else k): x for k, x in kw.items()}; x = f(**kw)
             if isinstance(x, tuple): x = x[0]
@@ -33,7 +35,7 @@ def raw(o, h, l, c, v, tb, cdl=True):
             x = x.to_frame() if isinstance(x, pd.Series) else x
             for k in x.columns: O[f"pta {fn}"+("" if len(x.columns) == 1 else f".{k}")] = np.asarray(pd.to_numeric(x[k], errors="coerce"), float)
         except Exception as e: BAD["pta "+fn] = repr(e)[:80]
-    for fn in FIN:
+    for fn in (f for f in FIN if need("finta "+f)):
         try:
             x = getattr(finta.TA, fn)(df); x = x.to_frame() if isinstance(x, pd.Series) else x
             for k in x.columns: O[f"finta {fn}"+("" if len(x.columns) == 1 else f".{k}")] = np.asarray(x[k], float)
