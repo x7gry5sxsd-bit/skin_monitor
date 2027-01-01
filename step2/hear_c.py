@@ -29,7 +29,7 @@ if __name__ == "__main__":
         a = []; T = np.arange(800, N-80, 72)
         for t in T:
             g = np.where(ok[:, t] & np.isfinite(c[:, t+72]))[0]; R = r[g, t+1:t+73]; f = R.sum(1); m = CM[t+72]-CM[t]; x = R-mkh[t+1:t+73]; j = np.nanargmax(np.abs(np.nan_to_num(x)), 1); a.append(np.column_stack([f, np.full(len(g), m), x[np.arange(len(g)), j]]))
-        a = np.concatenate(a); a = a[np.isfinite(a).all(1)]; f, m, j = a.T; print(f"\nГ0 {e}: разброс финалов за 72 ч: общий рынок {100*np.cov(f, m)[0, 1]/f.var():.0f}%, один самый сильный час {100*np.cov(f, j)[0, 1]/f.var():.0f}%, остальные 71 час {100*np.cov(f, f-m-j)[0, 1]/f.var():.0f}%")
+        a = np.concatenate(a); a = a[np.isfinite(a).all(1)]; f, m, j = a.T; print(f"   общих среди всех сдач лонгов: {100*sum(ev[-1][:, t].sum() for t in range(N) if n[t] >= 40 and ev[-1][:, t].sum()/n[t] > .15)/max(ev[-1].sum(), 1):.0f}%"); print(f"\nГ0 {e}: разброс финалов за 72 ч: общий рынок {100*np.cov(f, m)[0, 1]/f.var():.0f}%, один самый сильный час {100*np.cov(f, j)[0, 1]/f.var():.0f}%, остальные 71 час {100*np.cov(f, f-m-j)[0, 1]/f.var():.0f}%")
         # Г1
         lone = {d: np.where(sh[d] < .02, ev[d].sum(0), 0) for d in ev}; cl = {d: np.concatenate([[0], np.cumsum(lone[d])]) for d in ev}; gen = (sh[-1] > .15) & (n >= 40); cg = np.concatenate([[0], np.cumsum(gen)]); D = []
         for t in range(823, N-80, 24):
