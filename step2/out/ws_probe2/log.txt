@@ -1,0 +1,13 @@
+монет от 1 млн 120
+часы: сдвиг 0.208 с, круг 558 мс
+futures.book_ticker {"t": 1798812106839, "u": 145619380775, "s": "BTC_USDT", "b": "49534.6", "B": 142460, "a": "49534.7", "A": 36242}
+futures.trades {"id": 14035108, "size": 4, "create_time": 1798812106, "create_time_ms": 1798812106864, "price": "0.002641", "contract": "US_USDT"}
+futures.order_book {"t": 1798812106939, "id": 3243811927, "contract": "BLESS_USDT", "asks": [{"p": "0.010197", "s": 151}, {"p": "0.010198", "s": 40}, {"p": "0.0102", "s": 32}, {"p": "0.010201", "s": 898}, {"p": "0.010202", "s": 31}, {"p": "0.010204", "s": 1}, {"p": "0.010206", "s": 195}, {"p": "0.010209", "s": 376}, {"p": "0.01021", "s": 1}, {"p": "0.010211", "s": 49}, {"p": "0.010219", "s": 11}, {"p": "0.01022", "s": 50}, {"p": "0.010221", "s": 297}, {"p": "0.010227", "s": 4917}, {"p": "0.010228", "s": 297}, {"p": "0.01023", "s": 49}, {"p": "0.010236", "s": 297}, {"p": "0.01024", "s": 1}, {"p": "0.010241", "s": 49}, {"p": "0.010244", "s": 4866}], "bids": [{"p": "0.01019", "s": 73}, {"p": "0.010186", "s": 407}
+futures.tickers {"contract": "XAU_USDT", "last": "3584.76", "change_percentage": "0.1455", "total_size": "591006174", "volume_24h": "240449051", "volume_24h_base": "24044.9051", "volume_24h_quote": "86195214", "volume_24h_settle": "86195214", "mark_price": "3584.76", "funding_rate": "0", "funding_rate_indicative": "0", "funding_interval": 14400, "funding_offset": 0, "funding_next_apply": 1798819200, "index_price": "3584.04", "quanto_base_rate": "", "low_24h": "3572.21", "high_24h": "3600.82", "price_type": "last", "change_from": "24h", "change_price": "5.21", "t": 1798812106948}
+futures.contract_stats {"time": 1798811940, "contract": "BICO_USDT", "mark_price": 0, "lsr_taker": 2.540461831611205, "lsr_account": 1.025706940874036, "long_liq_size": 0, "long_liq_amount": 0, "long_liq_usd": 0, "short_liq_size": 0, "short_liq_amount": 0, "short_liq_usd": 0, "open_interest": 373709588, "open_interest_usd": 346428.788076, "top_lsr_account": 0.3584905660377358, "top_lsr_size": 0.9612263261174256}
+futures.public_liquidates {"contract": "HOME_USDT", "price": "0.008915", "time": 1798812163402, "size": -30}
+сообщений за 4 минуты {'futures.book_ticker': 116302, 'futures.trades': 20428, 'futures.order_book': 27088, 'futures.tickers': 6778, 'futures.contract_stats': 47, 'futures.public_liquidates': 41}
+futures.book_ticker задержка до нас: медиана 0.279 с, 90% 0.285 с, 99% 0.289 с, n 116302
+futures.trades задержка до нас: медиана 0.279 с, 90% 0.312 с, 99% 0.402 с, n 20428
+позиции в тикере меняются: монет 120 промежуток медиана 2.0 с
+конец
