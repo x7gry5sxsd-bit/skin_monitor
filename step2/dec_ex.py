@@ -5,7 +5,7 @@ NW = json.loads(gzip.decompress(np.load(glob.glob("data/**/news.npz", recursive=
 def nt(s):
     try: return ts(int(s[:4]), int(s[5:7]), int(s[8:10]), int(s[11:13] or 0) if len(s) > 12 and s[11:13].isdigit() else 23)
     except Exception: return 0
-NT = np.array([nt(x[0]) for x in NW]); o = np.argsort(NT); NW = [NW[i] for i in o]; NT = NT[o]; print("заголовков", len(NW))
+NW = [x for x in NW if x[1] != "cointelegraph" and not (x[1] == "theblock" and x[0][:4] == "2026") and len(x[2]) > 15]; NT = np.array([nt(x[0]) for x in NW]); o = np.argsort(NT); NW = [NW[i] for i in o]; NT = NT[o]; print("заголовков", len(NW))
 ENG = {"near", "optimism", "harmony", "gas", "mask", "blur", "stacks", "flow", "celo", "ontology", "sushi", "waves", "compound", "maker", "curve", "synthetix", "render", "the", "vine", "act", "people", "cat", "turbo", "slerf", "portal", "pixel", "ace", "beam", "jup", "omni", "super", "hook", "magic", "high", "id", "edu", "key", "combo", "amb", "ark", "ray", "safe", "move", "me", "trump", "fun", "home", "sign", "open", "barter", "arc", "red", "form", "bless", "river", "clo", "power", "giggle", "zest"}
 def names(c):
     b = c.lstrip("0123456789") if c[:4] in ("1000", "1000") else c; x = CG.get(b) or {}; i = (x.get("id") or "").lower(); tk = b.lower(); return i, tk
