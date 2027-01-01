@@ -6,7 +6,7 @@ import numpy as np, requests
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 G = "https://api.gateio.ws/api/v4/futures/usdt"; S = requests.Session(); S.headers["User-Agent"] = "skin_monitor paper research"; S.mount("https://", requests.adapters.HTTPAdapter(pool_connections=16, pool_maxsize=16))
 BR, ST, DAY = "claude/decide-live", "claude/decide-state", 86400; START, END = 1798763400, 1809129600          # 01.01.2027 … решение о счёте 01.05.2027
-RISK, SLOTS, CAP, K, COST, VMIN, AGE = .01, 5, .5, 3., .002, 5e6, 60; SKIP = {"USDC", "FDUSD", "USDE", "USD1", "DAI", "TUSD", "EUR", "GBP", "PAXG", "XAUT", "XAU", "XAG", "BTCDOM", "ALL", "DEFI"}; NOTE = {}
+RISK, SLOTS, CAP, K, COST, VMIN, AGE = .01, 5, .5, 3., .002, 1e6, 60; VER = 2; SKIP = {"USDC", "FDUSD", "USDE", "USD1", "DAI", "TUSD", "EUR", "GBP", "PAXG", "XAUT", "XAU", "XAG", "BTCDOM", "ALL", "DEFI"}; NOTE = {}
 # прибор: знак (куда помогает вверх), вес на старте, имя. Вес 0 — на истории не помог, слушаем тенью
 INS = {"сила": (1, 1., "Сила: рост за 30 дней среди всех"), "спокойствие": (-1, 1., "Спокойствие: дневной размах меньше, чем у других"), "фандинг": (-1, 1., "Фандинг: за рост платят меньше других"), "покупки": (1, 1., "Покупки: берут по рынку чаще других"),
        "приток 7д": (1, 0., "Приток людей за неделю"), "приток 1д": (1, 0., "Приток людей за сутки"), "толпа": (-1, 0., "Толпа стоит в лонге"), "сдвиг толпы": (-1, 0., "Толпа переходит в лонг")}
@@ -91,7 +91,7 @@ def watch(L, now, last):
 def openg(x, s, now, px, T): return dict(id=f"{x['c']}-{T//DAY}-{'u' if s > 0 else 'd'}", c=x["c"], s=s, t=int(now), px=px, m=round(x["s"], 5), стоп=px*(1-s*K*x["s"]), rk=x["rk"], сейчас=px, фанд=0.)
 def settle(Z, nm, g):
     a = Z["счета"][nm]; a["$"] *= 1+g["доля"]*g["итог"]; a["сделок"] += 1; a["плюс"] += g["R"] > 0; a["R"] = round(a["R"]+g["R"], 3); a["пик"] = max(a["пик"], a["$"]); a["просадка"] = round(min(a["просадка"], a["$"]/a["пик"]-1), 4)
-def fresh(): return dict(t=0, начало=START, решение=END, день=0, счета={k: {"$": 100., "сделок": 0, "плюс": 0, "R": 0., "пик": 100., "просадка": 0.} for k in ("решение", "случайная монета")}, btc0=None, открытые=[], закрытые=[], случайные=[], тени=[], тени_закрыты=[], веса={k: v[1] for k, v in INS.items()}, вопросы=[], дни=[], утро=None)
+def fresh(): return dict(версия=VER, t=0, начало=START, решение=END, день=0, счета={k: {"$": 100., "сделок": 0, "плюс": 0, "R": 0., "пик": 100., "просадка": 0.} for k in ("решение", "случайная монета")}, btc0=None, открытые=[], закрытые=[], случайные=[], тени=[], тени_закрыты=[], веса={k: v[1] for k, v in INS.items()}, вопросы=[], дни=[], утро=None)
 def tick(Z, now, log):
     """проверка стопов"""
     last = Z["t"] or now-600; L = Z["открытые"]+Z["случайные"]+Z["тени"]+Z.get("аналитика", [])
@@ -111,7 +111,7 @@ def sweep(Z, log):
 def morning(Z, now, log, ai=None):
     T = int(now//DAY)*DAY; C = {x["name"][:-5]: x for x in js("contracts", 4) or [] if x["name"].endswith("_USDT") and not x.get("contract_type") and not x.get("in_delisting") and x.get("status") == "trading"}; V = {x["contract"][:-5]: (f(x.get("volume_24h_quote")), f(x.get("last"))) for x in js("tickers", 4) or []}
     if len(C) < 100 or len(V) < 100: raise RuntimeError("Gate не отдал список монет")
-    hold = {g["c"] for g in Z["открытые"]+Z["случайные"]+Z["тени"]}; L = [c for c in C if c not in SKIP and (V.get(c, (0, 0))[0] >= .15*VMIN or c in hold)]; D = dict(zip(L, pmap(lambda c: days(c, T), L))); P = [x for x in (look(c, D[c], T) for c in L) if x]; on = {c: (float(np.mean(A[-50:, 4])), A[-1, 4], math.log(A[-1, 4]/A[-31, 4])) for c, A in D.items() if len(A) >= 51 and A[-1, 0] == T-DAY}
+    hold = {g["c"] for g in Z["открытые"]+Z["случайные"]+Z["тени"]}; L = [c for c in C if c not in SKIP and (V.get(c, (0, 0))[0] >= .3*VMIN or c in hold)]; D = dict(zip(L, pmap(lambda c: days(c, T), L))); P = [x for x in (look(c, D[c], T) for c in L) if x]; on = {c: (float(np.mean(A[-50:, 4])), A[-1, 4], math.log(A[-1, 4]/A[-31, 4])) for c, A in D.items() if len(A) >= 51 and A[-1, 0] == T-DAY}
     b = next((x for x in P if x["c"] == "BTC"), None)
     if b is None: raise RuntimeError("нет дневных свечей биткоина")
     pmap(lambda x: more(x, T), P); ranks(P); W = Z["веса"]; wea = b["px"] > b["sma"]; br = float(np.mean([x["px"] > x["sma"] for x in P]))
@@ -147,7 +147,7 @@ def mark(Z):
 def sh(c): return subprocess.run(c, shell=True, capture_output=True, text=True)
 def read():
     sh(f"git fetch -q --depth 1 origin {ST}"); r = sh("git show FETCH_HEAD:decide.json")
-    try: Z = json.loads(r.stdout); return {**fresh(), **Z}
+    try: Z = json.loads(r.stdout); return {**fresh(), "версия": 1, **Z}
     except Exception: return None
 def write(Z, log):
     Z["сбои"] = dict(NOTE); raw = json.dumps(Z, ensure_ascii=False); sh("rm -rf /tmp/st; mkdir -p /tmp/st"); open("/tmp/st/decide.json", "w", encoding="utf-8").write(raw); tree = sh("GIT_INDEX_FILE=/tmp/st/ix git update-index --add --cacheinfo 100644,$(git hash-object -w /tmp/st/decide.json),decide.json && GIT_INDEX_FILE=/tmp/st/ix git write-tree").stdout.strip(); c = sh(f"git commit-tree {tree} -m 'решение: запись'").stdout.strip()
@@ -177,6 +177,7 @@ def main():
     if Z is None:
         if sh(f"git ls-remote --heads origin {ST}").stdout.strip(): print("запись есть, но не читается: не трогаю"); sys.exit(1)
         Z = fresh()
+    if Z.get("версия") != VER and not Z["открытые"] and not Z["закрытые"]: Z = fresh(); print("правила уточнены до первой сделки, начинаю заново", flush=True)
     if mode == "once":
         if time.time()-Z["t"] < 2400: print("цепочка жива, запись свежая"); return
         return step(Z)
