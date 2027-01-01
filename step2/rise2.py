@@ -47,4 +47,30 @@ for w in (2, 1, 0, None):
     L = WN[w] if w is not None else "все"; print("\n"+L.upper()+", шорт через 15 минут на 24 часа"); [show(pick(w, q), f"час начат в :{15*q:02d}") for q in range(4)]; show(pick(w), "любая четверть, первый случай")
     if w == 1 or w == 0: show(pick(w, buy=(.5001, 1)), "соперник: взлёт С покупателями"); continue
     show(pick(w), "вход через 60 минут", 7); show(pick(w), "держать 12 часов", 8); show(pick(w), "держать 48 часов", 9); [show(pick(w, lo=a, hi=b), f"рост за час {int(100*a)}–{int(100*b) if b < 9 else '∞'}%") for a, b in ((.06, .09), (.07, 9), (.09, .12), (.12, .2), (.2, 9))]; [show(pick(w, buy=(0, b)), f"покупок до {int(100*b)}%") for b in (.48, .52)]; [show(pick(w, half=a), f"половина монет {a+1}") for a in (0, 1)]; show(pick(w, buy=(.5001, 1)), "соперник: взлёт С покупателями"); show(pick(w), "соперник: случайная монета того же мира", 10); show(pick(w), "обратная стрелка", 6, 1); show(pick(w, ys=(2020, 2021)), "2020–2021", ys=(2020, 2021))
+
+print("\nКАРТА ВХОДОВ: вид × мир, 2022–2026")
+for lab, lo, hi in (("Частый, 6–9%", .06, .09), ("Обычный, 9–20%", .09, .2), ("Резкий, 20%+", .2, 9), ("Обычный и резкий", .09, 9), ("Все от 6%", .06, 9)):
+    for w in (None, 2, 1, 0): show(pick(w, lo=lo, hi=hi), f"{lab} | {WN[w] if w is not None else 'все'}"); E = pick(w, lo=lo, hi=hi); m = collections.Counter(time.strftime("%Y-%m", time.gmtime(e[2])) for e in E if e[0] == 2026); print("      в месяц за 2026: в среднем %.0f, от %d до %d" % (sum(m.values())/11, min(m.values() or [0]), max(m.values() or [0])))
+btc = {}
+for Y in (2020, 2021)+YS: m = np.load(glob.glob(f"m15/**/m15_{Y}.npz", recursive=True)[0]); x = m["X"][2][[str(q) for q in m["names"]].index("BTC")]; x = x[np.isfinite(x)]; btc[Y] = x[-1]/x[0]
+def eq(E, st, mx, c=6, sd=-1, seed=100.):
+    """общий счёт: доля st от счёта на вход, не больше mx открытых"""
+    ev = []; 
+    for i, e in enumerate(E): ev += [(e[2]+900, 1, i), (e[2]+900+86400, 0, i)]
+    cash = seed; op = {}; pk = seed; dd = 0; by = {}; mo = {}; n = 0
+    for t, k, i in sorted(ev):
+        if k and len(op) < mx: op[i] = cash*st; n += 1
+        elif not k and i in op: p = op.pop(i)*(sd*E[i][c]-.004); cash += p; pk = max(pk, cash); dd = min(dd, cash/pk-1); m = time.strftime("%Y-%m", time.gmtime(t)); mo[m] = mo.get(m, 0)+p/max(cash-p, 1)
+        by[time.gmtime(t).tm_year] = cash
+        if cash <= 1: break
+    return cash, dd, by, mo, n
+print("\nДЕНЬГИ: 100 $, доля на вход и не больше 10 открытых; год к году")
+for lab, lo, hi in (("Частый", .06, .09), ("Обычный", .09, .2), ("Резкий", .2, 9), ("Обычный и резкий", .09, 9), ("Все от 6%", .06, 9)):
+    for st in (.05, .1):
+        for nm_, c, sd in (("правило", 6, -1), ("случайная монета", 10, -1), ("обратная стрелка", 6, 1)):
+            if nm_ != "правило" and st == .1: continue
+            E = pick(lo=lo, hi=hi); o = []; 
+            for y in YS: q = [e for e in E if e[0] == y]; r = eq(q, st, 10, c, sd); o.append("%d: %.0f $ (просадка %.0f%%)" % (y, r[0], 100*r[1]))
+            r = eq(E, st, 10, c, sd); wm = min(r[3], key=r[3].get); print("  %-18s ставка %d%%, %-16s %s | подряд %.0f $, просадка %.0f%%, худший месяц %s %.0f%%, месяцев в минусе %d из %d" % (lab, 100*st, nm_, "; ".join(o), r[0], 100*r[1], wm, 100*r[3][wm], sum(v < 0 for v in r[3].values()), len(r[3])))
+r = eq(pick(lo=.09, ys=(2020, 2021)), .05, 10); print("  2020–2021, обычный и резкий, 5%%: %.0f $, просадка %.0f%%" % (r[0], 100*r[1])); print("  биткоин, 100 $ на год:", {y: round(100*v) for y, v in btc.items()})
 E_ = pick(2); print("\nсолисты по кварталам 2025–2026:", {k: "%+.1f%% (%d)" % (100*np.mean(v), len(v)) for k, v in sorted({q: [-e[6]-.004 for e in E_ if time.strftime("%Y", time.gmtime(e[2]))+"-%d" % ((time.gmtime(e[2]).tm_mon+2)//3) == q] for q in {time.strftime("%Y", time.gmtime(e[2]))+"-%d" % ((time.gmtime(e[2]).tm_mon+2)//3) for e in E_ if e[0] >= 2025}}.items())}); print("худшие:", ", ".join("%s %s −%d%%" % (e[1], time.strftime("%d.%m.%y", time.gmtime(e[2])), 100*e[6]) for e in sorted(E_, key=lambda e: -e[6])[:8])); print("проверок", CNT); print("конец")
