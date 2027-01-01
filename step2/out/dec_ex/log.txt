@@ -1,0 +1,564 @@
+заголовков 441996
+
+СТОЛБЦЫ: № | ход % за 1д 3д 7д 30д | от максимума 30д %, от минимума 30д % | дневной размах % | к средней за 50д % | оборот суток к среднему за 30д | открытые позиции % за 1д, 7д | вошли за сутки % всех позиций | в убытке 5%+: лонги %, шорты % | толпа лонг/шорт и её сдвиг за 3д % | крупные лонг/шорт | премия б.п. | фандинг за 7д % (плюс — лонги платят) | покупки по рынку за сутки % | возраст дней (потолок данных) | место по обороту | путь за 10 дней: цена в % от нынешней
+
+### М1. Рынок: биткоин 1д +1.4 7д -7.3 30д +1, от максимума 50д -8%, к средней 50д -1% | средняя монета 1д +3.7 7д -10.7 30д +3 | выше своей средней 34% монет из 278 | взлётов ≥25% за сутки 2% | позиции по рынку 7д -3% | толпа лонг/шорт 1.22 | премия -4.2
+Новости рынка: chinas alibaba ai predicts the price of [монета] [монета] and bitcoin by the end of # · bitcoin drops below # as supreme court delays ruling on [имя] tariffs · bitcoins fear and greed index experiences a golden cross in 30 days · [имя] makes biggest bitcoin bet 2 13 billion buy · white house pushes for crypto bill deal amid claims of potential support withdrawal · trumps tariffs play is back but prediction market fade [имя] takeover · bitcoin price prediction mastercard [монета] pivoted to crypto infrastructure can btc hit 1 million in # · [монета] minds partners with wanda exchange to launch regulated crypto gift [монета] across europe
+1| +4 -12 -16 -1 | -21 +7 | 5 | -9 | ×0.9 | +2 -1 | 21 | 44 0 | 1.33 -11 | 1.83 | -4.6 | -0.01 | 50.8 | 385 | 195 | +13 +11 +23 +19 +11 +16 +14 +13 +2 -4
+2| +14 +19 +90 +170 | -9 +192 | 15 | +118 | ×4.7 | -0 +89 | 88 | 0 20 | 1.26 -1 | 0.89 | -115.9 | -21.35 | 49.8 | 385 | 6 | -59 -61 -54 -47 -53 -44 -19 -16 -29 -12
+   о ней за 7 дней 3: ОНА heres what traders should bet on after axss 39 hike · ОНА up 14 ОНА faces decisive 2 test next · gamefi tokens ОНА sandbox defy cryptos bearish trend
+3| +2 +12 -11 -14 | -52 +36 | 28 | -8 | ×24.0 | +0 +80 | 100 | 1 50 | 1.85 -29 | 1.52 | +0.6 | +0.30 | 50.1 | 174 | 57 | +12 +13 +16 +12 +20 -4 -9 -11 -22 -2
+4| +30 +71 +88 +695 | -3 +1532 | 23 | +306 | ×1.7 | -10 -3 | 79 | 0 70 | 0.34 -33 | 0.66 | -310.9 | -30.50 | 51.2 | 96 | 3 | -63 -54 -53 -47 -46 -47 -56 -42 -34 -23
+   о ней за 7 дней 1: ОНА price eyes 100 target can bulls survive # token unlock
+5| +24 +22 +11 +39 | -20 +53 | 9 | +27 | ×21.1 | +125 +99 | 100 | 47 1 | 1.43 -44 | 1.14 | -70.3 | -1.40 | 50.6 | 264 | 97 | -25 -26 -16 -10 -19 -18 -18 -18 -21 -20
+6| -14 +26 +21 +59 | -20 +129 | 10 | +64 | ×3.1 | -3 -0 | 18 | 30 53 | 0.98 +2 | 3.04 | +32.7 | +2.01 | 49.8 | 369 | 76 | -31 -30 +0 -17 -23 -27 -29 -21 -7 +16
+7| +7 -28 -26 -92 | -93 +13 | 11 | -80 | ×0.1 | -8 -24 | 46 | 39 16 | 1.92 -12 | 1.71 | +8.9 | +0.55 | 47.7 | 70 | 75 | +50 +36 +42 +35 +29 +33 +39 +39 +4 -7
+   о ней за 7 дней 2: solo bitcoin miners ОНА odds wins # btc bounty · can ethereum price ОНА bitcoin in # experts still see upside
+8| +5 -15 -17 -13 | -25 +14 | 6 | -22 | ×1.0 | +1 -9 | 18 | 44 3 | 1.73 -30 | 2.11 | -4.5 | +0.10 | 51.5 | 124 | 23 | +16 +12 +20 +21 +17 +17 +17 +18 +0 -5
+   о ней за 7 дней 6: ОНА dex review · ОНА token slumps [имя] leads perp dex · decoding the ОНА [имя] rivalry why this is critical for ОНА
+9| +24 -22 -25 -38 | -39 +33 | 14 | -27 | ×3.9 | -2 +0 | 32 | 42 41 | 0.70 +10 | 2.62 | +2.3 | +0.50 | 47.5 | 379 | 113 | +16 +43 +21 +33 +35 +29 +24 +28 +33 -19
+10| +3 -2 -5 -67 | -68 +22 | 5 | -56 | ×0.2 | -2 -21 | 6 | 26 9 | 1.41 -1 | 5.75 | +0.0 | +0.21 | 48.3 | 254 | 206 | +5 +7 +6 +5 +1 +4 +2 +2 +5 -3
+11| +13 +7 -3 +230 | -25 +264 | 10 | +63 | ×0.4 | -7 -32 | 46 | 9 36 | 1.24 +74 | 0.76 | -104.8 | -4.98 | 51.0 | 99 | 82 | +5 +3 +3 +3 +3 +5 -5 -7 -12 -11
+12| -2 +37 +242 +453 | -24 +464 | 24 | +257 | ×2.7 | -6 +117 | 88 | 16 6 | 0.91 +54 | 1.09 | -31.9 | -13.88 | 50.3 | 385 | 9 | -74 -66 -70 -71 -72 -56 -48 -27 -7 +2
+   о ней за 7 дней 1: privacy coins [монета] [монета] and ОНА defy crypto market slump
+
+### М2. Рынок: биткоин 1д -0.1 7д +0.8 30д -7, от максимума 50д -9%, к средней 50д -2% | средняя монета 1д -1.5 7д +5.7 30д -3 | выше своей средней 50% монет из 284 | взлётов ≥25% за сутки 2% | позиции по рынку 7д +2% | толпа лонг/шорт 1.84 | премия -1.0
+Новости рынка: tethers bitcoin holdings actually up ceo debunks btc dumping claims · traders flock to this new crypto coin as [монета] struggles to break 210 resistance kr · # 09 08 kalshis 875 million [дата] volume recent funding signal rising competition with crypto native [имя] # · best altcoin picks # [монета] hyper pepenode [монета] vn · [монета] shoots past 50 as btc price eyes # market watch · [имя] 214 million bitcoin purchase now 3 2 btc · # 09 09 senate democrats crypto market structure framework # · x layer meme coin market [монета] soars past 37m heres how you couldve captured the opportunity
+1| -1 -18 -14 +188 | -34 +195 | 7 | +41 | ×0.1 | -9 -33 | 17 | 16 35 | 0.52 -26 | 1.21 | -17.1 | -6.12 | 47.8 | 133 | 97 | +12 +9 -4 +17 +10 +14 +22 +22 +8 +1
+2| +11 +10 +16 -18 | -21 +23 | 7 | -1 | ×5.5 | +46 +119 | 80 | 0 23 | 2.31 +11 | 1.41 | -54.9 | -4.76 | 48.6 | 252 | 70 | -11 -15 -15 -14 -15 -11 -10 -9 -11 -10
+3| +1 +1 +4 +11 | -2 +12 | 1 | +7 | ×0.6 | +2 +9 | 9 | 0 5 | 1.46 -10 | 1.01 | +4.9 | +0.04 | 51.2 | 252 | 17 | -3 -4 -4 -3 -4 -4 -3 -1 -1 -1
+   о ней за 7 дней 26: ОНА price breakout watch 900 · bitcoin hyper next ОНА whales bet #x gem tw · ОНА rally gains steam as key resistance turns into support
+4| +0 +5 +6 -65 | -65 +8 | 8 | -39 | ×0.3 | +8 +1 | 31 | 16 3 | 1.63 -7 | 2.20 | -1.2 | +0.03 | 48.6 | 127 | 134 | +4 +1 -3 -5 -6 -6 -5 -5 +0 -0
+5| -0 +3 -1 -1 | -9 +13 | 3 | -1 | ×0.5 | -4 +5 | 5 | 7 17 | 1.44 +14 | 0.93 | -4.7 | -0.43 | 49.4 | 252 | 32 | +2 +0 +0 +1 +1 +0 -2 -3 -1 +0
+   о ней за 7 дней 13: mapping trons ОНА path to 0 319 as bears tighten grip · ОНА price prediction ОНА [монета] overtook [монета] is [монета] and [монета] next · ОНА record new usdt addresses
+6| +416 +350 +232 +111 | -18 +437 | 31 | +124 | ×21.9 | +58 +158 | 100 | 0 47 | 1.00 -54 | 1.17 | +7.2 | +0.54 | 50.7 | 252 | 24 | -55 -56 -56 -70 -76 -77 -76 -78 -79 -81
+7| -1 +10 +10 +1 | -18 +18 | 4 | +3 | ×0.5 | +4 -13 | 24 | 0 56 | 2.45 +34 | 2.76 | -3.3 | -0.51 | 48.7 | 149 | 225 | -1 -9 -11 -9 -12 -10 -8 -9 -4 +1
+8| +2 +15 +30 +3 | -21 +36 | 12 | +8 | ×0.6 | -3 +3 | 22 | 7 58 | 1.00 +22 | 0.99 | +11.8 | +3.73 | 46.2 | 41 | 155 | +1 -6 -9 -23 -19 -9 -13 -13 -10 -2
+   о ней за 7 дней 7: [монета] [монета] rally ahead 4 in ОНА · [монета] power ОНА galaxy jump crypto multicoin behind new 1 6 billion treasury [имя] · come mining cloud mining is becoming a new way to ОНА with [монета] and [монета] with daily income up to #
+9| -1 +6 +15 -57 | -58 +36 | 10 | -23 | ×0.3 | -15 -3 | 21 | 12 37 | 2.38 +26 | 2.59 | +0.6 | +0.21 | 46.4 | 33 | 138 | +6 -6 -15 -13 -22 -24 -22 -6 -10 +1
+10| -6 +4 +106 +321 | -9 +439 | 15 | +213 | ×0.7 | -7 -43 | 47 | 8 19 | 0.61 +28 | 1.54 | -3.7 | -28.43 | 50.9 | 65 | 8 | -66 -66 -57 -52 -36 -16 -17 -3 -13 +6
+   о ней за 7 дней 10: ОНА explodes # but is a collapse around the corner · ОНА ОНА keeps pumping by double digits bitcoin btc struggles at # weekend watch · ОНА eyes 0 36 breakout as shorts bleed traders watch this risk unfold
+11| -3 +794 +1345 +880 | -10 +1687 | 29 | +938 | ×7.1 | -41 -74 | 97 | 27 30 | 0.66 -13 | 1.35 | -75.1 | -25.29 | 51.0 | 84 | 3 | -93 -93 -93 -93 -93 -93 -93 -89 -59 +3
+   о ней за 7 дней 6: ОНА token 200 surge next [имя] jp · ОНА up 250 but the 3 danger zone looms · ОНА explodes by 280 daily bitcoin flirts with # market watch
+12| +10 +60 +44 +88 | -34 +103 | 17 | +61 | ×6.0 | -10 +103 | 98 | 37 11 | 2.13 +82 | 1.35 | +4.2 | +1.03 | 48.1 | 174 | 64 | -38 -36 -37 -31 -37 -35 -37 -38 -37 -9
+   о ней за 7 дней 3: [имя] token vgx skyrockets 50 as [имя] to resubmit ОНА · tradfi ОНА nasdaq [имя] · bitcoin crypto market rise court halts trumps ОНА oust fed governor lisa cook
+
+### М3. Рынок: биткоин 1д -0.7 7д -9.5 30д -10, от максимума 50д -13%, к средней 50д -6% | средняя монета 1д +1.4 7д -14.7 30д -22 | выше своей средней 3% монет из 166 | взлётов ≥25% за сутки 0% | позиции по рынку 7д -5% | толпа лонг/шорт 2.50 | премия -3.4
+Новости рынка: 5 cryptocurrencies to include in your wallet for high returns in # · crypto community with 90 historical accuracy sets ethereum price for [дата] 31 # · avorak ai begins beta testing for bitcoin usdt trading pair · anti crypto memo democrats · [имя] is acting unfairly against crypto firms says us chamber of commerce · examining bitcoins btc # drop is it the desired opportunity for dip traders · bitcoin price analysis support momentum · [имя] seeks to trace illicit crypto transactions with american help report
+1| +2 -31 -39 -23 | -40 +7 | 8 | -20 | ×2.6 | -10 +61 | 81 | 6 1 | 2.25 +84 | 0.82 | -10.5 | -0.22 | 50.3 | 132 | 20 | +36 +48 +51 +63 +53 +49 +42 +45 +16 -2
+2| +7 +12 +15 +2 | -6 +37 | 5 | +8 | ×3.4 | +3 +153 | 66 | 0 22 | 0.47 -27 | 0.94 | -15.6 | -1.97 | 52.8 | 132 | 24 | -16 -15 -14 -13 -20 -20 -18 -10 -3 -7
+   о ней за 7 дней 1: ОНА moves against bearish market
+3| -5 +8 -3 +42 | -16 +45 | 6 | +24 | ×1.1 | -7 -16 | 61 | 41 0 | 0.60 -14 | 0.84 | -2.4 | -0.00 | 51.1 | 132 | 9 | -17 -6 -3 +3 -2 +1 -3 -7 +11 +5
+4| -0 -2 -12 -23 | -26 +5 | 4 | -17 | ×0.7 | -1 +0 | 33 | 13 0 | 1.98 +3 | 0.96 | +0.0 | +0.21 | 46.5 | 132 | 142 | +11 +13 +12 +14 +10 +9 +0 +2 +3 +0
+5| +3 +0 -16 -23 | -31 +8 | 5 | -18 | ×1.9 | +17 +10 | 77 | 2 5 | 2.16 -2 | 0.83 | -6.0 | +0.13 | 48.8 | 132 | 109 | +17 +18 +16 +18 +15 +12 -0 -0 +0 -3
+6| +2 -1 -10 -19 | -27 +5 | 4 | -14 | ×1.1 | -4 -1 | 41 | 8 0 | 1.86 +11 | 0.98 | -2.3 | +0.20 | 49.4 | 132 | 126 | +6 +10 +9 +11 +7 +5 -1 +1 +1 -2
+7| +2 +4 -18 +13 | -31 +15 | 7 | +5 | ×0.6 | +2 -34 | 74 | 0 30 | 1.31 -12 | 0.80 | -6.3 | -0.06 | 49.3 | 98 | 22 | +14 +26 +25 +21 +16 +19 +3 -4 -1 -2
+   о ней за 7 дней 6: render ОНА solid ai prospects · tms network tmsn secures 5 million funding amid double digit losses from [монета] for [монета] ОНА and wrapped · tms network tms is riding a bullish wave as [монета] link and render ОНА get affected by the market slump
+8| +18 +41 +37 +24 | -9 +48 | 8 | +33 | ×12.5 | +51 +666 | 96 | 0 18 | 0.37 -78 | 1.01 | -67.3 | -2.57 | 52.2 | 132 | 19 | -28 -26 -28 -27 -27 -22 -28 -29 -18 -15
+9| +2 -0 -17 -45 | -54 +10 | 6 | -37 | ×0.5 | +3 -16 | 43 | 12 1 | 2.36 +36 | 1.26 | -2.5 | +0.20 | 47.4 | 44 | 95 | +28 +24 +18 +21 +9 +10 -3 +0 +3 -2
+10| +2 -2 -14 -22 | -28 +6 | 3 | -18 | ×1.4 | -1 +17 | 46 | 9 0 | 3.97 -25 | 0.94 | -5.7 | -0.05 | 50.8 | 132 | 7 | +12 +17 +14 +16 +14 +12 +5 +2 +1 -2
+   о ней за 7 дней 19: this dutch billionaire who owns more than 75 million of [монета] [монета] and polygon ОНА each is accumulating · polygon ОНА price prediction 33 · this polygon ОНА whale who also owns 100m of [монета] [монета] is bagging renq finance renq
+11| -1 -12 -27 -46 | -49 +5 | 6 | -42 | ×0.8 | +4 -17 | 45 | 39 0 | 3.95 -6 | 1.09 | -4.4 | +0.18 | 49.9 | 132 | 62 | +43 +42 +36 +37 +27 +29 +11 +14 +10 +1
+12| +3 -3 -18 -28 | -35 +7 | 4 | -22 | ×0.8 | -8 -4 | 26 | 26 4 | 3.06 +11 | 0.99 | -6.1 | +0.12 | 48.3 | 132 | 146 | +19 +22 +21 +23 +17 +15 +3 +3 +3 -3
+
+### М4. Рынок: биткоин 1д -0.7 7д -1.1 30д -13, от максимума 50д -15%, к средней 50д -8% | средняя монета 1д -3.9 7д -4.3 30д -21 | выше своей средней 10% монет из 179 | взлётов ≥25% за сутки 0% | позиции по рынку 7д +0% | толпа лонг/шорт 2.07 | премия -4.0
+Новости рынка: us congressman to limit [имя] authority over crypto · [имя] ceo says lack of clear crypto rules has caused terrible things calls for regulatory [имя] in us · trader says one [монета] [монета] rival could easily crash by over 50 updates outlook on [монета] [монета] · the best crypto penny stocks to buy in # to potentially make millions · # 09 10 [имя] buterins x account hacked to carry out phishing attack that stole # in crypto nfts # · real time data and secure systems the success formula for institutional crypto trading · crypto trader details setups on two low [монета] altcoins amid explosive moves through resistance · uk fca gives crypto firms more time to implement some tough ads rules report
+1| -14 -5 +3 -20 | -26 +10 | 7 | -11 | ×4.6 | -41 +86 | 85 | 64 0 | 1.61 -4 | 1.14 | -3.9 | +0.07 | 46.9 | 253 | 53 | -2 -5 -5 -3 -3 -1 -1 +5 +7 +16
+2| -6 -11 -11 -32 | -32 +1 | 3 | -25 | ×0.7 | -1 +6 | 29 | 82 0 | 2.48 -8 | 0.99 | -4.2 | +0.07 | 47.7 | 253 | 141 | +17 +15 +13 +12 +13 +13 +11 +12 +11 +7
+3| +3 +10 +53 +102 | -12 +156 | 9 | +77 | ×3.1 | +21 +55 | 87 | 0 5 | 0.43 +1 | 0.93 | -200.8 | -19.68 | 50.2 | 253 | 6 | -36 -30 -31 -35 -30 -28 -19 -9 -3 -3
+4| -3 -5 -1 -23 | -30 +5 | 2 | -13 | ×0.7 | +3 -1 | 26 | 39 0 | 2.34 +8 | 1.12 | -4.1 | +0.12 | 49.4 | 253 | 121 | +5 +1 +2 +1 +3 +6 +4 +5 +6 +3
+5| -3 -5 -3 -21 | -23 +6 | 2 | -13 | ×1.0 | -7 -9 | 32 | 35 0 | 2.57 +38 | 1.14 | -4.2 | +0.07 | 47.9 | 253 | 19 | +2 +1 +2 +3 +3 +4 +6 +6 +6 +3
+   о ней за 7 дней 15: utility wars domini arts dethrone polygon and ОНА · [монета] and ОНА struggle is this coin the new hope for crypto enthusiasts · ОНА whales show appetite for ОНА but not everything was hunky dory
+6| -6 -7 -6 -32 | -37 +2 | 6 | -21 | ×0.7 | -7 +22 | 35 | 77 0 | 1.88 -16 | 0.99 | -0.3 | +0.00 | 46.2 | 127 | 105 | +10 +8 +7 +6 +7 +7 +6 +8 +10 +7
+   о ней за 7 дней 1: ОНА inu ОНА and [имя] [монета] show slight recovery why do investors love pomerdoge pomd
+7| -7 -14 -16 -49 | -54 +2 | 4 | -38 | ×0.7 | +6 +7 | 58 | 55 0 | 2.88 -19 | 1.08 | -3.1 | +0.12 | 48.2 | 128 | 22 | +21 +17 +17 +20 +19 +18 +17 +17 +17 +8
+   о ней за 7 дней 14: from memes to millions shiba memu and ОНА coins price projection face off for # · [имя] ОНА price prediction 25 · ОНА prints a new low is a recovery likely
+8| -8 -15 -17 -46 | -47 +8 | 4 | -32 | ×0.6 | +11 +16 | 57 | 71 0 | 1.76 -39 | 1.03 | -5.0 | +0.12 | 49.3 | 37 | 78 | +37 +25 +20 +20 +20 +19 +19 +17 +19 +8
+9| -2 -11 -17 +101 | -32 +152 | 12 | +52 | ×0.5 | -8 -38 | 61 | 45 0 | 0.89 -22 | 0.83 | -18.2 | -12.89 | 51.0 | 253 | 4 | +2 -2 +20 +20 +5 +23 +36 +12 +11 +2
+10| +11 +11 +8 +133 | -11 +135 | 9 | +55 | ×0.7 | +48 +9 | 85 | 0 23 | 0.52 -54 | 0.90 | -70.2 | -11.09 | 50.7 | 253 | 9 | -17 -16 -19 -7 -7 -3 -4 -10 -12 -10
+11| +3 -1 +6 -15 | -17 +16 | 7 | -8 | ×4.2 | +26 +197 | 82 | 6 0 | 1.53 -15 | 1.00 | -13.0 | -1.30 | 50.4 | 253 | 32 | -6 -8 -6 -6 -6 +9 +6 +1 +2 -3
+12| -2 +14 +21 -2 | -13 +48 | 8 | +7 | ×13.5 | -1 +376 | 94 | 43 1 | 0.43 -77 | 1.06 | -7.4 | -0.01 | 51.2 | 253 | 10 | -20 -21 -20 -17 -19 -18 -18 -13 -14 +2
+
+### М5. Рынок: биткоин 1д -2.5 7д -14.6 30д -2, от максимума 50д -21%, к средней 50д -11% | средняя монета 1д -3.5 7д -23.9 30д -18 | выше своей средней 4% монет из 253 | взлётов ≥25% за сутки 0% | позиции по рынку 7д -8% | толпа лонг/шорт 1.92 | премия -4.1
+Новости рынка: crypto prices today [дата] 6 btc regains # eth [монета] [монета] [монета] · [имя] thrives during market downturn with record 2 billion inflows despite india tax probe · crypto stocks rebound volatility not over · new crypto presale [монета] the panda raises # in minutes will this multi chain meme coin explode · # 08 07 imf explores bitcoin risk management strategies with [имя] # · pepecoin [монета] and mpeppe rival coins that are dominating the market with massive gains · crypto super pac fairshake 25 million republican democrat candidates · # 08 07 memecoins crypto rebound [монета] defi #
+1| -5 +2 +2 +33 | -9 +35 | 10 | +12 | ×5.9 | -2 +99 | 89 | 54 1 | 1.29 -12 | 0.79 | -0.1 | -0.13 | 50.2 | 295 | 91 | -4 -3 -4 -2 +3 +2 -13 -2 -18 +5
+2| -0 -0 +3 +51 | -12 +75 | 9 | +4 | ×0.2 | -6 -19 | 26 | 5 22 | 1.32 +0 | 2.13 | +9.3 | +0.38 | 49.1 | 297 | 110 | -3 -8 -4 -2 +1 -3 -5 +0 -4 +0
+3| +3 -7 -6 +62 | -21 +62 | 12 | +29 | ×2.0 | +9 -43 | 95 | 35 1 | 1.75 +9 | 1.21 | -6.1 | -10.13 | 49.5 | 584 | 41 | -11 +5 +14 +6 +11 +18 -0 +8 -10 -3
+4| -2 +1 +0 +60 | -8 +60 | 9 | +24 | ×0.9 | +6 +36 | 45 | 0 29 | 0.73 -4 | 1.29 | -1.5 | -0.07 | 49.1 | 584 | 56 | +1 +2 -0 -0 -2 +3 -1 -1 -5 +2
+5| -5 -5 -19 -10 | -33 +18 | 7 | -20 | ×0.9 | -1 -13 | 29 | 19 23 | 1.44 -3 | 1.67 | -4.0 | +0.08 | 49.3 | 584 | 191 | +31 +30 +27 +24 +20 +16 +7 +6 -1 +5
+6| -6 -11 -28 -21 | -31 +11 | 8 | -23 | ×0.9 | -6 -12 | 22 | 50 4 | 2.57 -13 | 0.71 | -5.2 | -0.21 | 50.1 | 584 | 102 | +28 +27 +37 +39 +42 +36 +21 +12 +1 +7
+7| -10 -11 -17 +2 | -31 +37 | 10 | -2 | ×0.5 | -17 -32 | 47 | 65 6 | 0.88 +37 | 0.90 | -13.2 | -0.69 | 48.3 | 563 | 70 | +14 +15 +24 +20 +21 +15 +8 +12 +13 +11
+8| -4 -5 -21 -18 | -36 +18 | 7 | -25 | ×1.1 | -3 -6 | 31 | 19 22 | 2.33 -19 | 1.10 | -5.3 | +0.04 | 49.2 | 547 | 132 | +33 +35 +30 +27 +23 +18 +8 +5 +1 +4
+9| -7 +13 -22 +57 | -40 +73 | 12 | +11 | ×1.5 | +6 +25 | 83 | 76 6 | 1.17 -32 | 1.25 | +1.6 | +0.21 | 49.1 | 51 | 13 | +24 +23 +23 +29 +11 +6 -5 -12 -22 +8
+10| -7 -16 -27 -41 | -47 +11 | 8 | -40 | ×1.0 | +7 -5 | 41 | 50 0 | 2.92 +7 | 1.19 | -4.1 | -0.48 | 49.5 | 169 | 69 | +51 +51 +41 +37 +31 +20 +16 +19 +3 +8
+   о ней за 7 дней 3: ОНА warns of discord compromise avoid links and messages until further notice · ОНА foundation ceo diego oliva steps down · ОНА foundation ceo steps down amid controversial layer 2 airdrop
+11| -5 -11 -27 -41 | -49 +16 | 8 | -43 | ×0.8 | -10 -11 | 22 | 52 13 | 2.63 +2 | 1.08 | -2.9 | +0.09 | 52.5 | 187 | 150 | +52 +50 +42 +37 +26 +20 +10 +13 -5 +5
+12| -0 +19 -2 +40 | -21 +62 | 17 | +17 | ×2.9 | +4 +164 | 85 | 0 1 | 0.87 -48 | 1.12 | -4.2 | -0.21 | 51.5 | 496 | 26 | -7 -1 -2 +2 +2 +20 +9 -16 -26 +0
+
+### М6. Рынок: биткоин 1д +1.3 7д +0.6 30д +6, от максимума 50д -3%, к средней 50д +8% | средняя монета 1д -0.1 7д +1.6 30д -6 | выше своей средней 55% монет из 248 | взлётов ≥25% за сутки 0% | позиции по рынку 7д +1% | толпа лонг/шорт 2.22 | премия -2.0
+Новости рынка: india favors cbdcs over crypto like bitcoin despite top rank in global adoption · what is binances halloween pumpkin chase and how can you win crypto rewards · [имя] files foia request demanding [имя] on alleged [монета] imposed on crypto deposits to banks · # 10 23 [имя] # bitcoin price target # conservative # · analysts [монета] high success potential for this emerging cryptocurrency zdex poised to %d1%81ompete with gia · bitcoin sentiment watch embrace extreme greed · [имя] declared dead money intelmarkets steals the show with a 50x [монета] over [монета] · [имя] bitcoin etf hits new milestone after larry finks statement
+1| +3 +5 +7 +13 | -9 +19 | 5 | +14 | ×1.5 | +3 +18 | 34 | 0 18 | 1.73 +15 | 2.36 | -1.6 | +0.21 | 49.6 | 662 | 64 | -3 -3 -1 -7 -7 -5 -6 -4 -1 -3
+2| +69 -6 -2 -1 | -69 +79 | 20 | +2 | ×16.7 | -18 +100 | 100 | 1 5 | 1.29 -51 | 0.93 | -11.2 | -0.19 | 50.9 | 662 | 25 | -0 -1 -1 +2 +5 +4 +9 +6 +2 -41
+3| -3 -9 -9 +9 | -20 +16 | 3 | +6 | ×0.7 | +8 -5 | 28 | 66 0 | 2.63 +24 | 1.11 | -34.6 | -3.06 | 48.9 | 662 | 91 | +15 +19 +19 +10 +12 +11 +10 +10 +9 +3
+4| -2 -5 -11 +58 | -28 +107 | 7 | +50 | ×0.7 | -6 -25 | 48 | 16 0 | 1.37 -11 | 2.01 | -0.0 | +0.20 | 48.9 | 146 | 14 | -10 +12 +18 +12 +9 +15 +7 +6 +5 +2
+   о ней за 7 дней 1: ОНА selling ai meme coin to exit
+5| +5 +6 +10 +17 | -7 +27 | 4 | +14 | ×1.3 | +6 +19 | 33 | 0 24 | 1.51 -18 | 2.10 | -0.6 | +0.21 | 49.3 | 662 | 41 | -1 -3 -4 -9 -8 -9 -7 -6 +0 -5
+   о ней за 7 дней 18: cybro presale soars # this token is set to outshine ОНА and [монета] · ОНА launches permissionless chain bridge ОНА price to 10 · ОНА enables permissionless bridging across nine networks with across protocol
+6| +0 -7 -2 +21 | -16 +27 | 4 | +13 | ×0.6 | +7 +1 | 28 | 50 0 | 2.37 +3 | 2.08 | +6.2 | +0.39 | 50.9 | 65 | 145 | +13 +8 +6 +2 +12 +7 +9 +7 +7 -0
+   о ней за 7 дней 1: ОНА struggles after breakout but key factors point to a rally
+7| -14 -16 -9 -54 | -55 +2 | 6 | -32 | ×1.1 | +18 +17 | 68 | 45 0 | 2.97 +7 | 1.23 | -5.0 | +0.20 | 46.8 | 34 | 43 | +23 +16 +14 +10 +16 +16 +19 +19 +27 +16
+8| -7 +5 +14 +1 | -14 +27 | 8 | +9 | ×8.5 | -26 +100 | 88 | 13 0 | 2.02 -20 | 0.97 | -22.6 | -0.46 | 49.2 | 662 | 79 | -6 -8 -9 -12 -11 -11 -5 -5 -7 +8
+9| -20 -20 -19 -64 | -84 +11 | 14 | -58 | ×0.4 | +4 -23 | 65 | 49 10 | 3.66 -23 | 1.60 | +7.7 | +1.82 | 47.9 | 662 | 26 | +470 +128 +36 +23 +56 +28 +26 +25 +20 +25
+10| +11 +17 +25 +68 | -8 +78 | 7 | +54 | ×1.8 | +8 +12 | 57 | 11 60 | 0.99 -23 | 2.06 | +4.6 | +0.41 | 51.7 | 62 | 17 | -12 -15 -20 -20 -15 -15 -20 -14 -8 -10
+   о ней за 7 дней 8: ОНА bounces back as traders shy away from overheated [монета] what now · ОНА outperforms bitcoin and ethereum can the meme coin keep rising · cat themed meme coins explode as ОНА and mew soar by double digits details
+11| +0 -3 +4 -1 | -12 +11 | 3 | +2 | ×1.1 | -0 +10 | 25 | 19 2 | 2.60 +18 | 1.66 | -1.0 | +0.21 | 48.5 | 662 | 35 | -3 -0 +1 -4 -0 -1 +2 +3 +7 -0
+   о ней за 7 дней 16: top cryptocurrencies to invest in for #qubetics ОНА [монета] and ethereum set for massive gains · ОНА accumulating ccip upgrade ОНА breakout · ОНА nears breakout is links surge to 50 coming
+12| +11 +12 +25 +92 | -2 +129 | 9 | +75 | ×2.2 | +12 +11 | 61 | 0 61 | 0.78 -46 | 1.55 | +3.5 | +0.42 | 50.6 | 128 | 12 | -30 -24 -18 -20 -11 -16 -18 -11 -14 -10
+   о ней за 7 дней 5: ОНА price shoots up 14 on major exchange listing after [монета] and [монета] · solanas ОНА hits record rally achieves new [монета] after [имя] listing · cat themed meme coins explode as popcat and ОНА soar by double digits details
+
+### М7. Рынок: биткоин 1д -5.7 7д -6.8 30д -8, от максимума 50д -32%, к средней 50д -15% | средняя монета 1д -15.1 7д -17.5 30д -18 | выше своей средней 5% монет из 136 | взлётов ≥25% за сутки 1% | позиции по рынку 7д +2% | толпа лонг/шорт 1.89 | премия -7.9
+Новости рынка: [монета] in [имя] partners with triplea to offer crypto payments · driving the crypto commerce ecosystem forward an interview with exeno ceo · bank for international settlements crypto cannot fulfill the social role of money · [имя] 2 0 dead market analysts · mastercard partners with [монета] [монета] for [монета] purchases without crypto · jay z jack dorsey launch bitcoin education classes for marcy houses residents · more than half of wealthy asian investors held crypto in [дата] # accenture · land ahoy unraveling how asia can be the next big place for crypto adoption
+1| -20 -27 -30 -53 | -56 +4 | 7 | -58 | ×0.7 | -1 -4 | 76 | 62 0 | 2.16 -36 | 1.09 | -6.2 | -0.04 | 49.4 | 86 | 16 | +45 +47 +44 +43 +50 +41 +40 +37 +32 +25
+   о ней за 7 дней 15: stolen bored ОНА # is back home seth green report · # 06 10 seth green pays nearly # to recover stolen bored ОНА buzzfeed # · ОНА ОНА with stiff resistance close by heres where you can go short
+2| -16 -25 -17 -9 | -37 +7 | 8 | -35 | ×0.7 | +8 +3 | 69 | 59 4 | 1.67 -3 | 1.00 | -6.6 | +0.06 | 48.1 | 162 | 50 | +20 +23 +22 +21 +41 +29 +32 +32 +30 +20
+3| -18 -27 -33 -56 | -63 +4 | 7 | -51 | ×0.3 | -1 -16 | 75 | 58 0 | 2.30 -30 | 1.26 | -8.0 | -0.04 | 47.5 | 37 | 48 | +54 +52 +47 +49 +57 +41 +44 +38 +33 +22
+4| -14 -21 -25 -25 | -41 +4 | 4 | -43 | ×1.4 | +11 +5 | 54 | 55 0 | 1.16 -28 | 0.92 | -13.3 | -0.19 | 49.2 | 162 | 131 | +39 +41 +34 +33 +37 +29 +31 +26 +21 +16
+5| -22 -18 -4 +15 | -29 +21 | 11 | -31 | ×1.4 | -0 +19 | 86 | 59 0 | 1.84 -29 | 1.05 | -5.1 | -0.05 | 48.5 | 157 | 44 | +4 +6 +5 +4 +9 +4 +28 +22 +28 +28
+6| -25 -26 +117 +193 | -86 +239 | 65 | +65 | ×1.3 | +4 +33 | 96 | 33 0 | 1.21 +6 | 1.00 | -5.1 | +0.42 | 49.7 | 157 | 2 | -56 -56 -56 -54 -54 -45 +88 +36 +42 +33
+7| +31 +46 +83 +64 | -34 +100 | 14 | +36 | ×17.4 | +106 +953 | 99 | 28 48 | 0.77 -53 | 1.38 | -3.5 | +0.08 | 51.6 | 157 | 20 | -44 -44 -46 -45 -41 -46 -34 -32 -30 -23
+8| +0 +1 -2 +5 | -20 +20 | 4 | -32 | ×0.0 | +0 -100 | 0 | 0 0 | 1.75 -42 | 0.01 | +0.0 | +0.00 | 0.0 | 162 | 101 | -4 +7 +3 +2 +5 -3 -0 -1 +0 +0
+9| -16 -22 -23 -28 | -45 +5 | 6 | -39 | ×0.9 | +14 +15 | 59 | 60 0 | 2.41 -31 | 0.91 | -21.4 | -1.45 | 47.8 | 162 | 21 | +32 +34 +34 +30 +38 +27 +26 +28 +25 +19
+   о ней за 7 дней 2: ОНА revenue continues to collapse heres why · report [монета] sand ОНА ape gmt lead with a yoy return of over
+10| -21 -18 +27 +263 | -55 +304 | 23 | +62 | ×1.1 | -11 -69 | 99 | 37 0 | 1.30 +3 | 1.02 | -6.1 | -0.95 | 49.5 | 162 | 6 | -30 -17 -14 -21 -3 -14 +38 +22 +20 +26
+11| +8 +32 +65 +53 | -13 +108 | 24 | +34 | ×5.1 | -18 +282 | 93 | 0 44 | 0.52 -77 | 1.12 | -3.8 | -0.16 | 51.6 | 157 | 22 | -34 -36 -38 -39 -34 -41 -23 -24 -23 -7
+12| -10 -9 +72 +110 | -34 +142 | 18 | +44 | ×2.3 | -30 -6 | 93 | 49 10 | 1.02 -14 | 1.00 | -8.8 | -2.84 | 50.1 | 162 | 11 | -47 -46 -38 -42 -28 -29 +12 +10 +23 +11
+
+### М8. Рынок: биткоин 1д -0.4 7д -12.1 30д -24, от максимума 50д -33%, к средней 50д -21% | средняя монета 1д -3.1 7д -16.8 30д -30 | выше своей средней 6% монет из 313 | взлётов ≥25% за сутки 1% | позиции по рынку 7д +5% | толпа лонг/шорт 1.32 | премия -4.0
+Новости рынка: crypto presale ending alert why spy is the altcoin to buy right now · welche krypto explodiert als nachstes bitcoin hyper presale zundet die nachste stufe · agora crypto prosdokies gia etf eksiksi · bitcoin tradingview promo black [дата] · # 11 21 [имя] derivatives to expand 24 7 futures trading for bevy of altcoins including [монета] [монета] [мон · bitcoin price top at # · bitcoin loses # [имя] premium stays negative · [монета] and [монета] continue freefall why banking crypto presales like digitap tap are shining
+1| +20 +40 +28 -3 | -15 +53 | 14 | -0 | ×16.3 | +96 +239 | 100 | 36 7 | 1.07 -30 | 1.15 | -220.8 | -7.59 | 49.8 | 284 | 63 | -18 -21 -23 -22 -24 -24 -23 -29 -29 -17
+   о ней за 7 дней 8: morning minute ethereum rolls out interop ОНА for single unified chain vision · ru bitkoin bitcoin hyper ОНА 2 analiz # · bitcoin hyper ОНА 2 plus btc # price prediction #
+2| -4 -11 -20 -40 | -42 +5 | 6 | -36 | ×0.6 | -11 -16 | 30 | 38 0 | 1.49 +5 | 1.78 | -4.6 | -0.08 | 50.7 | 325 | 112 | +32 +27 +24 +25 +17 +17 +21 +12 +8 +4
+3| -13 -17 -20 +116 | -33 +124 | 11 | +37 | ×1.3 | -3 +2 | 73 | 32 8 | 0.74 +39 | 1.03 | +0.1 | -0.49 | 49.2 | 325 | 3 | -10 -8 +9 +26 +36 +30 +19 +21 +33 +15
+   о ней за 7 дней 27: ОНА millionaire bitcoin hyper presale kr · burniske ОНА stash never sell [монета] like bitcoin · ОНА prognose [имя] warnt vor moeglichem scam risiko
+4| -53 -68 -66 -61 | -72 +0 | 25 | -65 | ×3.6 | +91 +29 | 93 | 100 0 | 1.45 +77 | 1.21 | +20.8 | +0.25 | 47.3 | 64 | 116 | +156 +142 +128 +192 +219 +206 +191 +211 +215 +113
+5| -2 +1 -3 +115 | -48 +216 | 19 | +40 | ×0.4 | -5 +3 | 44 | 8 0 | 0.94 +15 | 1.34 | -6.5 | -13.85 | 51.5 | 165 | 21 | -6 +19 +17 +3 +53 +45 +16 -1 +0 +2
+6| -6 -11 -18 +8 | -27 +22 | 6 | -2 | ×0.5 | -10 -32 | 17 | 80 0 | 1.05 +5 | 1.56 | -9.0 | -2.25 | 50.3 | 325 | 184 | +24 +19 +25 +22 +12 +5 +19 +12 +16 +6
+7| +0 +1 -14 -84 | -92 +13 | 11 | -75 | ×0.1 | +11 -26 | 47 | 24 14 | 1.54 +11 | 1.42 | +13.7 | +1.32 | 46.6 | 50 | 105 | +53 +50 +16 +17 +35 +18 +16 -1 -4 +0
+8| -1 -10 -26 -49 | -53 +17 | 11 | -47 | ×8.2 | +80 +106 | 98 | 9 54 | 1.42 +15 | 1.54 | -119.8 | -2.13 | 49.5 | 325 | 162 | +49 +39 +32 +35 +25 +22 +19 +11 +4 +1
+9| -12 -20 -40 -97 | -97 +46 | 13 | -89 | ×0.4 | +14 -7 | 74 | 66 3 | 4.37 -7 | 2.96 | +4.2 | +0.60 | 48.2 | 58 | 79 | +73 +47 +39 +68 +50 +40 +48 +26 +2 +14
+10| +8 +9 -24 -69 | -77 +36 | 18 | -56 | ×4.2 | +58 +115 | 100 | 72 0 | 1.66 +48 | 1.36 | -44.1 | -0.96 | 48.8 | 38 | 121 | +43 +28 +20 +31 +8 +3 +5 -8 -15 -7
+11| +36 +26 +27 +188 | -5 +223 | 8 | +87 | ×4.3 | +13 +13 | 38 | 0 76 | 0.78 +2 | 2.05 | +25.4 | +3.36 | 50.4 | 309 | 167 | -22 -21 -18 -21 -23 -22 -17 -21 -26 -26
+12| -7 -10 -8 +7 | -41 +39 | 9 | -17 | ×0.7 | +2 -4 | 43 | 52 0 | 1.95 -16 | 2.26 | -3.4 | +0.05 | 47.8 | 325 | 46 | +18 +7 +2 +8 -1 +1 +16 +12 +13 +8
+   о ней за 7 дней 1: ОНА 2 on chain metrics show the true cost of ai panic
+
+### М9. Рынок: биткоин 1д -3.9 7д +4.6 30д -9, от максимума 50д -13%, к средней 50д -5% | средняя монета 1д -8.1 7д +7.9 30д -32 | выше своей средней 7% монет из 256 | взлётов ≥25% за сутки 0% | позиции по рынку 7д +1% | толпа лонг/шорт 2.57 | премия -4.0
+Новости рынка: bitcoin halvings exploring the impact on price over time · best crypto platform bdag tops [имя] eth price prediction · bitcoin analyst upside btc price · anticipated return of 9b [имя] era bitcoin [дата] spur market anxiety · [имя] spot bitcoin and ethereum etfs to begin trading [дата] 30 · jack dorsey block bitcoin mining ambitions develops 3nm mining [монета] · renzos ezeth token depeg triggers liquidations across defi platforms · bitcoin maximalism will rise over time predicts balaji
+1| +2 +21 +48 +56 | -12 +81 | 7 | +37 | ×3.0 | +57 +60 | 91 | 0 8 | 0.68 -40 | 0.97 | -11.0 | -0.15 | 51.3 | 443 | 98 | -29 -32 -33 -33 -30 -25 -19 -18 -15 -2
+2| -1 +6 +30 -29 | -32 +57 | 6 | -6 | ×1.5 | +15 +16 | 57 | 7 20 | 1.30 -29 | 1.40 | -3.1 | +0.18 | 48.9 | 425 | 125 | -9 -14 -15 -23 -17 -15 -9 -6 -3 +1
+3| -10 -4 +12 -51 | -53 +39 | 12 | -43 | ×1.4 | -13 +27 | 43 | 80 2 | 5.53 -12 | 1.52 | +5.2 | +0.07 | 47.2 | 195 | 61 | +4 -3 -6 -11 -6 -5 +6 +4 +28 +11
+4| -19 +24 +45 -7 | -38 +73 | 13 | +4 | ×10.5 | -6 +309 | 99 | 57 0 | 1.97 -28 | 0.99 | -6.8 | -0.55 | 50.0 | 480 | 6 | -23 -28 -29 -31 -27 -28 -20 -20 -22 +23
+   о ней за 7 дней 5: ai predicts ОНА price for [дата] 1 # · blackrocks tokenized fund news sends hedera ОНА soaring 100 the reason [дата] surprise you · rising star koala coin klc contrasts core core decline gaining from hedera ОНА wave of optimism
+5| -2 +40 +34 +71 | -8 +97 | 9 | +62 | ×2.5 | -8 +40 | 48 | 0 20 | 0.52 -55 | 1.66 | -4.0 | +0.19 | 50.7 | 458 | 45 | -22 -32 -29 -25 -28 -27 -29 -29 -18 +2
+6| -14 -15 -1 -55 | -61 +21 | 7 | -47 | ×0.7 | +4 +6 | 34 | 76 0 | 3.70 +4 | 2.82 | -6.1 | +0.17 | 46.2 | 55 | 126 | +14 +8 +5 +1 +5 +11 +18 +17 +11 +16
+7| -7 -5 +8 -53 | -55 +30 | 5 | -32 | ×0.5 | -2 -5 | 28 | 25 6 | 4.02 +22 | 2.32 | -6.0 | +0.15 | 48.2 | 429 | 74 | +12 +2 -3 -7 -6 +0 +5 +5 +2 +8
+8| -7 -13 +0 -31 | -44 +39 | 5 | -23 | ×0.6 | -5 -14 | 47 | 63 0 | 2.09 +45 | 1.13 | -4.6 | -0.24 | 48.3 | 357 | 32 | +1 -2 +0 -0 +3 +12 +15 +15 +10 +8
+   о ней за 7 дней 5: ОНА overflow hackathon funding pool balloons to # as new sponsors join · ОНА overflow hackathon funding pool balloons to # as new sponsors join · xociety brings aaa gaming to web3 with ОНА
+9| -6 -4 +7 -34 | -35 +21 | 5 | -25 | ×1.0 | +1 -2 | 48 | 15 3 | 4.45 +31 | 1.27 | -4.8 | +0.09 | 48.6 | 480 | 24 | +6 +3 -0 -7 -5 -3 +4 +4 +3 +7
+   о ней за 7 дней 6: polygons 1 million milestone leaves ОНА whales with this decision · polygon # breakout 55 ОНА · ОНА prices set for a u turn analyst points to key buy signal
+10| -9 +3 +20 -16 | -26 +34 | 6 | -7 | ×5.2 | +9 +123 | 95 | 30 0 | 1.49 +13 | 0.92 | -24.6 | -1.21 | 49.0 | 168 | 121 | -4 -11 -13 -17 -10 -8 -3 -2 -2 +9
+11| +1 -11 +52 +56 | -20 +113 | 12 | +46 | ×1.4 | +12 -5 | 92 | 3 0 | 1.09 +116 | 0.97 | -28.7 | -5.18 | 49.8 | 149 | 7 | -19 -20 -15 -34 +1 -3 -6 +13 +7 -1
+12| -8 +16 +69 +19 | -26 +81 | 10 | +24 | ×5.4 | +36 +62 | 98 | 87 0 | 0.94 -37 | 1.27 | -0.5 | +0.06 | 50.5 | 480 | 40 | -30 -36 -39 -41 -31 -26 -21 -14 -0 +8
+
+### М10. Рынок: биткоин 1д -2.1 7д +0.3 30д -8, от максимума 50д -13%, к средней 50д -6% | средняя монета 1д -0.6 7д -2.8 30д -28 | выше своей средней 6% монет из 197 | взлётов ≥25% за сутки 0% | позиции по рынку 7д +4% | толпа лонг/шорт 2.27 | премия -2.7
+Новости рынка: bitcoin price prediction for [дата] will btc recover · bitcoin price solidifies at # as these meme coins trend weekend watch · retail investors returning analyst says number of new bitcoin addresses soaring amid choppy conditions · crypto investors recognise a # roi opportunity in new meme token pepennedy · is gold on the verge of a breakthrough amidst a strengthening dollar and fed speculations · spot bitcoin etf inflows reach three week high amid market rebound · eth whales prepare for spot etf trading going live smart investors take positions in matic [монета] and this e · # 07 02 bitfinex report notes renewed profit realization by long term bitcoin holders #
+1| +2 +8 -1 -43 | -49 +13 | 4 | -27 | ×0.6 | -5 -12 | 20 | 7 25 | 2.17 -12 | 1.37 | -1.9 | +0.21 | 48.8 | 332 | 118 | +9 +1 -5 +1 -5 -0 -5 -7 -5 -2
+2| +0 -1 +13 +28 | -9 +39 | 5 | +20 | ×1.0 | -6 +32 | 30 | 16 2 | 1.19 +17 | 1.06 | +1.2 | +0.31 | 50.0 | 228 | 45 | -17 -15 -16 -12 -8 -0 -1 +1 +6 -0
+   о ней за 7 дней 12: ОНА surges 20 in 7 days will ОНА achieve a new [монета] at 0 22 · marathon digital mines 15m in ОНА tokens for revenue diversification · crypto markets weekly winners and losers mog ОНА [монета] [монета]
+3| -1 +1 -3 -20 | -25 +10 | 3 | -14 | ×0.5 | +1 +1 | 16 | 0 4 | 2.80 -22 | 2.37 | -4.1 | +0.18 | 49.6 | 548 | 10 | -0 -1 -6 +3 -2 +0 -1 -1 -1 +1
+   о ней за 7 дней 30: ОНА flashes major bullish · dogecoins potential ОНА 0 # · heres when ОНА will reach 1 according to analyst
+4| -9 -8 -11 -30 | -31 +5 | 3 | -24 | ×5.8 | +106 +133 | 87 | 13 0 | 2.48 +1 | 0.87 | -5.2 | -0.07 | 51.3 | 548 | 147 | +11 +9 +7 +12 +6 +10 +10 +8 +9 +10
+5| +5 +16 +8 -35 | -36 +21 | 5 | -21 | ×5.5 | +65 +50 | 85 | 0 17 | 2.15 -22 | 0.91 | -10.4 | -0.30 | 50.5 | 228 | 95 | -7 -10 -14 -7 -11 -8 -11 -14 -13 -5
+6| +5 +5 +7 +21 | -3 +23 | 2 | +15 | ×1.2 | +12 +18 | 27 | 0 62 | 1.04 -55 | 1.14 | -3.7 | -0.04 | 49.8 | 123 | 32 | -10 -5 -9 -7 -7 -3 -7 -5 -5 -5
+   о ней за 7 дней 10: toncoin traders make u turn does this mean a new [монета] for ОНА · toncoin whales bet big as ОНА edges closer to its [монета] · toncoin ОНА whales 346 5 million buying spree data
+7| -3 -2 -7 -58 | -61 +9 | 5 | -35 | ×0.4 | +7 +8 | 27 | 22 0 | 2.56 +1 | 2.11 | -1.2 | +0.19 | 48.4 | 85 | 90 | +10 +5 +1 +8 +3 +12 +4 +2 +0 +3
+8| -1 -12 -14 -35 | -37 +3 | 3 | -26 | ×6.4 | +8 +120 | 59 | 26 0 | 2.29 -29 | 1.01 | -38.1 | -1.47 | 48.6 | 548 | 137 | +19 +18 +13 +17 +13 +18 +15 +14 +15 +1
+9| -1 -1 +1 -25 | -28 +17 | 4 | -18 | ×0.4 | -1 +3 | 18 | 11 1 | 2.27 -6 | 1.20 | -1.1 | -0.01 | 47.4 | 251 | 104 | -1 -3 -5 -1 -2 +0 +3 +1 +1 +1
+10| -2 +16 +22 +18 | -11 +66 | 7 | +35 | ×1.7 | -11 +57 | 40 | 7 21 | 0.57 -35 | 1.39 | -3.0 | +0.19 | 49.8 | 548 | 7 | -19 -25 -28 -18 -24 -16 -13 -14 -8 +2
+   о ней за 7 дней 5: the reason ОНА ОНА exploded by 20 today · ОНА coin tops the charts with a 30 gain in a single day · from ОНА to op 3b in token unlocks coming impact on crypto market
+11| -0 +1 +0 -3 | -20 +5 | 1 | -4 | ×0.4 | +1 +1 | 9 | 4 0 | 2.50 -6 | 1.50 | +5.2 | +0.01 | 51.7 | 548 | 14 | +1 +1 -3 -0 -2 +0 -1 -1 -0 +0
+   о ней за 7 дней 5: [имя] targets [имя] staking in lawsuit ОНА up despite uncertainty · can ОНА bulls break 593 resistance move to 650 and beyond · ОНА price doubles as [имя] chain logs billions in transactions
+12| -1 -0 -9 -76 | -81 +4 | 4 | -55 | ×0.1 | -1 +4 | 17 | 33 0 | 4.71 -3 | 2.09 | -2.2 | +0.21 | 48.4 | 511 | 75 | +10 +7 +7 +10 +6 +8 +3 +0 +2 +1
+
+### М11. Рынок: биткоин 1д +1.0 7д -1.8 30д +24, от максимума 50д -3%, к средней 50д +16% | средняя монета 1д +2.2 7д -1.1 30д +19 | выше своей средней 77% монет из 202 | взлётов ≥25% за сутки 1% | позиции по рынку 7д +1% | толпа лонг/шорт 1.26 | премия -3.0
+Новости рынка: [имя] scooped up over 1 5 billion on these cryptocurrencies in a week · bitcoin shorts squeezed 6 55b in [дата] weak demand raises [дата] doubts · [имя] [монета] etfs smash # inflow record as total flows hit new [монета] · ceo jeremy allaire says [имя] built the internet financial system but cirbtc has only 40 btc · crypto market weekly review 30 [дата] · paybis rolls out major upgrade to its crypto on off ramp expanding partner integrations · michael saylors [имя] resumes bitcoin purchases with # btc buy · crypto buybacks reach 638m as [имя] dominates is the model sustainable
+1| -0 -8 -35 -76 | -92 +4 | 10 | -81 | ×0.1 | -0 +50 | 15 | 77 0 | 2.48 -2 | 1.41 | +7.1 | +0.11 | 47.2 | 412 | 63 | +727 +620 +616 +55 +34 +18 +15 +9 +10 +0
+2| -1 -7 -3 -97 | -97 +12 | 9 | -93 | ×0.2 | -0 -7 | 17 | 62 0 | 3.19 -5 | 1.69 | +2.1 | +0.37 | 47.8 | 292 | 55 | +37 +9 +10 +3 +4 -1 -3 +7 +13 +1
+3| +2 +33 +36 +51 | -12 +59 | 12 | +39 | ×20.3 | +78 +168 | 99 | 0 68 | 1.65 -40 | 1.25 | -88.5 | -2.32 | 49.2 | 356 | 89 | -19 -24 -24 -26 -29 -26 -22 -25 -26 -2
+   о ней за 7 дней 3: institutional investors ОНА to stake 1 billion in ethereum within a week · ОНА ceo asks americans to compromise on privacy as camera backlash grows · bernie sanders [монета] ОНА ai surveillance
+4| +5 +6 -6 +353 | -46 +436 | 14 | +93 | ×0.2 | -1 -8 | 3 | 32 32 | 0.56 -1 | 1.80 | +7.6 | +1.19 | 48.9 | 88 | 58 | +17 +10 -0 +6 -3 -4 -5 -6 +8 -5
+5| +4 +13 +20 +38 | -15 +56 | 14 | +36 | ×1.5 | +3 -2 | 13 | 17 54 | 1.72 +17 | 1.90 | +4.8 | +0.38 | 49.2 | 243 | 127 | -23 -23 -23 -16 -11 -2 +4 -12 +1 -4
+6| +3 +5 +0 +28 | -11 +42 | 4 | +18 | ×0.9 | -2 +1 | 9 | 14 23 | 0.96 +12 | 2.11 | -4.3 | +0.20 | 48.3 | 608 | 119 | -4 -6 +1 -0 -2 -3 +0 -5 -5 -3
+7| +4 +235 +301 +370 | -10 +405 | 22 | +271 | ×16.8 | +26 +400 | 100 | 0 80 | 0.77 -55 | 1.11 | -300.8 | -16.02 | 50.2 | 221 | 14 | -74 -75 -75 -75 -75 -73 -61 -70 -64 -4
+8| +6 +43 +28 +56 | -22 +89 | 13 | +47 | ×18.2 | +24 +80 | 100 | 64 0 | 1.57 -26 | 1.21 | -129.5 | -3.61 | 49.2 | 402 | 41 | -22 -29 -24 -22 -27 -29 -29 -30 -30 -6
+9| -22 -22 +333 +562 | -43 +572 | 34 | +241 | ×2.7 | -15 +84 | 75 | 27 62 | 0.57 +64 | 1.26 | +6.1 | +1.83 | 50.2 | 369 | 7 | -78 -78 -78 -77 -74 +6 +31 +28 +38 +29
+10| +10 +14 +17 -11 | -35 +34 | 9 | -17 | ×1.5 | -1 -8 | 25 | 7 58 | 4.02 -1 | 1.46 | +17.4 | +2.33 | 49.7 | 398 | 150 | -4 -13 -12 -14 -12 -13 -15 -12 -8 -9
+11| +1 +0 -3 +20 | -5 +20 | 2 | +13 | ×0.7 | +0 -1 | 7 | 0 23 | 2.43 -1 | 1.66 | +3.8 | +0.03 | 48.2 | 608 | 11 | -0 +1 +1 +3 +0 +2 +3 -0 +0 -1
+   о ней за 7 дней 5: [монета] price prediction # can [монета] reach 1 75 as ОНА targets 750 and apeing upcoming presale eyes 100x p · crypto price analysis [дата] 28 eth [монета] [монета] ОНА and [монета] · ОНА chain captures 50 of tokenized equities whats driving the surge
+12| -8 -23 +6 +113 | -61 +123 | 25 | +53 | ×0.4 | +14 -17 | 54 | 60 0 | 0.88 -29 | 1.15 | -91.3 | -29.64 | 47.7 | 608 | 10 | -3 -22 -21 -6 +13 +53 +40 +30 +36 +9
+
+### М12. Рынок: биткоин 1д -1.5 7д +5.2 30д +6, от максимума 50д -4%, к средней 50д +6% | средняя монета 1д -0.7 7д +5.4 30д +2 | выше своей средней 58% монет из 284 | взлётов ≥25% за сутки 3% | позиции по рынку 7д +0% | толпа лонг/шорт 1.41 | премия -4.5
+Новости рынка: all eyes on bitcoin this weekend as [имя] is already disputing the us version of hormuz deal · bitcoin price analysis btc faces major resistance zone after 5 weekly surge · white house to outline plans for strategic bitcoin reserve [монета] [имя] crypto advisor says · congress is making stablecoins easier to use while bitcoin still waits for [имя] · [монета] etf inflows hit 55 4mln has institutional era begun for [имя] · 8 8 billion at risk can crypto avoid [дата] shakeout if u s stocks crack · crypto traders drive 500m oil bets on [имя] as hormuz closure threatens 100 crude · facing deception bitcoin dumps below # as us [имя] tensions threaten to escalate
+1| -48 -97 -91 +108 | -98 +135 | 62 | -74 | ×1.8 | +46 +157 | 100 | 42 0 | 2.44 +524 | 1.10 | +38.8 | -46.78 | 50.3 | 126 | 2 | +95 +265 +280 +1067 +1934 +2825 +2437 +3243 +4811 +91
+   о ней за 7 дней 10: ОНА siren manipulation price analysis · ОНА spikes 47 in squeeze driven move is 29 about to get wiped · ОНА collapses 90 after zachxbt allegations should you be concerned
+2| +5 -6 +15 +242 | -21 +286 | 21 | +130 | ×0.7 | -1 -47 | 21 | 23 52 | 0.77 -18 | 1.11 | +8.4 | +1.22 | 52.9 | 212 | 48 | -36 -39 -48 -13 -18 -21 -11 +6 +7 -4
+3| -0 -3 +4 -1 | -8 +6 | 3 | +2 | ×1.1 | -2 -2 | 18 | 10 0 | 1.40 -23 | 2.45 | -7.1 | +0.04 | 48.1 | 474 | 52 | -1 -1 -3 -4 -1 -2 +2 +3 +4 +0
+   о ней за 7 дней 3: ОНА course change · ОНА major developments · ОНА ranks among most viewed crypto assets coinmarketcap report
+4| -6 -32 -7 -77 | -78 +4 | 14 | -85 | ×0.2 | +4 +8 | 22 | 86 0 | 2.25 -2 | 1.97 | +7.1 | +1.60 | 48.5 | 450 | 36 | +25 +20 +23 +7 +9 +8 +6 +47 +25 +7
+   о ней за 7 дней 1: ОНА surges 16 but the threat of a sharp reversal looms
+5| -3 -14 -17 -26 | -48 +8 | 7 | -22 | ×0.4 | -4 +26 | 41 | 51 7 | 0.50 +10 | 1.03 | -156.1 | -6.76 | 49.2 | 370 | 187 | +19 +19 +20 +20 +21 +21 +19 +17 +17 +3
+6| +5 +14 +1 +201 | -26 +203 | 18 | +105 | ×1.3 | -0 -32 | 35 | 31 36 | 1.09 +71 | 1.38 | +32.1 | +1.20 | 49.9 | 184 | 81 | -15 -7 -18 -1 +19 -17 -8 -12 +11 -5
+7| +15 +41 +53 +140 | -14 +163 | 11 | +98 | ×6.8 | +4 +2 | 37 | 10 73 | 0.81 -3 | 1.38 | +35.5 | +3.79 | 50.8 | 119 | 138 | -32 -31 -33 -35 -17 -15 -27 -29 -24 -13
+8| +142 +209 +250 +167 | -2 +266 | 24 | +176 | ×25.9 | +38 +65 | 99 | 0 100 | 1.06 -29 | 1.42 | +20.5 | +1.50 | 50.2 | 156 | 22 | -65 -66 -65 -71 -70 -69 -70 -68 -65 -59
+9| +0 +10 +28 +25 | -23 +50 | 8 | +22 | ×1.3 | -9 -1 | 30 | 46 8 | 1.56 +15 | 1.05 | -5.2 | -0.52 | 49.6 | 474 | 148 | -16 -15 -21 -22 -17 -17 -4 -9 +6 -0
+10| +2 -12 -43 -60 | -68 +13 | 14 | -51 | ×0.3 | -2 -3 | 13 | 42 0 | 0.56 -14 | 1.26 | -63.6 | -9.43 | 49.6 | 356 | 68 | +76 +76 +75 +77 +68 +55 +55 +14 +6 -2
+11| -1 +20 +46 +286 | -6 +308 | 17 | +163 | ×1.2 | -0 -5 | 9 | 0 79 | 1.07 -3 | 0.94 | +24.1 | +4.00 | 51.6 | 341 | 62 | -60 -59 -37 -31 -41 -36 -33 -16 +2 +1
+12| -7 -27 -37 -74 | -83 +2 | 13 | -64 | ×0.3 | +5 +7 | 43 | 55 0 | 1.70 -15 | 1.53 | +5.0 | +1.54 | 49.0 | 184 | 28 | +88 +61 +60 +59 +48 +68 +42 +37 +38 +7
+
+### М13. Рынок: биткоин 1д +1.9 7д +3.4 30д +6, от максимума 50д -5%, к средней 50д +6% | средняя монета 1д +1.5 7д +2.0 30д -2 | выше своей средней 42% монет из 248 | взлётов ≥25% за сутки 0% | позиции по рынку 7д +2% | толпа лонг/шорт 2.54 | премия +1.6
+Новости рынка: the potential of mollars in a post ethereum etf market · bitcoin btc price rally [монета] [монета] advancement [имя] [монета] predictions bits recap [дата] 23 · # 05 23 [имя] ethereum etf issuers s1 # · bitcoin rally is far from over 2 · following the latest dashboard update crypto investors flock to blockdags 30 6m presale from retik finance lau · pre etf decision volatility over 200m in liquidations as bitcoin ethereum crash hard · secs reversal on ethereum etfs will spark the mother of all crypto rallies with memes set to moon like never b · [монета] etf on the horizon [монета] founder drops major hint
+1| -4 -13 -8 -22 | -22 +20 | 7 | -19 | ×0.8 | +7 -3 | 35 | 58 0 | 6.96 +39 | 2.07 | +8.1 | +0.61 | 47.3 | 161 | 78 | -6 +7 +2 +9 +11 +6 +12 +15 +13 +4
+2| +23 +16 +23 +25 | -3 +62 | 8 | +26 | ×6.0 | +34 +50 | 90 | 0 27 | 1.06 -49 | 1.55 | -0.5 | +0.21 | 49.3 | 444 | 97 | -33 -27 -27 -19 -16 -18 -12 -14 -18 -19
+3| +20 +85 +116 +92 | -0 +141 | 12 | +85 | ×8.9 | -20 +240 | 97 | 0 78 | 0.57 -73 | 1.01 | -5.6 | -0.30 | 50.9 | 390 | 24 | -58 -55 -55 -54 -54 -55 -53 -46 -32 -17
+4| +3 +60 +69 +196 | -9 +281 | 11 | +141 | ×3.9 | -6 +40 | 88 | 17 8 | 0.48 -56 | 1.17 | +3.9 | +0.18 | 50.9 | 509 | 5 | -58 -36 -42 -41 -44 -43 -46 -38 -17 -3
+5| +2 -2 +3 -10 | -10 +15 | 4 | -10 | ×1.1 | -4 +2 | 21 | 1 24 | 3.14 -6 | 2.05 | +4.7 | +0.30 | 46.9 | 509 | 239 | -11 -6 -6 -3 -4 -7 -3 +2 +2 -2
+6| -0 -4 +2 +93 | -26 +149 | 6 | +30 | ×0.3 | -5 -22 | 46 | 11 0 | 1.62 -17 | 1.47 | +4.3 | +0.23 | 48.3 | 509 | 12 | +3 +0 -3 -2 +11 +7 +3 +4 +4 +0
+7| +0 -5 -3 -14 | -14 +7 | 4 | -9 | ×1.0 | -0 +10 | 17 | 6 1 | 3.08 +5 | 1.38 | +0.5 | +0.21 | 49.1 | 509 | 136 | -5 -0 +0 +3 +2 -2 +0 +5 +4 -0
+8| +7 -1 +6 -40 | -41 +21 | 7 | -31 | ×1.3 | -2 +7 | 41 | 0 24 | 2.99 +20 | 2.31 | +3.4 | +0.21 | 49.2 | 45 | 63 | -7 -6 -8 -5 -0 -10 -7 +1 -3 -6
+   о ней за 7 дней 1: commodity nod for ethereum in etf ОНА wont halt secs war on crypto
+9| +16 +9 +16 -1 | -7 +29 | 6 | -0 | ×11.9 | +61 +57 | 94 | 0 8 | 1.92 -17 | 0.86 | -7.4 | +0.02 | 50.8 | 509 | 141 | -21 -14 -15 -14 -15 -18 -15 -8 -10 -13
+10| -1 -2 +15 -4 | -10 +24 | 6 | -6 | ×1.6 | -6 -6 | 31 | 19 17 | 2.78 +28 | 0.84 | -13.7 | -1.36 | 50.6 | 277 | 121 | -19 -11 -15 -13 -9 -15 -13 +2 +9 +1
+   о ней за 7 дней 2: 25 million crypto heist in 12 seconds mit siblings charged with ОНА fraud · [монета] [монета] is centralized ОНА capital founder says
+11| +0 -7 +4 -45 | -48 +13 | 6 | -46 | ×1.0 | -2 -23 | 48 | 16 2 | 3.68 -7 | 1.31 | +6.6 | +0.29 | 47.5 | 72 | 37 | +23 -7 -4 -4 -2 -4 -1 +7 +5 -0
+   о ней за 7 дней 2: crypto exchange [имя] discloses investment in l2 dex protocol ОНА · ОНА price soars over 10 as [имя] discloses key investment is 1 next
+12| +4 -3 +1 -25 | -26 +16 | 4 | -7 | ×0.7 | +0 +5 | 35 | 3 10 | 1.93 +13 | 1.35 | +2.0 | +0.21 | 48.7 | 509 | 183 | -13 -3 -5 -1 -2 -4 -0 +3 -0 -4
+
+### М14. Рынок: биткоин 1д -0.6 7д -1.4 30д +41, от максимума 50д -4%, к средней 50д +10% | средняя монета 1д -1.8 7д -1.0 30д +19 | выше своей средней 37% монет из 68 | взлётов ≥25% за сутки 0% | позиции по рынку 7д +8% | толпа лонг/шорт 2.33 | премия -2.9
+Новости рынка: breaking the state of arkansas offers a much need crypto boost via its latest bill · 1 4b [монета] dumped by 2 whales after elon [имя] changed the twitter logo to [монета] data · us congressman tom emmer says control freak senators and bad faith regulators want to control crypto · bitcoin btc and renq finance renq are the only 2 worth holding tokens for [дата] # · nuclear powered bitcoin mine # plants energized · how us regulatory actions are supporting hong kongs ambitions in the crypto space insights on [монета] conflux · top trader says [монета] ethereum based altcoins could outperform in next crypto rally but theres a catch · [монета] marketplace looksrare launches v2 says new iteration scalable efficient and flexible
+1| +4 +8 +21 +64 | -9 +76 | 8 | +17 | ×2.6 | +41 +148 | 92 | 31 4 | 0.82 -63 | 1.04 | -2.1 | +0.18 | 49.6 | 46 | 11 | -13 -12 -16 -17 -8 -9 -9 -8 +2 -4
+2| -3 -1 +0 +16 | -15 +21 | 4 | -5 | ×0.4 | -0 +16 | 17 | 1 0 | 3.70 -9 | 1.04 | -7.1 | -0.10 | 45.9 | 98 | 19 | -1 -1 -1 -0 -2 +0 +1 +1 +5 +3
+   о ней за 7 дней 2: polygons crypto unicorns game adds former ОНА esports head · new ОНА ОНА and [монета] [монета] rival predicted to show 30x growth in #
+3| -8 -18 -9 +163 | -35 +173 | 8 | +63 | ×0.5 | -6 -37 | 50 | 57 0 | 1.14 +27 | 1.00 | -5.1 | -7.92 | 48.3 | 98 | 1 | -21 +0 -2 +10 +29 +33 +25 +21 +12 +9
+   о ней за 7 дней 2: solar network ОНА rallies 223 · solar ОНА 228 price surge has investors looking into altcoins like digitoads toads with huge growth potential
+4| +4 +4 +15 +106 | -5 +106 | 7 | +38 | ×0.7 | +3 +10 | 42 | 0 4 | 0.70 -28 | 0.77 | -16.0 | -1.97 | 51.4 | 98 | 6 | -25 -17 -16 -13 -7 -3 -6 -3 -0 -4
+   о ней за 7 дней 1: best cryptos to buy now 8 [дата] ОНА klay [монета] [монета]
+5| +0 -1 -1 +26 | -31 +31 | 3 | -1 | ×0.2 | -3 +4 | 17 | 5 0 | 1.85 +5 | 1.08 | -0.5 | +0.21 | 49.2 | 98 | 67 | -1 +2 +3 +1 -1 +3 +2 +1 -1 -0
+6| -3 -3 -4 +17 | -24 +25 | 3 | -13 | ×0.2 | +4 +8 | 19 | 21 0 | 3.37 +16 | 1.08 | -1.5 | +0.21 | 45.6 | 61 | 51 | +5 +7 +5 +4 +1 +4 +4 +3 +2 +3
+7| +2 +0 -10 -17 | -52 +5 | 4 | -20 | ×0.2 | -5 +27 | 33 | 13 0 | 3.59 -27 | 0.98 | -1.9 | +0.13 | 48.0 | 33 | 37 | +11 +10 +11 +11 +7 +6 +6 -0 -1 -2
+8| +2 +2 +4 +25 | -18 +32 | 3 | -1 | ×0.8 | +5 +6 | 40 | 0 7 | 1.81 -22 | 1.03 | -0.5 | +0.21 | 49.2 | 98 | 65 | -5 -2 -4 -4 -6 -2 -2 -2 -3 -2
+9| -0 -2 +6 +93 | -11 +95 | 5 | +27 | ×0.5 | -3 -5 | 30 | 12 1 | 0.76 -15 | 0.78 | -2.8 | +0.19 | 49.1 | 98 | 26 | +3 -4 -7 -6 -4 +5 +6 +2 +4 +0
+10| +6 +11 +13 +39 | -3 +44 | 5 | +12 | ×4.8 | +124 +249 | 89 | 0 16 | 0.67 -75 | 0.98 | -6.7 | -0.35 | 49.8 | 98 | 27 | -18 -13 -13 -11 -13 -10 -11 -10 -8 -5
+11| -4 -7 +0 +22 | -19 +25 | 4 | -1 | ×0.5 | -10 +61 | 16 | 34 0 | 2.29 -5 | 1.03 | +3.0 | -0.03 | 47.2 | 98 | 31 | -3 -1 +2 -0 -2 +2 +3 +7 +2 +4
+12| -1 -1 -1 -4 | -30 +6 | 3 | -5 | ×0.2 | +2 +1 | 19 | 2 0 | 4.23 +9 | 1.04 | -4.2 | +0.20 | 47.2 | 98 | 52 | +5 +4 +1 +1 -2 +1 +1 +2 +4 +1
+
+### М15. Рынок: биткоин 1д +3.1 7д +8.5 30д +23, от максимума 50д -4%, к средней 50д +17% | средняя монета 1д +1.4 7д +8.2 30д +23 | выше своей средней 85% монет из 250 | взлётов ≥25% за сутки 0% | позиции по рынку 7д +6% | толпа лонг/шорт 3.27 | премия +9.8
+Новости рынка: as bitcoin crosses # traders are up to something interesting · regional banking crisis can still push btc to 1 million gfox poised for 6m this month · [монета] and [монета] uncertain as investors opt for new market opportunities on [имя] moneda presale · [имя] ethereum bitcoin [монета] are commodities why · bitcoin how this group caused a correction in btcs price · [имя] advisor expresses concern over crypto regulations · trader turns bullish on altcoin amid breakout of accumulation range maps path forward for [монета] and [монета · [монета] [монета] holders accumulating raboo rabt will bitcoin btc break above #
+1| +3 -1 +6 -17 | -24 +17 | 4 | -10 | ×0.5 | -2 +3 | 13 | 6 25 | 5.53 +5 | 1.53 | -0.2 | +0.07 | 47.7 | 335 | 96 | -5 -4 -5 -5 -9 -6 -5 +1 +2 -3
+2| +18 +33 +61 +488 | -0 +541 | 11 | +154 | ×0.9 | +7 +13 | 44 | 0 94 | 0.83 -40 | 2.17 | +11.6 | +1.36 | 50.4 | 70 | 5 | -27 -32 -30 -38 -39 -36 -30 -25 -13 -15
+   о ней за 7 дней 10: investors increase position in [монета] and dogwifhat ОНА amid dip [имя] moneda is prime to triumph over other · dogwifhat ОНА and slerf lead the way as nuggetrush sells 250 m tokens · dogwifhat ОНА outshines [монета] and [монета] 3 5 b tokens galaxy fox tokens sold in presale
+3| +15 +22 +38 +41 | -10 +62 | 8 | +35 | ×4.2 | +23 +50 | 89 | 13 17 | 3.28 -30 | 1.70 | +11.6 | +0.59 | 48.9 | 452 | 30 | -29 -32 -30 -28 -29 -27 -26 -18 -15 -13
+4| -16 -7 +60 +332 | -28 +424 | 17 | +166 | ×1.7 | -1 -17 | 70 | 43 15 | 2.32 +157 | 1.54 | +11.8 | +2.19 | 48.7 | 146 | 24 | -66 -65 -51 -37 -36 -13 -27 +8 +26 +19
+   о ней за 7 дней 46: can [монета] delete another zero during this [монета] [монета] holders explore new 100x ОНА · heres why investors look towards this #x exchange ОНА priced 0 029 · [монета] [монета] price forecast [имя] predicts new #x ОНА will surpass [монета] by [дата] #
+5| +6 +6 +18 +35 | -28 +51 | 5 | +21 | ×1.1 | +0 -1 | 43 | 1 57 | 2.45 -21 | 1.65 | +10.1 | +0.49 | 49.7 | 452 | 219 | -13 -16 -14 -15 -16 -14 -11 -5 -7 -6
+6| -1 -6 +0 +28 | -26 +43 | 4 | +17 | ×0.4 | +6 +12 | 19 | 12 9 | 3.73 +4 | 1.88 | +15.1 | +0.63 | 48.2 | 452 | 225 | -1 -5 -2 -0 -4 -1 -0 +6 +2 +1
+7| +17 +5 +23 +386 | -16 +444 | 9 | +101 | ×0.8 | +48 +28 | 77 | 0 63 | 2.40 -15 | 1.73 | +12.0 | +0.59 | 49.7 | 327 | 19 | -30 -29 -14 -19 -14 -8 -12 -5 -9 -15
+   о ней за 7 дней 15: top 3 meme coin picks for [дата] ОНА [монета] and nuggetrush · will [монета] or ОНА become a top 3 memecoin after this update · ОНА inu price prediction after 2 billion added in a month
+8| +5 +10 +18 +35 | -11 +61 | 5 | +27 | ×0.8 | +1 +13 | 38 | 0 24 | 5.26 +6 | 1.46 | +11.1 | +0.57 | 50.0 | 452 | 167 | -19 -22 -19 -15 -18 -16 -15 -9 -2 -5
+9| -4 -0 +3 -11 | -26 +25 | 5 | -3 | ×0.5 | +5 +8 | 20 | 4 17 | 4.22 -7 | 1.66 | +7.3 | +0.45 | 46.6 | 101 | 119 | -7 -12 -8 -3 -8 -4 -4 +0 +1 +4
+10| +8 +17 +26 +37 | -20 +65 | 8 | +29 | ×10.9 | +57 +67 | 98 | 47 2 | 2.89 +19 | 1.54 | +1.4 | +0.56 | 49.1 | 165 | 70 | -22 -18 -17 -21 -22 -19 -16 -15 -13 -8
+   о ней за 7 дней 1: [имя] meme coins fall former president fraud ОНА reduced
+11| -1 -7 +4 -31 | -32 +17 | 5 | -15 | ×0.5 | -2 +6 | 17 | 20 21 | 2.58 -2 | 2.35 | +8.6 | +0.61 | 45.4 | 135 | 221 | -2 -7 -6 -4 -7 -5 -4 +7 +4 +1
+12| +2 -1 +9 -20 | -24 +21 | 4 | -3 | ×0.4 | +4 +11 | 15 | 3 36 | 4.70 +25 | 1.43 | +10.3 | +0.53 | 50.0 | 452 | 248 | -2 -8 -8 -8 -10 -7 -6 +1 -1 -2
+
+### М16. Рынок: биткоин 1д +0.2 7д +2.1 30д +17, от максимума 50д -3%, к средней 50д +13% | средняя монета 1д +3.7 7д +0.8 30д +13 | выше своей средней 82% монет из 290 | взлётов ≥25% за сутки 1% | позиции по рынку 7д +3% | толпа лонг/шорт 1.70 | премия -2.8
+Новости рынка: krypto wochenausblick zolle aufgehoben bitcoin allzeithoch mind of [монета] launch · is bitcoin now digital gold in function not [монета] theory analyzing · bitcoin kurs prognose 150 000 dollar deutlich wahrscheinlicher als 100 000 dollar · the [монета] game why this tokens next move could shock the market · india crypto industry seeks relief from 30 pct tax burden · crypto traders analysts build stronger case for altseason · half of [монета] z and millennials have invested in crypto assets according to new [имя] report · memecoins tank as [монета] [монета] [монета] and [монета] lead losses bitcoin to blame
+1| +1 +2 +8 +517 | -25 +640 | 11 | +135 | ×0.4 | -4 -9 | 62 | 7 2 | 1.09 -7 | 1.26 | -2.4 | +0.19 | 48.9 | 147 | 8 | -21 -0 -2 -7 -9 +26 +1 -2 +7 -1
+   о ней за 7 дней 3: ОНА mew crypto [монета] after [имя] listing whats next · solanas ОНА and new [монета] rival lightchain ai both projected to hit 500 gains [монета] · catzilla is heating up could it grow # to reach 0 10 [монета] ask the first ОНА believers
+2| +2 -5 -8 -67 | -72 +16 | 5 | -51 | ×0.2 | -2 -17 | 15 | 23 1 | 1.72 +26 | 3.17 | -0.3 | +2.84 | 54.8 | 67 | 198 | -3 +4 +6 +8 +3 +10 -1 +6 +4 -2
+3| +14 +15 +9 +152 | -17 +189 | 8 | +75 | ×1.8 | +8 -0 | 65 | 13 36 | 1.68 +1 | 2.09 | -1.8 | -0.26 | 49.6 | 147 | 29 | -9 -6 -6 -8 -0 +1 -12 -13 -9 -12
+4| +4 -2 +2 +43 | -54 +70 | 10 | +22 | ×0.4 | +4 +1 | 38 | 29 0 | 1.06 -32 | 2.28 | +8.7 | +0.36 | 48.8 | 123 | 106 | -3 -1 -0 -2 +5 +33 +5 +2 +6 -4
+5| +53 +61 +64 +80 | -9 +101 | 10 | +76 | ×19.5 | +115 +183 | 100 | 0 9 | 0.79 -60 | 1.24 | -3.6 | +0.10 | 50.9 | 147 | 21 | -40 -39 -40 -39 -37 -34 -42 -38 -38 -35
+6| +1 +0 +19 -22 | -27 +23 | 7 | -0 | ×0.7 | -7 +83 | 49 | 10 0 | 1.50 +11 | 1.25 | -16.7 | -8.10 | 46.4 | 146 | 61 | -11 -13 -14 -16 -15 -13 -11 -0 +10 -1
+7| +4 -3 +4 -64 | -72 +6 | 5 | -46 | ×0.2 | -0 +14 | 19 | 40 0 | 2.08 -3 | 1.27 | -3.9 | -0.71 | 48.4 | 105 | 63 | +4 -0 -2 -4 -2 +5 +10 +3 +2 -4
+   о ней за 7 дней 8: [монета] ОНА 2 solaxy nova 100x kriptovaluta hr · [монета] ОНА 2 solx crypto #x potential jp · ethereums ОНА 2 boom continues but presale buyers say lightchain ai is the real opportunity of #
+8| +2 +2 -1 +184 | -27 +185 | 11 | +63 | ×0.3 | +2 -5 | 33 | 18 7 | 1.20 -15 | 1.51 | -0.9 | +0.23 | 49.7 | 147 | 73 | -9 -0 -5 +1 +10 +27 +3 -2 +5 -2
+9| +5 +5 +4 +40 | -4 +47 | 5 | +25 | ×1.0 | +1 -3 | 18 | 0 20 | 1.47 +1 | 2.04 | -3.3 | +0.15 | 50.6 | 147 | 81 | -13 -10 -4 -4 -2 +2 -6 -4 -1 -5
+   о ней за 7 дней 1: ОНА crypto can force a price rally to 7 only if certain conditions are [монета]
+10| +4 +7 -8 -7 | -28 +31 | 6 | -7 | ×0.1 | +0 -11 | 13 | 29 8 | 1.35 -1 | 1.59 | +0.4 | +0.27 | 48.1 | 36 | 193 | +2 -3 -5 +9 +1 +8 -6 -6 +5 -3
+11| -5 -3 -3 +8 | -19 +11 | 5 | +1 | ×1.2 | +17 +2 | 37 | 56 0 | 2.58 +73 | 2.09 | -3.1 | +0.09 | 49.1 | 147 | 82 | +2 +2 +4 +3 +8 +17 +4 +3 +8 +5
+12| +32 +47 +41 +118 | -4 +167 | 10 | +98 | ×5.2 | +47 +12 | 86 | 0 49 | 0.34 -55 | 1.21 | -3.5 | +0.17 | 51.3 | 42 | 23 | -47 -47 -38 -29 -37 -36 -36 -32 -29 -24
+
+### М17. Рынок: биткоин 1д -0.2 7д +1.3 30д -3, от максимума 50д -7%, к средней 50д -2% | средняя монета 1д -0.3 7д +1.2 30д -2 | выше своей средней 25% монет из 174 | взлётов ≥25% за сутки 1% | позиции по рынку 7д +1% | толпа лонг/шорт 2.25 | премия -2.4
+Новости рынка: the us [имя] might approve numerous spot btc etfs at the same time [имя] wood thinks · google bards top 10 crypto picks for # · barbie margot robbie bitcoin ken mattel nfts · bitcoin price livermores speculative chart · top crypto analyst predicts new high for ethereum based altcoin updates outlook on [монета] · crypto breach hackers make off with # · [имя] acquires crypto data aggregator firm zabo for undisclosed · ethereum [дата] trading volume on [имя] surpass bitcoin fuelled by interest in defi
+1| -0 -2 +1 +45 | -31 +46 | 3 | +10 | ×0.1 | -3 -6 | 17 | 2 0 | 1.49 -2 | 0.86 | -3.9 | +0.06 | 50.4 | 222 | 28 | +9 +5 +1 -1 -1 +0 +1 +2 +3 +0
+   о ней за 7 дней 13: 5 factors that could send ОНА to 1 · augusts top 3 crypto picks ОНА ОНА digitoads toads and [монета] [монета] · best altcoins to invest now for high roi ОНА ОНА [монета] [монета] and pomerdoge pomd
+2| +5 +6 +9 +33 | -4 +37 | 4 | +19 | ×1.9 | +88 +90 | 83 | 0 15 | 0.43 -62 | 0.98 | -8.6 | +0.08 | 50.8 | 178 | 73 | -3 -8 -9 -9 -13 -11 -6 -6 -8 -5
+3| -3 -3 -1 -24 | -33 +24 | 4 | -18 | ×0.5 | -3 -24 | 24 | 28 0 | 2.57 +33 | 0.99 | -6.0 | +0.08 | 47.4 | 222 | 13 | +3 -4 +2 +1 +4 +4 +3 +3 +2 +3
+   о ней за 7 дней 10: [имя] labs invests 5m in ОНА following 60m [дата] hack · top crypto exchange [имя] sinks # into curve ОНА following massive hack on the defi platform · [монета] dao buying ОНА with usdt
+4| +11 +10 +27 +17 | -20 +38 | 11 | +12 | ×3.0 | +31 +348 | 90 | 0 12 | 1.24 -32 | 0.93 | -81.2 | -12.11 | 50.3 | 222 | 10 | -15 -17 -17 -22 -27 +10 +0 -9 -9 -10
+5| +33 +29 +56 +44 | -5 +60 | 10 | +40 | ×11.7 | +265 +1586 | 98 | 0 18 | 0.24 -79 | 0.99 | -145.3 | -18.74 | 52.2 | 222 | 9 | -34 -36 -36 -36 -36 -33 -18 -23 -24 -25
+6| -1 -1 -1 -1 | -13 +5 | 2 | -2 | ×0.3 | -3 -11 | 16 | 4 0 | 2.18 +22 | 1.46 | -1.1 | +0.21 | 49.8 | 222 | 130 | +3 +2 +2 +1 +2 +0 +0 +1 +0 +1
+   о ней за 7 дней 1: digitoads ОНА staking yields the highest in defi toads next 10x gem
+7| +4 +5 -5 -32 | -40 +11 | 4 | -21 | ×0.2 | -9 -4 | 23 | 5 18 | 2.61 -30 | 1.10 | +0.7 | +0.21 | 48.3 | 37 | 76 | +14 +12 +8 +5 -5 -4 -7 -5 -5 -4
+   о ней за 7 дней 2: the bluelight inc game is on the ОНА of massive changes · is [монета] dot on the ОНА of initiating another recovery
+8| -0 -3 +0 -1 | -11 +3 | 2 | -3 | ×0.4 | +1 +9 | 12 | 6 0 | 3.81 +15 | 1.41 | -3.5 | +0.16 | 44.2 | 222 | 112 | +4 +3 +1 -0 -0 +1 +2 +3 +1 +0
+9| +13 +7 +4 +77 | -47 +78 | 6 | +38 | ×0.6 | +36 -33 | 82 | 0 30 | 1.04 -47 | 0.81 | -21.3 | -4.82 | 50.3 | 222 | 20 | -16 -13 -7 -4 -4 -7 -4 -6 -9 -11
+10| +0 -2 -0 +3 | -20 +8 | 4 | -6 | ×8.4 | +24 +200 | 88 | 0 2 | 1.17 -47 | 0.95 | -21.8 | -0.39 | 50.4 | 222 | 64 | +5 +2 +2 +0 +0 +2 +1 +2 -4 -0
+11| -2 +3 -4 -13 | -26 +9 | 4 | -12 | ×0.8 | -6 -6 | 30 | 2 2 | 1.61 -9 | 0.98 | -3.0 | +0.06 | 48.8 | 189 | 52 | +6 +7 +7 +4 -2 -1 -4 -3 -1 +2
+12| +1 -3 +5 -2 | -19 +17 | 2 | -4 | ×0.2 | +1 -29 | 13 | 0 2 | 2.21 +15 | 0.98 | +6.3 | +0.42 | 49.1 | 222 | 117 | +2 -5 -4 -4 -3 +1 +3 +3 -0 -1
+
+### М18. Рынок: биткоин 1д -11.0 7д -30.1 30д -30, от максимума 50д -42%, к средней 50д -32% | средняя монета 1д -33.6 7д -54.9 30д -59 | выше своей средней 1% монет из 136 | взлётов ≥25% за сутки 0% | позиции по рынку 7д -10% | толпа лонг/шорт 1.82 | премия -8.8
+Новости рынка: [имя] foundation guard [монета] moved 1 4 billion bitcoin to exchange · ricardo salinas btc masterclass pt 3 keiser herbert · our ambition is to become the amazon of crypto interview with coinbases guillaume chatain · bitcoin how btcs recent crash has aggravated its chances of touching # · india to levy 28 gst on all crypto transactions · bitcoin miners headed for a shutdown as mining difficulty surges 4 89 · bitcoin breaks below 28 # recording its lowest level since [дата] # · fasb votes to review accounting rules for crypto on balance sheets [имя]
+1| -6 -6 -14 -7 | -24 +5 | 8 | -6 | ×2.1 | — +87 | 84 | 27 0 | 0.58 — | 1.05 | -19.1 | +0.00 | 52.8 | 40 | 56 | +18 +8 +9 +16 +13 +12 +11 +7 +11 +7
+2| -32 -42 -54 -61 | -64 +5 | 15 | -61 | ×3.0 | -2 -9 | 96 | 72 0 | 1.82 -34 | nan | -13.3 | -0.30 | 49.4 | 131 | 128 | +103 +101 +97 +119 +92 +84 +77 +72 +54 +47
+3| -97 -100 -100 -100 | -100 +7 | 93 | -100 | ×7.8 | +839 +6858 | 100 | 100 0 | 2.94 +56 | nan | -578.7 | -3.90 | 50.7 | 126 | 1 | +31034 +31560 +31034 +32437 +30042 +27149 +24283 +23395 +11058 +3835
+   о ней за 7 дней 51: ОНА [имя] postmortem was it a coordinated attack or a ponzi · terraform labs ceo [имя] announces recovery plan for ОНА [имя] following crash · south korean exchanges warn ОНА investors as [имя] collapse mirrors titan saga
+4| -23 -31 -40 -40 | -44 +3 | 8 | -40 | ×2.9 | -1 +6 | 65 | 92 0 | 2.43 -38 | nan | -8.0 | -0.36 | 48.9 | 131 | 13 | +61 +61 +59 +67 +56 +55 +48 +45 +30 +30
+   о ней за 7 дней 4: opera browser integrates ОНА chain bringing its 350m users to web3 · opera crypto browser now supports ОНА chain · 3 cryptocurrencies that could make you a millionaire logarithmic finance log [имя] coin ОНА and [имя] [имя]
+5| -36 -48 -65 -47 | -79 +13 | 21 | -58 | ×0.7 | -15 -41 | 100 | 38 3 | 1.73 -60 | nan | -14.0 | -0.23 | 50.0 | 55 | 4 | +194 +162 +145 +186 +133 +111 +106 +93 +48 +56
+   о ней за 7 дней 12: [монета] ОНА and [монета] price analysis 10 [дата] · ОНА price tumbles 25 despite this bullish signal whats next · ОНА ОНА to swing high or stumble even lower metrics have the answer
+6| -42 -53 -63 -68 | -77 +3 | 16 | -69 | ×1.1 | -26 -12 | 98 | 81 0 | 1.83 -41 | nan | +13.1 | +0.03 | 49.3 | 131 | 73 | +165 +158 +152 +172 +139 +129 +122 +115 +89 +71
+7| -57 -89 -91 -92 | -92 +47 | 46 | -92 | ×4.3 | -23 +462 | 100 | 41 0 | 1.64 -44 | nan | -153.7 | -2.14 | 51.4 | 65 | 30 | +853 +873 +854 +964 +1097 +1006 +796 +775 +372 +133
+8| -43 -51 -58 -72 | -73 +3 | 19 | -72 | ×1.9 | +9 -17 | 94 | 88 0 | 1.70 -53 | nan | -78.0 | -2.67 | 51.0 | 126 | 14 | +102 +91 +85 +139 +113 +102 +94 +103 +90 +75
+   о ней за 7 дней 3: a continued recovery in ОНА depends on these factors · analyzing the best case scenario for ОНА near term price action · can ОНА continue to seek more upside amidst the bearish noise
+9| -6 -14 -15 +25 | -21 +25 | 13 | +7 | ×3.1 | +12 -21 | 91 | 19 14 | 0.59 -16 | nan | -34.9 | -0.60 | 53.0 | 126 | 5 | -2 -4 -3 +17 +7 +12 +13 +16 +6 +6
+   о ней за 7 дней 24: ОНА decoding the odds of ОНА defeating the market trend · ОНА dao deploys 2 billion to protect ОНА following the [имя] crash · after [имя] is ОНА next ОНА short interest skyrockets
+10| -51 -63 -71 -75 | -78 +14 | 25 | -76 | ×2.7 | +1 -19 | 100 | 42 0 | 1.59 -57 | nan | -28.8 | -0.05 | 49.4 | 126 | 38 | +209 +197 +177 +247 +190 +181 +171 +174 +125 +106
+11| -19 -23 -35 -37 | -40 +4 | 8 | -37 | ×2.9 | +2 -2 | 79 | 89 0 | 1.47 -33 | nan | -7.6 | +0.12 | 49.6 | 131 | 2 | +50 +50 +47 +55 +45 +40 +33 +30 +23 +24
+   о ней за 7 дней 52: will ОНА secure enough support from [монета] market to strengthen its recovery · ОНА history doesnt repeat but rhymes as ОНА appears poised for · [имя] wont tax bitcoin ОНА sold after one year of possession
+12| -46 -58 -66 -70 | -75 +5 | 18 | -70 | ×2.0 | +1 +40 | 96 | 78 0 | 1.56 -42 | nan | +1.7 | +0.04 | 48.6 | 131 | 101 | +179 +173 +167 +193 +162 +152 +140 +136 +101 +85
+
+### М19. Рынок: биткоин 1д -3.3 7д -10.3 30д -10, от максимума 50д -17%, к средней 50д -6% | средняя монета 1д -5.1 7д -12.9 30д -25 | выше своей средней 2% монет из 126 | взлётов ≥25% за сутки 0% | позиции по рынку 7д +4% | толпа лонг/шорт 2.71 | премия -6.3
+Новости рынка: malaysias bitcoin miners steal electricity worth 550 million as utility firm steps in · bitcoin falls back to # as [имя] steps up bombardment of [имя] · heres whats coming for bitcoin now that btc is below # according to top crypto analyst · five ways to minimize your crypto tax hit · this week crypto twitter [имя] cancels airdrop opensea bans users in [имя] · almost 70 million in crypto donated to [имя] · crypto analyst predicts ethereum competitor [имя] [имя] rallies to new all time highs as ecosystem explodes · heres whats next for ethereum disruptors [монета] [монета] and avalanche [монета] according to popular crypto 
+1| -6 -7 -17 -16 | -25 +5 | 4 | -14 | ×0.9 | +2 +8 | 24 | 78 0 | 2.15 -8 | 0.67 | -6.4 | +0.04 | 48.5 | 65 | 39 | +13 +16 +13 +21 +21 +18 +15 +7 +8 +6
+   о ней за 7 дней 2: new range highs for ОНА wheres the risk to reward · ОНА [монета] sushi price analysis 03 [дата]
+2| -1 -2 -8 -22 | -27 +20 | 5 | -9 | ×1.8 | +10 +22 | 65 | 9 0 | 1.70 +18 | 0.85 | -17.2 | -0.33 | 51.7 | 65 | 110 | +1 +7 -1 +9 +13 +8 +8 +2 +5 +1
+3| -6 -6 -16 -29 | -37 +6 | 5 | -25 | ×0.8 | +2 +15 | 34 | 73 0 | 5.44 +24 | 0.97 | -6.7 | -0.17 | 49.4 | 65 | 12 | +12 +13 +8 +19 +22 +18 +13 +7 +10 +6
+   о ней за 7 дней 33: over # nfts minted on ОНА · flickto and abcd the ОНА partnership to bring haskell talent to the deme mission · ОНА ОНА set for 7th consecutive monthly red candle is a bounce due
+4| -9 -22 — -38 | -46 +1 | 7 | -37 | ×2.8 | -14 — | 86 | 65 0 | 4.46 +38 | 0.92 | -7.8 | -0.31 | 49.2 | 62 | 3 | +26 +nan +nan +nan +42 +53 +42 +29 +30 +9
+   о ней за 7 дней 5: as two defi heavyweights exit the game ОНА and [монета] tokens experienced the biggest · heres why fantom ОНА tanked 20 and its defi tvl also corrected 21 · fantom ОНА ceo clears confusion over andre cronjes departure
+5| -5 -5 -12 -19 | -33 +9 | 4 | -15 | ×0.7 | +4 +3 | 43 | 50 0 | 2.70 +1 | 0.99 | -1.5 | +0.21 | 46.9 | 65 | 125 | +10 +13 +5 +14 +16 +13 +9 +5 +8 +5
+6| -6 -14 — +37 | -22 +61 | 7 | +22 | ×1.6 | -4 — | 75 | 62 0 | 1.24 +60 | 0.98 | -6.6 | -0.27 | 49.4 | 62 | 2 | -9 +nan +nan +nan +21 +18 +16 +17 +15 +6
+   о ней за 7 дней 15: this week in coins bitcoin reverses rally as ОНА and near protocol surge · ethereum rival [имя] ОНА [монета] [монета] and three additional altcoins bullish for this month crypto strateg · crypto analyst predicts ethereum competitor [имя] ОНА rallies to new all time highs as ecosystem explodes
+7| -8 -15 -19 -45 | -48 +2 | 5 | -35 | ×0.9 | +3 +22 | 40 | 77 0 | 3.75 +6 | 1.10 | -9.9 | -0.66 | 48.3 | 65 | 30 | +22 +24 +14 +23 +31 +37 +28 +18 +17 +9
+8| +3 -4 — -50 | -52 +35 | 7 | -15 | ×1.0 | +9 — | 82 | 4 7 | 1.94 -22 | 0.88 | -8.0 | -0.05 | 49.4 | 62 | 20 | +18 +nan +nan +nan +26 +18 +13 +4 +5 -3
+9| +2 -11 — +18 | -19 +57 | 8 | +24 | ×1.6 | +6 — | 70 | 15 1 | 0.88 +25 | 0.75 | -2.9 | +0.14 | 49.5 | 62 | 23 | -23 +nan +nan +nan +5 +17 +17 +12 -1 -2
+10| -5 -5 -10 -1 | -36 +9 | 5 | -11 | ×0.4 | +3 +12 | 62 | 32 0 | 5.41 +29 | 0.89 | -5.3 | +0.04 | 47.8 | 65 | 11 | +8 +9 +4 +12 +20 +15 +9 +5 +9 +6
+   о ней за 7 дней 14: ОНА and designer wear · ОНА can rally yes but the [монета] killer needs to shed this · ethereum whales rush into ОНА ОНА and several defi altcoins in an uncertain market whalestats
+11| +20 +14 — +120 | -3 +164 | 11 | +91 | ×4.7 | +41 — | 87 | 0 47 | 0.28 -55 | 1.04 | -9.9 | -0.75 | 52.0 | 62 | 5 | -52 +nan +nan +nan -19 -18 -15 -12 -20 -16
+   о ней за 7 дней 3: ОНА doubles in 30 days despite all vulnerable fundamental factors · ОНА fomo wont work for a sustainable rally heres what will · ОНА token jumps 100 this week heres why
+12| -4 -23 -5 -9 | -26 +30 | 8 | -7 | ×2.2 | +18 +19 | 82 | 76 0 | 2.09 +188 | 0.81 | -8.3 | -0.29 | 50.6 | 65 | 35 | +3 +9 -0 +6 +11 +18 +26 +30 +13 +4
+
+### М20. Рынок: биткоин 1д +0.3 7д -4.7 30д +3, от максимума 50д -19%, к средней 50д -8% | средняя монета 1д +1.1 7д -7.1 30д +3 | выше своей средней 7% монет из 192 | взлётов ≥25% за сутки 0% | позиции по рынку 7д +2% | толпа лонг/шорт 1.93 | премия -4.8
+Новости рынка: buy the dip crypto whales are heavily accumulating [монета] matic and this new altcoin · [имя] charges crypto advisor for storing money at [имя] · crypto week ahead btc eyes # while ai tokens outperform memecoins · bitcoin dives below # after stock market rout · bitcoin liquidations surge with sp 500 fall 75 crash likely · [монета] [монета] mpeppe mpepe 3 cryptocurrencies to watch ahead of winter [монета] · analysts caution 20 bitcoin decline as us rate cut fuels recession fears · monochrome applies to list ethereum etf on cboe australia
+1| +2 -7 -13 -21 | -44 +6 | 6 | -37 | ×1.4 | +6 +15 | 44 | 33 0 | 2.96 -1 | 1.05 | -7.3 | -0.03 | 49.1 | 155 | 23 | +57 +40 +32 +15 +11 +10 +9 +7 +8 -2
+   о ней за 7 дней 2: ОНА whales offload 22 mln ОНА at 7 mln loss crash incoming · pure [монета] more than a decentralized version of ОНА
+2| -2 -7 -14 -16 | -36 +7 | 6 | -24 | ×0.6 | +2 +16 | 27 | 41 0 | 3.78 +20 | 1.08 | -6.3 | -0.60 | 48.5 | 309 | 30 | +39 +30 +25 +16 +10 +10 +8 +8 +7 +2
+   о ней за 7 дней 1: ОНА down 23 in a week as investors eye new on chain projects
+3| +8 +11 +5 -1 | -11 +23 | 6 | -14 | ×14.8 | +70 +148 | 97 | 62 4 | 1.29 -54 | 0.93 | -8.7 | -0.07 | 50.1 | 613 | 46 | +5 -1 -4 -5 -5 -7 -9 -10 -10 -7
+   о ней за 7 дней 1: ОНА hits 0 214 atl but bullish signs emerge what happens now
+4| +23 +16 +12 +19 | -20 +29 | 9 | -7 | ×8.6 | +165 +147 | 92 | 1 8 | 1.47 -65 | 0.81 | -15.9 | -0.44 | 50.5 | 328 | 66 | +10 +0 -4 -11 -11 -12 -14 -14 -12 -19
+5| +7 +7 +1 +40 | -29 +42 | 7 | +4 | ×0.9 | +6 -10 | 69 | 0 14 | 0.83 -28 | 1.96 | -4.6 | +0.13 | 49.0 | 267 | 7 | +30 +13 +8 -1 -1 -5 -2 -7 +2 -7
+6| -4 +23 +68 +2 | -17 +86 | 14 | +1 | ×5.4 | -14 +279 | 80 | 19 25 | 0.93 +3 | 1.25 | +5.0 | +2.11 | 50.7 | 613 | 8 | -35 -37 -39 -41 -43 -37 -29 -19 +6 +4
+7| +2 +2 -11 +12 | -25 +25 | 7 | -10 | ×1.1 | -5 -4 | 52 | 5 0 | 1.46 +8 | 1.74 | -4.1 | +0.01 | 49.4 | 613 | 12 | +26 +26 +14 +13 +24 +24 +12 -2 +4 -2
+8| +0 +2 -3 +31 | -12 +34 | 6 | +2 | ×0.8 | -4 -19 | 21 | 20 2 | 2.37 -8 | 1.24 | -4.5 | +0.02 | 49.0 | 613 | 130 | +6 +3 +6 +4 +2 -1 -0 -2 +6 -0
+9| +1 -10 -8 +41 | -23 +48 | 9 | -0 | ×1.6 | +5 +63 | 62 | 42 0 | 1.26 +8 | 0.72 | -5.8 | -0.21 | 49.6 | 283 | 77 | +22 +18 +16 +9 +8 +9 +11 +11 +9 -1
+10| +4 +6 -5 +22 | -16 +25 | 7 | -5 | ×6.3 | +53 +47 | 93 | 42 6 | 1.78 -24 | 1.07 | -5.1 | +0.01 | 49.2 | 613 | 56 | +14 +13 +11 +5 +1 -4 -5 -6 -4 -4
+11| +2 -10 -14 -32 | -41 +5 | 5 | -35 | ×0.8 | +3 -2 | 48 | 32 0 | 3.66 +25 | 1.52 | -5.8 | +0.03 | 49.9 | 111 | 11 | +26 +17 +21 +17 +11 +10 +11 +11 +10 -2
+   о ней за 7 дней 24: bitcoin might ОНА benefit from federal reserve rate cuts former bitmex ceo explains why · bitcoins dip [дата] keep dipping if this trendline is ОНА breached says analyst · trumps defi venture leverages [монета] and ethereum ОНА bitcoin with open source approach
+12| +5 +6 -0 +43 | -26 +46 | 6 | +2 | ×0.9 | +7 -4 | 59 | 1 19 | 1.09 -14 | 1.43 | -5.4 | +0.03 | 50.0 | 490 | 14 | +19 +11 +3 +0 -2 -2 -4 -6 +0 -5
+   о ней за 7 дней 11: mysten labs aims for # delivery of its handheld gaming device with ОНА blockchain integration · dual chain intel markets will land on the moon with 25x potential as ОНА and polygon matic investors give a ha · ОНА game machine suiplay0x1
+
+### М21. Рынок: биткоин 1д +1.5 7д -1.6 30д -4, от максимума 50д -23%, к средней 50д -9% | средняя монета 1д -0.5 7д -0.2 30д -8 | выше своей средней 11% монет из 134 | взлётов ≥25% за сутки 0% | позиции по рынку 7д +5% | толпа лонг/шорт 2.36 | премия -5.6
+Новости рынка: crypto strategist predicts big bounces for bitcoin and one ethereum rival here are his targets · moshnake [монета] and [монета] are 3 legitimate crypto investments to pursue in # · new [имя] ceo says crypto exchange wont be registering with the [имя] report · bitcoin miner iris energy to sell 100 million in equity to b riley · crypto corner the sports slice 51 · trader tone vays says bitcoin capitulation imminent heres his new crypto outlook · # 09 25 bitcoin and ether sink lower fed fights inflation with new rate hike this week in markets # · # 09 26 hacker steals # from crypto vanity address as exploits continue #
+1| +3 +2 -1 -20 | -25 +49 | 9 | -21 | ×0.7 | +15 +18 | 59 | 4 1 | 1.67 -12 | nan | +1.8 | +0.17 | 49.9 | 268 | 19 | -13 -7 -10 +1 +11 -5 -1 -2 -1 -3
+   о ней за 7 дней 12: ОНА ОНА is officially migrating to [монета] [монета] blockchain after community vote · ОНА execs and friends allegedly hoarded majority of wealth report · new investigation accuses ОНА insiders of amassing riches at communitys expensive
+2| +10 +9 +17 +9 | -2 +25 | 5 | +3 | ×9.9 | +151 +182 | 94 | 0 10 | 0.50 -70 | nan | -13.7 | -0.26 | 52.4 | 263 | 51 | -14 -12 -14 -14 -14 -15 -11 -9 -6 -9
+3| -6 +0 +21 +41 | -15 +52 | 9 | +30 | ×2.2 | -5 +36 | 69 | 20 0 | 1.40 +40 | nan | -6.4 | -0.22 | 49.0 | 263 | 2 | -28 -21 -16 -18 -13 -14 +2 -0 +5 +6
+   о ней за 7 дней 60: ОНА lawsuit will judge agree with ОНА motions · ОНА which way to go delineating the effects of previous bull run · ОНА partner launched payment solution argentina
+4| -2 -2 -16 -36 | -45 +3 | 4 | -31 | ×0.8 | +3 +19 | 38 | 23 0 | 4.00 -1 | nan | -5.2 | -1.19 | 47.6 | 263 | 34 | +64 +65 +21 +20 +14 +9 +7 +3 +4 +2
+5| -1 -1 +0 -1 | -12 +8 | 3 | -8 | ×0.7 | -3 +9 | 30 | 0 0 | 3.41 +7 | nan | -7.5 | +0.07 | 45.7 | 263 | 95 | +0 +4 +2 -0 -1 -1 +1 +1 +3 +1
+6| -1 +1 +18 +35 | -5 +44 | 6 | +14 | ×1.4 | -5 +13 | 47 | 0 7 | 1.18 +31 | nan | -5.5 | -0.17 | 50.0 | 268 | 32 | -10 -13 -17 -15 -12 -7 -2 -1 -1 +1
+7| -7 +19 +15 +15 | -13 +26 | 7 | +8 | ×5.9 | -38 +120 | 95 | 0 1 | 0.59 -74 | nan | -23.3 | -0.84 | 50.7 | 40 | 43 | -8 -7 -12 -13 -14 -16 -14 -16 -9 +7
+8| +2 +6 +4 +11 | -23 +12 | 4 | -5 | ×0.2 | -11 +1 | 37 | 0 8 | 2.19 -29 | nan | -3.4 | -0.08 | 48.9 | 268 | 98 | +3 +5 -1 -4 -6 -5 -4 -5 -2 -2
+9| -4 +6 +4 +39 | -20 +49 | 8 | +18 | ×0.7 | -24 -3 | 50 | 44 1 | 1.87 -11 | nan | -8.1 | -1.71 | 48.6 | 268 | 24 | -1 +11 +5 -4 -12 -1 -3 -5 +11 +4
+10| -1 -1 -2 -7 | -18 +6 | 4 | -13 | ×1.0 | -1 +10 | 50 | 1 0 | 1.62 +23 | nan | -13.0 | -0.89 | 48.0 | 268 | 91 | +9 +9 +5 +2 -1 -0 +2 +1 +2 +1
+11| +1 +1 +3 -60 | -62 +20 | 6 | -43 | ×0.3 | -10 -17 | 44 | 1 8 | 2.76 +2 | nan | -4.3 | +0.14 | 47.9 | 263 | 41 | +6 +10 +5 -3 -6 -9 -6 -1 +0 -1
+12| -2 -4 -0 -11 | -17 +6 | 5 | -17 | ×0.9 | -1 +8 | 39 | 26 0 | 4.05 +36 | nan | -5.1 | +0.08 | 47.4 | 263 | 28 | +2 +5 +2 +0 -0 -0 +5 +4 +7 +2
+   о ней за 7 дней 3: can moshnake grow to the size of ОНА or [монета] · a hail mary in the works for ОНА heres what you should know · now or never buy uniglo glo [монета] [монета] [монета] [монета] and sandbox ОНА
+
+### М22. Рынок: биткоин 1д -4.4 7д -12.0 30д -9, от максимума 50д -15%, к средней 50д -7% | средняя монета 1д -9.4 7д -28.4 30д -35 | выше своей средней 10% монет из 397 | взлётов ≥25% за сутки 1% | позиции по рынку 7д -24% | толпа лонг/шорт 1.53 | премия -3.6
+Новости рынка: snorter and bitcoin hyper ai predictions next meme coin cycle hr · bitcoin drops [монета] nears 0 63 while moonbull presale smashes past # as the best #x crypto to buy this mont · bitcoin holds # but traders [монета] bet 1 15b on crash to # · bitcoin holding strong yet [имя] insider opens massive 120m short position who wins again · [монета] price prediction by [имя] snorter token could be next #x crypto · lombard and story partner to revolutionize creator economy via bitcoin backed infrastructure · [имя] acquires gtreasury for 1 billion expanding into treasury markets · # 10 16 florida bitcoin etfs state pension funds #
+1| +1 +1 +46 +228 | -22 +232 | 16 | +127 | ×0.4 | -2 -4 | 15 | 0 34 | 2.11 -12 | 2.26 | +8.8 | +1.12 | 48.1 | 163 | 81 | -29 -33 -29 -32 -30 -30 -15 -1 -1 -1
+2| +96 +146 +98 +69 | -16 +703 | 26 | +118 | ×13.4 | +99 +43 | 100 | 37 7 | 0.60 -71 | 1.54 | +6.5 | -0.07 | 50.6 | 34 | 56 | -57 -59 -56 -49 -67 -68 -64 -59 -55 -49
+3| -7 -10 -29 -68 | -69 +148 | 15 | -60 | ×0.3 | +1 -15 | 7 | 81 0 | 1.18 -1 | 3.60 | +0.5 | +0.29 | 50.8 | 147 | 261 | +67 +47 +43 +41 +1 +0 +45 +12 +14 +7
+4| -10 -13 -45 -82 | -84 +249 | 22 | -64 | ×0.1 | -3 -25 | 33 | 88 0 | 2.07 +20 | 1.80 | +0.0 | +0.17 | 47.5 | 120 | 70 | +108 +90 +79 +83 +5 +12 +15 +15 +17 +11
+5| -10 -8 -29 -39 | -43 +88 | 10 | -32 | ×0.7 | -1 -32 | 34 | 80 0 | 2.14 +8 | 1.29 | -4.7 | -0.40 | 45.4 | 289 | 374 | +49 +39 +41 +40 +6 +4 +14 +8 +14 +12
+6| -38 +12 +21 +11 | -59 +245 | 35 | +14 | ×15.2 | -46 +53 | 99 | 42 10 | 2.03 +42 | 1.16 | -86.7 | -1.15 | 48.9 | 289 | 58 | -13 -16 -17 -18 -45 -25 -19 -11 -9 +63
+7| +19 +47 +4 -47 | -54 +106 | 21 | -20 | ×7.5 | +94 +4 | 100 | 64 0 | 1.59 -24 | 0.97 | +6.7 | +0.34 | 48.6 | 57 | 164 | +3 +6 -5 -4 -27 -33 -25 -32 -25 -16
+8| -11 -8 -29 -31 | -50 +228 | 12 | -34 | ×0.4 | -3 -34 | 35 | 78 1 | 0.68 +15 | 1.44 | -3.6 | -0.30 | 48.6 | 45 | 68 | +57 +48 +44 +41 +0 -1 +9 +9 +14 +12
+9| -12 -10 -34 -39 | -41 +74 | 12 | -31 | ×0.9 | +4 -36 | 30 | 94 0 | 1.37 +8 | 2.30 | -2.7 | +0.16 | 47.1 | 289 | 300 | +44 +36 +57 +52 +8 +8 +17 +12 +18 +14
+10| +61 +188 +452 +493 | -16 +849 | 38 | +416 | ×5.5 | +9 -59 | 92 | 35 33 | 0.63 -52 | 1.50 | +12.1 | +1.45 | 50.7 | 51 | 19 | -84 -84 -82 -82 -83 -82 -79 -65 -16 -38
+11| -16 -12 -19 +290 | -33 +339 | 17 | +110 | ×1.4 | -7 -27 | 60 | 85 0 | 0.99 +26 | 1.25 | -3.9 | +0.04 | 48.5 | 289 | 7 | -28 -34 -11 +23 +18 +39 +34 +14 +28 +20
+   о ней за 7 дней 11: ОНА consolidates below 300 amid record market interest a new [монета] incoming · analyzing zcashs 12 daily rally can ОНА retest 300 next · best crypto to buy now 16 [дата] [монета] [монета] coin ОНА
+12| -18 +4 -25 -36 | -45 +202 | 21 | -25 | ×1.7 | -8 -14 | 39 | 58 10 | 3.02 +20 | 1.69 | +26.6 | +1.02 | 43.4 | 149 | 236 | +44 +51 +40 +34 -10 -8 +26 -4 +1 +22
+
+### М23. Рынок: биткоин 1д -0.4 7д -0.2 30д +18, от максимума 50д -3%, к средней 50д +8% | средняя монета 1д +0.2 7д -2.4 30д +14 | выше своей средней 35% монет из 164 | взлётов ≥25% за сутки 0% | позиции по рынку 7д +0% | толпа лонг/шорт 2.06 | премия -3.0
+Новости рынка: former [имя] chair says bitcoin etf should be approved if conditions [монета] · [имя] etf pushing bitcoin to inflection point as us entities accumulate btc glassnode · [имя] opposes agreement that could protect tax cheats and crypto traders · former [имя] chair jay clayton says approval of spot bitcoin etf would be hard to resist under this condition · investors grow hungrier as more capital flows into bitcoin and ethereum · tim draper says bitcoin is here to stay and heres why · netflix stock climbs 10 in a week as new stranger things season fuels the interest · netflix to produce a docu series on couple behind 3 6 billion laundered bitcoin
+1| +1 -1 -6 -8 | -28 +7 | 3 | -29 | ×0.5 | -1 -1 | 18 | 15 1 | 3.20 -11 | 1.05 | +2.1 | +0.07 | 50.4 | 171 | 135 | +7 +13 +13 +6 +4 +1 +2 +1 -2 -1
+2| +1 -1 +9 +67 | -28 +74 | 8 | +29 | ×0.7 | -7 +14 | 65 | 5 0 | 1.38 +11 | 0.98 | -8.5 | -2.68 | 48.9 | 192 | 11 | +4 +4 -3 -8 +7 +16 +4 +1 +4 -1
+3| +2 +2 -10 +8 | -20 +12 | 4 | -13 | ×1.0 | -8 +4 | 31 | 6 0 | 2.36 -4 | 1.10 | -0.0 | +0.20 | 48.6 | 192 | 110 | +17 +20 +18 +11 +6 +2 -2 -2 -1 -2
+4| +0 +1 -4 +8 | -11 +16 | 3 | -9 | ×0.6 | -4 -4 | 13 | 16 0 | 2.51 +7 | 1.10 | +4.4 | +0.21 | 48.7 | 192 | 142 | +7 +10 +9 +4 +3 +0 -0 -1 -1 -0
+5| -1 -7 -12 -28 | -35 +1 | 4 | -28 | ×0.6 | +6 +22 | 38 | 25 0 | 3.07 +2 | 1.00 | -1.8 | +0.11 | 45.5 | 40 | 146 | +21 +24 +19 +14 +11 +8 +8 +7 +3 +1
+6| +1 +9 +14 +149 | -6 +156 | 7 | +68 | ×2.0 | -5 +92 | 56 | 0 11 | 0.33 -46 | 0.92 | -11.1 | -1.39 | 50.9 | 192 | 6 | -7 -2 -4 -12 -13 -16 -20 -8 -12 -1
+   о ней за 7 дней 2: ОНА mkr [монета] soar triple digits weekly btc loses # weekend watch · compound ОНА rises by 11 amidst general bear market
+7| +11 +20 +15 +23 | -2 +34 | 5 | +7 | ×10.6 | +193 +440 | 97 | 0 20 | 0.37 -88 | 1.07 | -5.6 | +0.07 | 51.1 | 124 | 59 | -14 -9 -10 -13 -14 -16 -17 -17 -17 -10
+8| -3 +6 +2 +23 | -13 +26 | 4 | +1 | ×5.6 | -2 +44 | 92 | 15 0 | 1.96 +5 | 0.89 | -14.4 | -0.28 | 49.2 | 192 | 44 | -1 +2 +0 -2 -3 -5 -7 -6 -3 +3
+9| -7 -12 -13 +3 | -25 +17 | 4 | -12 | ×1.2 | -3 -12 | 52 | 56 0 | 1.46 +26 | 0.82 | -4.4 | +0.12 | 46.9 | 105 | 120 | +18 +25 +20 +15 +13 +12 +12 +14 +8 +7
+10| +3 +5 +10 +175 | -15 +180 | 5 | +67 | ×0.9 | +2 -1 | 51 | 0 8 | 0.62 -29 | 0.97 | -5.7 | -0.91 | 50.3 | 192 | 2 | +4 +2 -1 -9 +1 -0 -6 -5 -2 -3
+   о ней за 7 дней 5: ОНА jumps 8 daily bitcoin challenges # again market watch · analyst predicts rallies for ОНА [монета] [монета] and one ethereum rival · ОНА rallies over 11 rally in a day but heres why bulls should be wary
+11| -2 -0 +21 -22 | -33 +25 | 4 | -10 | ×0.4 | -2 -40 | 49 | 0 3 | 1.38 -1 | 0.77 | -2.7 | +0.19 | 49.9 | 192 | 16 | -6 -8 -13 -17 -13 -10 -8 +0 +2 +2
+12| +4 +7 +2 +12 | -19 +19 | 6 | +2 | ×14.0 | +411 +389 | 100 | 78 0 | 0.91 -33 | 0.92 | -54.5 | -1.16 | 50.2 | 192 | 35 | -2 +1 +1 -2 -5 -7 -7 -6 -7 -4
+
+### М24. Рынок: биткоин 1д +1.1 7д +3.0 30д -2, от максимума 50д -4%, к средней 50д +2% | средняя монета 1д -1.8 7д -3.0 30д -25 | выше своей средней 11% монет из 267 | взлётов ≥25% за сутки 0% | позиции по рынку 7д -1% | толпа лонг/шорт 1.54 | премия -3.1
+Новости рынка: [монета] price prediction experts admit bitcoin solaris will outperform everything in our lifetime · shocking amount of btc absorbed by buyers during recent market turmoil · us [имя] postpones decision on 21shares [монета] etf · [имя] back to buying this crypto spends 27 million · crypto analyst calls for new bitcoin all time high after brief dip below # predicts rallies for ethereum and [ · [монета] mastercard partnership direct crypto purchase · cryptocurrencies to buy in this bear market for 10x gain · how to earn # a day through a global secure and efficient bitcoin btc cloud mining platform in #
+1| +1 -10 -66 -70 | -73 +4 | 23 | -66 | ×0.5 | -15 +35 | 27 | 20 0 | 0.95 +13 | 1.00 | -3.4 | -0.67 | 48.2 | 95 | 74 | +226 +207 +207 +197 +190 +18 +4 +11 +2 -1
+2| +25 +44 +51 +15 | -1 +77 | 9 | +19 | ×8.7 | +40 +76 | 94 | 0 59 | 1.31 -8 | 1.18 | -52.2 | -5.74 | 50.7 | 176 | 23 | -25 -29 -31 -34 -33 -34 -38 -31 -18 -20
+3| +6 +105 +195 +144 | -5 +233 | 16 | +159 | ×8.3 | +9 +154 | 63 | 0 59 | 0.25 -34 | 0.62 | -1.0 | +0.17 | 51.3 | 95 | 17 | -63 -63 -64 -66 -65 -67 -59 -51 -29 -6
+4| +12 +23 +12 -22 | -25 +33 | 5 | -12 | ×10.0 | +65 +35 | 86 | 0 28 | 2.08 -26 | 1.01 | -20.0 | -2.43 | 49.4 | 175 | 238 | -11 -15 -16 -11 -10 -11 -19 -19 -10 -11
+   о ней за 7 дней 5: ОНА reveals high risk vulnerability in telegram media files · [монета] [монета] neop presale passes 2 million raised with [монета] ОНА audit · [монета] [монета] neop presale passes 2m raised with [монета] ОНА audit
+5| -7 -14 -40 -90 | -90 +1 | 11 | -88 | ×0.4 | +3 -17 | 59 | 70 0 | 1.61 -5 | 0.97 | -4.8 | -2.11 | 48.9 | 43 | 51 | +72 +106 +93 +67 +51 +54 +36 +16 +26 +8
+6| +0 +3 +0 -19 | -20 +10 | 4 | -6 | ×0.9 | +3 +12 | 28 | 1 13 | 1.05 +14 | 0.77 | +7.1 | +0.21 | 52.3 | 176 | 119 | +0 +4 +3 -0 -0 -0 -1 -3 -1 -0
+7| +1 +7 +34 +188 | -16 +259 | 16 | +95 | ×0.4 | -8 -42 | 55 | 16 52 | 0.65 -31 | 0.79 | -3.3 | -11.06 | 51.5 | 97 | 22 | -26 -30 -41 -26 -13 -17 -18 -6 +12 -1
+8| -9 +9 -10 -53 | -58 +19 | 7 | -48 | ×0.8 | -5 -4 | 34 | 47 20 | 1.79 -7 | 2.37 | +10.7 | +0.29 | 49.4 | 159 | 162 | +26 +17 +9 +11 +11 +3 -8 -8 +12 +10
+9| -11 -3 -5 -30 | -30 +24 | 4 | -19 | ×0.4 | +2 +5 | 7 | 37 4 | 1.09 +5 | 1.68 | -2.5 | +0.20 | 44.9 | 136 | 218 | +10 +11 +9 +5 +2 +0 +3 +3 +10 +12
+10| +3 +13 +31 +25 | -22 +47 | 12 | +22 | ×5.9 | +52 +64 | 97 | 80 2 | 1.45 -11 | 1.10 | -13.7 | -2.71 | 50.0 | 128 | 56 | -24 -21 -20 -23 -21 -12 -6 -11 -7 -3
+11| -3 +8 -14 -31 | -49 +15 | 7 | -33 | ×0.3 | -0 -7 | 7 | 57 16 | 1.29 +14 | 1.33 | -1.8 | +0.16 | 43.3 | 93 | 231 | +33 +27 +19 +17 +14 +9 -3 -7 +3 +3
+12| -0 -18 +140 +167 | -30 +227 | 20 | +110 | ×1.1 | -11 -0 | 74 | 3 0 | 0.85 +31 | 0.96 | -19.0 | -62.18 | 48.9 | 87 | 4 | -64 -67 -66 -58 -55 -35 -27 +22 -2 +0
+
+### М25. Рынок: биткоин 1д +0.3 7д -2.8 30д +6, от максимума 50д -6%, к средней 50д +2% | средняя монета 1д +2.9 7д -7.9 30д +13 | выше своей средней 53% монет из 308 | взлётов ≥25% за сутки 2% | позиции по рынку 7д -3% | толпа лонг/шорт 1.71 | премия -3.2
+Новости рынка: crypto exchange gate debuts spot trading services · bitmex founder [имя] dumps ethereum and two altcoins warns of imminent pullbacks in bitcoin and eth · best crypto investments [дата] # [монета] [монета] [монета] hyper [монета] eth link jp · why top experts think spacepay is the next altcoin to explode in # · robert kiyosaki bitcoin crash 90 k not selling · [монета] price prediction [монета] hits 600 for first time in # # is the next target · south koreas banks bet big on crypto as legal guardrails take shape · # 08 04 peter thiel backed crypto platform bullish files ipo aims to raise up to 629 million #
+1| +12 +12 -16 +335 | -36 +337 | 8 | +62 | ×0.2 | +1 -24 | 51 | 1 80 | 0.94 -2 | 1.35 | -4.9 | -0.98 | 49.4 | 104 | 47 | +20 +14 +5 +19 +4 +1 -2 -11 -11 -11
+   о ней за 7 дней 33: eric [имя] buy the dip bitcoin ОНА outperform btc · banks invest in blockchain uplift bitcoin ОНА · eric [имя] backs bitcoin dip investors turn to bitcoin ОНА jp
+2| -0 -0 +13 +57 | -9 +58 | 9 | +7 | ×1.0 | +4 -15 | 36 | 4 12 | 2.13 +15 | 1.92 | +8.0 | +0.37 | 47.9 | 215 | 209 | -9 -14 -11 -12 -9 +4 -1 +0 -3 +0
+3| +3 +1 -12 -0 | -50 +9 | 7 | -12 | ×0.7 | +14 +40 | 30 | 16 4 | 2.69 +17 | 0.83 | -32.3 | -5.71 | 46.2 | 215 | 260 | +21 +15 +17 +14 +12 +9 +6 -1 -5 -3
+   о ней за 7 дней 3: chatgpts [монета] analysis bullish ema structure [имя] [имя] ОНА # · [имя] ОНА nasdaq adena friedman ceo · [имя] [имя] ОНА event # [монета] etf rumors
+4| -3 -26 -15 -71 | -74 +9 | 13 | -53 | ×0.8 | -5 +52 | 43 | 40 0 | 1.53 +40 | 1.64 | +4.7 | +1.20 | 45.3 | 76 | 43 | +29 +23 +12 +17 -1 +1 -1 +36 +8 +3
+5| -2 +8 +16 -94 | -94 +26 | 12 | -89 | ×0.9 | +2 -9 | 50 | 19 19 | 2.56 +1 | 1.86 | -0.3 | +0.47 | 48.8 | 114 | 9 | -9 -1 -6 -14 +3 -3 -7 -7 -7 +3
+   о ней за 7 дней 16: meme coin prices ОНА despite hawkish [имя] comments post [имя] is this crypto rally a bull trap kr · ОНА crash 50 koersverlies en marktaandeel keldert hoe misdadig is de [монета] · ОНА up 13 as wintermute scoops 3 5mln is a 55 rally next
+6| +161 +325 +300 +654 | -7 +665 | 18 | +352 | ×13.0 | -9 +106 | 100 | 0 36 | 0.44 -56 | 1.03 | -46.4 | -13.25 | 51.0 | 47 | 15 | -76 -74 -74 -75 -76 -76 -76 -76 -75 -62
+7| +7 +19 +16 -6 | -38 +30 | 14 | -9 | ×0.5 | -23 +63 | 53 | 4 61 | 1.14 +29 | 1.45 | -0.4 | -2.41 | 48.2 | 32 | 75 | -4 -7 -13 -14 +4 -7 -12 -16 -6 -7
+8| +1 +2 -11 -14 | -26 +7 | 4 | -15 | ×0.5 | +2 +7 | 21 | 30 2 | 1.40 +7 | 1.47 | -4.1 | +0.01 | 47.5 | 215 | 106 | +13 +17 +18 +12 +11 +7 +1 -2 -4 -1
+9| +6 +6 -18 +303 | -27 +306 | 13 | +121 | ×0.8 | -5 -40 | 45 | 4 29 | 0.49 +4 | 0.94 | -3.3 | +0.11 | 50.4 | 95 | 64 | -26 -19 +13 +21 +14 +12 +5 -6 -12 -6
+10| +48 +54 +76 +122 | -8 +125 | 12 | +70 | ×4.6 | +31 +168 | 99 | 0 32 | 0.76 -32 | 1.12 | -7.8 | -3.52 | 50.7 | 215 | 24 | -40 -40 -40 -43 -44 -43 -45 -35 -36 -32
+11| +1 -0 -16 -10 | -35 +8 | 5 | -7 | ×0.3 | -0 -12 | 28 | 26 3 | 0.95 -7 | 1.44 | -4.5 | +0.18 | 50.2 | 215 | 67 | +26 +26 +31 +19 +12 +8 +6 +0 -4 -1
+12| +27 +27 +31 +283 | -38 +303 | 11 | +109 | ×2.0 | +24 +22 | 96 | 53 9 | 0.73 -31 | 0.82 | -10.6 | -2.72 | 50.0 | 48 | 14 | +9 -9 -14 -24 -27 -8 -16 -21 -25 -21
+
+### М26. Рынок: биткоин 1д +1.0 7д +2.1 30д +25, от максимума 50д -3%, к средней 50д +20% | средняя монета 1д +4.3 7д +7.7 30д +21 | выше своей средней 96% монет из 193 | взлётов ≥25% за сутки 1% | позиции по рынку 7д +0% | толпа лонг/шорт 2.26 | премия +4.3
+Новости рынка: 5 best crypto to invest in now trends to watch in the last quarter · 5 best cryptocurrency to buy now that could make you a millionaire in 3 years · valkyrie cio spot bitcoin etf approval end month · bitcoin magazine faces lawsuit from federal reserve · bitcoins value can outpace gold says [имя] executive · bitcoin consolidates around # [монета] leads altcoin rally [имя] found guilty this weeks recap · 3 cryptocurrencies to avoid next week 2 · [монета] price prediction as [монета] pumps 15 which cryptos could surge next during the bull run
+1| +6 +0 -4 -19 | -21 +27 | 5 | -11 | ×1.3 | +8 +33 | 35 | 25 3 | 3.17 +45 | 1.09 | -3.6 | +0.18 | 48.4 | 212 | 132 | -0 +7 +4 +4 +7 +9 +5 -0 +10 -5
+   о ней за 7 дней 1: major token unlocks in [дата] [монета] avalanche ОНА take the spotlight huge sell off incoming
+2| +5 +6 +4 +21 | -1 +27 | 4 | +15 | ×0.7 | +5 +2 | 18 | 0 36 | 2.33 +9 | 1.21 | +10.3 | +0.30 | 49.7 | 307 | 186 | -5 -2 -2 -4 -1 -1 -2 -5 -2 -5
+3| +5 +10 +4 +51 | -23 +61 | 6 | +38 | ×0.3 | -5 -0 | 18 | 8 43 | 0.95 -23 | 1.49 | +7.3 | +0.35 | 48.3 | 239 | 69 | -9 +8 -3 -4 -4 +0 -5 -9 -6 -5
+4| +8 +6 -1 +13 | -6 +38 | 5 | +17 | ×0.7 | -1 -22 | 23 | 0 36 | 2.24 +34 | 1.21 | +4.4 | +0.28 | 47.2 | 260 | 139 | -11 -9 -7 +1 +3 +1 -1 -6 -0 -8
+5| +12 +29 +24 +41 | -34 +51 | 17 | +30 | ×21.0 | +78 +164 | 100 | 44 0 | 2.02 +13 | 0.99 | -9.7 | +0.33 | 50.1 | 307 | 26 | -21 -17 -19 -19 -16 -15 -16 -22 -14 -11
+6| +5 +6 -0 -14 | -18 +15 | 4 | -13 | ×0.2 | +3 -5 | 14 | 0 15 | 4.11 +18 | 1.40 | +5.4 | +0.23 | 48.0 | 219 | 114 | -2 +2 -1 +0 +4 +4 +2 -5 +0 -5
+7| +3 -7 +33 +105 | -19 +152 | 9 | +57 | ×0.5 | -1 -37 | 30 | 29 3 | 0.77 +36 | 0.94 | +4.4 | +0.34 | 50.9 | 307 | 16 | -13 -19 -22 -25 -19 +2 +8 +8 +3 -3
+8| +26 +54 +176 +211 | -4 +248 | 18 | +159 | ×2.5 | -3 +75 | 52 | 0 85 | 0.36 -29 | 1.25 | +10.4 | +0.97 | 51.0 | 45 | 4 | -70 -68 -64 -64 -55 -41 -37 -35 -28 -21
+9| +10 -1 +14 +147 | -10 +172 | 8 | +81 | ×1.1 | +5 -22 | 72 | 1 19 | 0.69 -2 | 0.91 | -5.2 | -5.29 | 50.7 | 307 | 3 | -10 -1 -3 -12 -9 +6 -1 +1 -2 -9
+   о ней за 7 дней 1: ОНА ОНА falls victim of a twitter phishing scam price drops
+10| -7 +33 +75 +91 | -17 +108 | 13 | +74 | ×4.1 | -15 +123 | 78 | 24 5 | 1.45 +86 | 1.28 | +2.2 | +0.26 | 49.0 | 307 | 7 | -43 -42 -43 -43 -42 -40 -33 -25 +4 +7
+11| +12 +19 +20 +36 | -1 +53 | 5 | +32 | ×2.5 | +20 +14 | 57 | 0 49 | 1.60 -20 | 0.87 | -6.5 | -0.19 | 50.0 | 307 | 95 | -19 -16 -15 -17 -13 -12 -14 -16 -10 -11
+12| +7 +3 -3 +17 | -11 +37 | 5 | +14 | ×0.6 | +1 -23 | 25 | 7 22 | 3.11 +148 | 1.08 | +3.8 | +0.23 | 45.9 | 188 | 124 | -10 -4 -1 +3 +7 +9 +2 -3 +1 -6
+
+### М27. Рынок: биткоин 1д +1.4 7д +3.3 30д +9, от максимума 50д -1%, к средней 50д +9% | средняя монета 1д +0.4 7д +3.2 30д +26 | выше своей средней 85% монет из 221 | взлётов ≥25% за сутки 1% | позиции по рынку 7д +2% | толпа лонг/шорт 1.37 | премия -1.4
+Новости рынка: [имя] turns more bullish on bitcoin and [имя] here are the new targets · banking group sues block crypto side door banking · bitcoin and ethereum etf weekly flows the good the bad and the concerning · galaxy finds 7 in 10 [имя] retail traders lost money · bitcoin price prediction rally canceled · [монета] crypto hits new tvl high of 99m as futures participation accelerates details · two bitcoin whales who bought at 178 wake up holdings up nearly 480x · [имя] predicts bitcoin price for halloween #
+1| +65 +65 +137 +149 | -18 +181 | 24 | +132 | ×16.3 | +61 +232 | 100 | 72 9 | 0.73 -44 | 0.89 | -43.1 | -5.09 | 50.8 | 642 | 27 | -56 -55 -56 -58 -57 -52 -51 -39 -38 -39
+2| +52 +45 +61 +71 | -3 +113 | 9 | +74 | ×21.3 | +353 +335 | 98 | 0 59 | 0.97 -59 | 1.10 | -55.0 | -0.17 | 50.5 | 642 | 105 | -39 -35 -35 -38 -37 -34 -35 -31 -33 -34
+3| +14 +16 +23 +45 | -6 +54 | 6 | +38 | ×15.0 | +91 +99 | 95 | 0 8 | 2.00 -51 | 0.87 | -97.8 | -2.02 | 49.1 | 423 | 193 | -15 -15 -13 -19 -17 -15 -17 -14 -14 -12
+4| -0 -0 +7 +64 | -6 +71 | 5 | +43 | ×1.3 | +1 -1 | 28 | 0 19 | 1.63 -7 | 1.98 | -1.6 | +0.20 | 48.2 | 642 | 122 | -19 -7 -4 -7 -2 -0 -0 +0 -7 +0
+   о ней за 7 дней 3: ОНА faces backlash over stolen bitget funds routed through swaps · bitget hackers swap ethereum for bitcoin via ОНА whats happening · bitget hacker [монета] private pool near ОНА
+5| +7 +148 +165 -20 | -73 +211 | 28 | +4 | ×3.1 | -14 +21 | 64 | 24 52 | 1.27 -66 | 1.71 | +30.9 | +2.82 | 49.7 | 452 | 26 | -63 -64 -63 -62 -60 -60 -62 -60 -61 -7
+6| +12 +4 +19 +31 | -23 +55 | 12 | +24 | ×5.8 | +26 +68 | 80 | 43 12 | 1.41 -50 | 1.28 | -8.5 | -1.10 | 48.2 | 642 | 107 | -15 -12 -10 -16 -15 -12 -12 -4 -10 -11
+7| +3 +1 +6 -7 | -48 +13 | 5 | -4 | ×0.4 | +8 -7 | 23 | 9 21 | 0.75 +4 | 1.95 | -2.9 | -1.29 | 49.3 | 642 | 114 | +18 +12 +5 -6 -8 -4 -6 -1 -3 -3
+8| +4 +0 +28 +198 | -24 +224 | 10 | +104 | ×0.4 | +2 -24 | 28 | 2 28 | 0.97 -2 | 1.86 | +0.0 | +0.21 | 50.9 | 642 | 77 | -2 +7 -10 -22 -13 -5 -3 -0 -9 -4
+9| +0 -7 -3 -56 | -56 +4 | 4 | -29 | ×0.2 | -0 -13 | 8 | 47 0 | 0.91 +8 | 2.43 | -0.8 | +0.22 | 47.4 | 402 | 210 | +8 +8 +9 +3 +3 +6 +6 +7 +1 -0
+10| -7 +18 +25 -69 | -70 +48 | 11 | -44 | ×5.5 | -12 +22 | 58 | 51 20 | 3.34 -31 | 1.45 | +5.0 | +0.27 | 47.7 | 278 | 116 | -20 -16 -17 -20 -17 -15 -16 -15 -19 +8
+11| +0 +9 -3 +206 | -55 +277 | 8 | +66 | ×0.2 | -3 -6 | 26 | 35 4 | 1.17 +8 | 1.24 | -73.2 | -13.69 | 47.5 | 642 | 53 | -4 -2 -7 +3 +4 -3 -4 -8 +6 -0
+   о ней за 7 дней 6: altcoin trading volume hits 4x bitcoin as ОНА trader says hes out · what could decide bitcoins [дата] the fed bond yields and ОНА crucial price level · drift hack recovery opened near ОНА cent per dollar lost
+12| -1 +4 +3 +298 | -32 +334 | 13 | +160 | ×0.9 | -3 +16 | 50 | 8 4 | 1.22 +29 | 1.51 | -33.1 | -1.64 | 49.6 | 642 | 5 | -63 -58 -36 -3 -1 +15 +4 -3 +0 +1
+   о ней за 7 дней 10: quant price prediction what next after profit taking causes ОНА to drop by 18 · bitcoin rejected at # despite soft pce and jobs data as ОНА [монета] explode weekly crypto recap · ОНА and [монета] continue to defy market correction btc settles after wild ride weekend watch
+
+### М28. Рынок: биткоин 1д +0.8 7д -9.5 30д -1, от максимума 50д -32%, к средней 50д -3% | средняя монета 1д +0.6 7д -14.0 30д -9 | выше своей средней 34% монет из 135 | взлётов ≥25% за сутки 0% | позиции по рынку 7д -4% | толпа лонг/шорт 2.08 | премия -5.7
+Новости рынка: breaking crypto exchanges take on google with new video chat app · el salvadors minister dismisses bitcoin crash despite 50 loss in reserves · new us bill looks to incorporate crypto into the traditional financial system · should you bet on [монета] instead of btc eth [монета] link · banking giant barclays to invest in # crypto custody firm report · uniglo glo manages to secure a 25 price surge in a volatile market unlike bitcon btc and [монета] [монета] · assessing if bitcoins btc worst sell off is about to come [монета] · # 07 27 toomey calls for answers on crypto enforcement approach in letter to [имя] #
+1| +1 -10 -8 -14 | -14 +24 | 6 | -3 | ×1.3 | -10 +9 | 43 | 26 0 | 1.80 +5 | nan | -1.8 | +0.21 | 51.4 | 207 | 126 | -5 -0 +2 +8 +5 +13 +12 +12 +2 -1
+2| +1 -9 -19 -31 | -36 +5 | 5 | -20 | ×0.4 | -2 +6 | 26 | 45 0 | 2.96 -5 | nan | -14.8 | -1.84 | 49.7 | 202 | 67 | +18 +22 +23 +24 +13 +16 +10 +10 +4 -1
+3| -1 -18 -7 +48 | -25 +83 | 8 | +23 | ×1.0 | +1 +13 | 67 | 20 0 | 1.79 +100 | nan | -6.5 | -0.16 | 50.3 | 207 | 15 | +0 +1 +9 +7 +3 +23 +21 +21 +9 +1
+   о ней за 7 дней 3: reasons why ОНА outshined [монета] mkr to impress its short term investors · this decentralized exchange is now competing with curve ОНА to be defis top dex analytics firm intotheblock · analyst michael van de poppe says low is in for crypto predicts breakouts for curve ОНА and fantom ftm
+4| -1 -17 -15 -34 | -40 +11 | 7 | -14 | ×0.6 | +1 +4 | 57 | 30 0 | 2.39 +13 | nan | -7.4 | +0.17 | 48.9 | 202 | 50 | +10 +11 +14 +17 +5 +16 +23 +21 +13 +1
+   о ней за 7 дней 1: lbank keeps it ОНА with a summer crypto educational meet up in turkey
+5| -4 +2 +21 +74 | -24 +109 | 7 | +48 | ×3.1 | -28 +57 | 80 | 44 0 | 0.58 +48 | nan | -4.0 | +0.21 | 51.2 | 202 | 24 | -18 +0 -17 -17 -24 -18 -15 -2 +1 +4
+6| -1 -9 -16 -8 | -19 +18 | 6 | -2 | ×0.9 | -15 -3 | 35 | 40 0 | 1.83 -1 | nan | -0.8 | -0.04 | 47.7 | 207 | 129 | +6 +9 +13 +18 +10 +15 +8 +10 +8 +1
+7| +15 +4 +11 +56 | -4 +103 | 8 | +54 | ×2.4 | +48 +30 | 87 | 0 45 | 0.47 -38 | nan | -8.7 | +0.00 | 51.3 | 207 | 2 | -30 -15 -9 -10 -13 -3 -1 -4 -9 -13
+   о ней за 7 дней 3: ОНА is it time for ОНА traders to [монета] in on current rally · ОНА soars 55 weekly bitcoin stalls at # weekend watch · ОНА reasons why you can consider shorting ОНА now
+8| +4 -10 +9 +43 | -16 +105 | 10 | +33 | ×1.4 | -5 +10 | 75 | 7 29 | 1.25 +111 | nan | -3.5 | +0.03 | 49.5 | 55 | 9 | -28 -13 -10 -8 -15 +2 +7 +12 +5 -4
+   о ней за 7 дней 3: ОНА induces ОНА in investors with 67 rally thanks to · curve finance seeks one million ОНА token grant from ОНА · ОНА might see ОНА go high after these developments
+9| +3 -2 -5 -5 | -8 +7 | 2 | -2 | ×0.9 | -0 +1 | 22 | 5 0 | 1.02 -11 | nan | -9.3 | -0.90 | 52.1 | 202 | 44 | +4 +6 +4 +5 +2 +5 +2 +2 -1 -3
+   о ней за 7 дней 13: should you bet on ОНА instead of btc eth [монета] link · ОНА dao announces new grants program to foster growth of overall ecosystem · mehracki mki ethereum eth and ОНА ОНА three potential game changers in the cryptocurrency world
+10| +2 -8 -14 -33 | -49 +5 | 5 | -19 | ×0.2 | -2 -13 | 25 | 39 0 | 3.71 -9 | nan | -5.0 | +0.07 | 49.7 | 202 | 69 | +8 +10 +14 +16 +7 +12 +8 +8 +5 -2
+11| +2 -7 -15 -21 | -22 +9 | 5 | -6 | ×0.4 | -1 -10 | 29 | 30 0 | 2.76 +6 | nan | -6.8 | +0.10 | 50.4 | 202 | 47 | +4 +9 +12 +18 +9 +13 +8 +7 +3 -2
+   о ней за 7 дней 1: ОНА blockchain integrate google
+12| -3 -9 -9 +9 | -18 +35 | 7 | +12 | ×1.7 | -8 +17 | 76 | 5 7 | 1.80 +0 | nan | -5.9 | -0.05 | 50.3 | 207 | 20 | -2 +5 +5 +10 +9 +18 +16 +10 -0 +3
+   о ней за 7 дней 4: osmosis introduces superfluid staking how is this a game changer for the ОНА ecosystem · staking rewards for [монета] and ОНА coming to [имя] us · # 07 25 moonbeam now lets you swap tokens between [монета] and ОНА #
+
+### М29. Рынок: биткоин 1д +0.6 7д -0.5 30д +5, от максимума 50д -16%, к средней 50д +1% | средняя монета 1д +0.8 7д +0.0 30д +2 | выше своей средней 42% монет из 222 | взлётов ≥25% за сутки 1% | позиции по рынку 7д -1% | толпа лонг/шорт 1.06 | премия -4.8
+Новости рынка: crypto structure bill progress settlement reached · kentucky senate strip hardware wallet provision crypto bill · crypto cuts continue [монета] trims 25 of workforce · the [имя] and [имя] unveil new framework defining crypto asset classification · bitcoin realized losses hit extremes while supply remains frozen · will morgan stanleys bitcoin etf filing add pressure on btc in h2 · bitcoin stalls at # why these signals cloud btcs market direction · bitcoin everlight dogecoins fun with bitcoins serious gains
+1| +54 +40 +14 +13 | -13 +60 | 14 | +10 | ×24.3 | +496 +395 | 100 | 0 9 | 0.71 -56 | 1.07 | -108.7 | -2.42 | 50.7 | 444 | 62 | -7 -11 -14 -13 -14 -12 -13 -29 -32 -35
+2| -23 -17 -5 +42 | -47 +118 | 21 | +28 | ×4.1 | +3 -6 | 97 | 35 54 | 0.83 +121 | 0.88 | -8.1 | +0.41 | 50.3 | 135 | 35 | -33 -2 +6 +6 +8 +20 +19 +21 +72 +29
+3| +21 -4 +16 +205 | -11 +261 | 15 | +63 | ×1.3 | +14 -20 | 76 | 1 42 | 0.61 -12 | 0.94 | -8.1 | -0.76 | 53.1 | 155 | 6 | -45 -28 -21 -14 -11 -16 -13 +4 -4 -17
+   о ней за 7 дней 2: ОНА jumps 11 as futures capital inflows surge but bears still lurk · ОНА river soars 50 weekly further gains ahead or brutal collapse
+4| +10 +21 +29 +196 | -1 +225 | 7 | +100 | ×1.1 | -0 -10 | 16 | 0 96 | 0.69 +1 | 1.27 | -4.3 | +0.09 | 51.7 | 444 | 120 | -37 -38 -30 -23 -22 -21 -16 -17 -10 -9
+   о ней за 7 дней 1: ОНА rides bitcoins # momentum rallies 124 in 3 weeks
+5| +1 +13 -73 -79 | -89 +33 | 21 | -75 | ×1.0 | +3 +204 | 81 | 4 29 | 1.67 +12 | 1.28 | +13.8 | -16.53 | 49.5 | 421 | 12 | +248 +243 +253 +265 +252 +122 +43 -11 -4 -1
+   о ней за 7 дней 3: ОНА crypto plummets 200m wiped market [монета] traders target new meme coin · ОНА crashes 49 after # transfer to exchanges triggers sell off · trending meme coin ОНА collapses by 50 classic rug pull or buying opportunity
+6| +3 +7 +60 +341 | -10 +416 | 19 | +181 | ×1.1 | -2 +28 | 41 | 0 35 | 0.26 -6 | 0.71 | +2.9 | -1.76 | 52.8 | 364 | 11 | -44 -39 -39 -38 -39 -56 -24 -7 -18 -3
+   о ней за 7 дней 3: ОНА jumps 10 despite falling volume can the uptrend stay intact · ОНА solidifies top 100 spot with 300 monthly surge btc stalls at # market watch · these trending altcoins are turning heads [монета] [монета] ОНА and gcoin by playnance
+7| -5 +2 -56 -78 | -83 +58 | 37 | -71 | ×1.3 | +16 +138 | 87 | 19 13 | 1.77 +31 | 1.32 | +2.4 | -10.44 | 49.2 | 166 | 13 | +264 +415 +401 +129 +31 -4 -26 -2 +56 +5
+8| -3 -19 -52 -31 | -69 +2 | 19 | -41 | ×0.3 | +2 +97 | 20 | 72 0 | 0.56 +7 | 1.20 | -128.6 | -18.34 | 47.7 | 184 | 33 | +106 +120 +115 +109 +104 +109 +104 +23 +10 +3
+9| +1 -3 -3 +5 | -14 +15 | 3 | -1 | ×0.4 | +1 -0 | 9 | 34 2 | 0.99 -41 | 1.04 | -4.8 | +0.05 | 50.7 | 444 | 101 | +0 +0 +5 +3 +5 +15 +11 +4 -0 -1
+10| +1 -1 +3 +11 | -10 +20 | 3 | +4 | ×0.3 | +0 +7 | 9 | 22 4 | 1.96 +14 | 1.13 | -4.8 | +0.02 | 51.2 | 444 | 1 | -4 -4 -2 -3 -1 +9 +8 +1 -0 -1
+   о ней за 7 дней 83: ОНА retail demand rises yet eths rally looks weak heres why · 7 largest publicly traded ОНА treasury firms · ОНА price prediction will ОНА lose # support after rejection at 2 #
+11| +10 +10 -12 -71 | -86 +21 | 8 | -74 | ×0.2 | +3 -2 | 22 | 46 23 | 1.85 +13 | 1.44 | +22.6 | +3.04 | 48.7 | 260 | 176 | +19 +15 +27 +13 +12 +10 -4 -9 -10 -9
+12| +0 +1 -5 -3 | -25 +5 | 3 | -17 | ×0.1 | -1 -12 | 3 | 74 0 | 0.41 +6 | 1.41 | -2.4 | -0.76 | 52.2 | 127 | 174 | +11 +7 +5 +5 +5 +10 +6 -1 -2 -0
+   о ней за 7 дней 1: why the us [имя] conflict ОНА traders to [имя] and pushed [монета] into cryptos top 10
+
+### М30. Рынок: биткоин 1д +1.3 7д +0.1 30д +30, от максимума 50д -2%, к средней 50д +14% | средняя монета 1д +0.8 7д +2.9 30д +25 | выше своей средней 91% монет из 241 | взлётов ≥25% за сутки 2% | позиции по рынку 7д -0% | толпа лонг/шорт 2.75 | премия +7.6
+Новости рынка: bitcoin ceo reveals possible price floor · bitcoin etfs crypto stocks lose steam amid these key developments · ai giant [имя] surpasses 2t market [монета] post earning boom · # 02 23 republican rep tom emmer calls government agencys bitcoin miner survey an abuse of power # · us bitcoin miners sue [имя] administration · [монета] out of top 10 crypto · [монета] primed to skyrocket by over 340 from current price according to crypto trader heres the timeline · large bitcoin investors persist in accumulation as short term holders begin to sell cryptoquant
+1| +22 +39 +52 +90 | -12 +102 | 13 | +70 | ×3.7 | -20 +71 | 90 | 0 38 | 1.65 -27 | 0.89 | +4.7 | +0.43 | 49.1 | 420 | 38 | -38 -38 -37 -34 -34 -34 -38 -28 -3 -18
+2| +66 +137 +123 +322 | -8 +323 | 14 | +213 | ×10.4 | +46 +130 | 100 | 0 46 | 0.51 -74 | 1.04 | -66.1 | -1.52 | 51.2 | 420 | 23 | -58 -59 -60 -55 -55 -56 -58 -58 -57 -40
+   о ней за 7 дней 1: ОНА successfully deploys garbled circuits on blockchain ahead of v2 launch
+3| -0 +1 +5 -21 | -27 +24 | 4 | -13 | ×0.2 | -3 -37 | 22 | 0 14 | 1.55 +6 | 1.17 | +9.8 | +0.68 | 53.3 | 420 | 107 | +2 -0 -4 -4 -2 -4 -4 -1 -2 +0
+   о ней за 7 дней 2: [имя] suspends ОНА withdrawals a day before delisting ОНА · [имя] finalizes ОНА delisting
+4| +0 +3 -4 +10 | -12 +22 | 5 | -4 | ×0.3 | -3 -3 | 14 | 12 3 | 3.23 -14 | 2.24 | +9.2 | +0.67 | 44.7 | 420 | 123 | +2 +0 +2 +5 +7 +8 -3 -3 -4 -0
+5| +2 -2 -0 +24 | -8 +30 | 5 | +11 | ×0.9 | +17 +30 | 31 | 1 1 | 2.90 +12 | 1.24 | +11.9 | +0.66 | 49.9 | 152 | 212 | -3 +0 -1 +0 +5 +4 +0 +2 -2 -2
+6| +0 +0 -5 -30 | -32 +8 | 5 | +1 | ×0.2 | +0 -17 | 26 | 10 0 | 2.23 -12 | 1.15 | +6.8 | +0.82 | 48.0 | 290 | 92 | +13 +11 +7 +6 +8 +11 -0 -0 -1 -0
+7| +0 -0 +7 +29 | -2 +29 | 3 | +19 | ×0.6 | -1 -0 | 10 | 0 30 | 1.25 +0 | 1.49 | -12.8 | -0.70 | 49.0 | 420 | 9 | -9 -6 -5 -7 -7 -6 -5 +0 -2 -0
+   о ней за 7 дней 13: crypto price analysis [дата] 23 eth [монета] [монета] [монета] and ОНА · traders mimic anonymous whale as ethereum eth [имя] coin ОНА shift into pushd pushd presale · bespoke trading platform metaclip mclp launches as [имя] coin ОНА ethereum eth holders buy in early
+8| +1 -1 +2 +25 | -15 +31 | 7 | +14 | ×0.6 | -0 +9 | 11 | 22 8 | 3.56 +9 | 2.59 | +7.6 | +0.77 | 47.4 | 187 | 110 | -4 -6 -5 -2 +4 +6 -1 +1 -3 -1
+9| +18 +11 +77 +311 | -2 +330 | 14 | +180 | ×2.3 | +13 +6 | 75 | 0 52 | 0.64 -19 | 1.33 | +7.5 | +0.52 | 50.0 | 215 | 3 | -67 -60 -52 -43 -18 -24 -27 -10 -13 -15
+   о ней за 7 дней 14: analyst predicts 200 rally for ai related altcoin eyes more rallies for sam altmans ОНА · ОНА price 200 rally boost [имя] holdings 900 mln · ОНА [имя] nvda all time high crypto ai stock rally
+10| +1 -2 -7 +13 | -13 +14 | 4 | -1 | ×0.4 | +3 +1 | 19 | 14 0 | 5.02 -10 | 1.55 | +9.5 | +0.73 | 47.7 | 420 | 173 | +6 +9 +7 +7 +10 +8 +1 +2 -1 -1
+11| +25 -12 +157 +224 | -15 +235 | 19 | +153 | ×3.7 | -4 +143 | 94 | 31 10 | 0.71 +47 | 1.20 | +8.7 | -0.27 | 49.7 | 420 | 5 | -61 -60 -61 -61 -58 -43 -28 +14 -5 -20
+   о ней за 7 дней 1: top market maker dumps 380 mln ОНА to [имя] as price soars 40
+12| +28 +20 +24 +311 | -15 +311 | 11 | +137 | ×0.9 | +14 -36 | 82 | 0 76 | 0.82 -25 | 1.15 | +9.1 | +0.41 | 48.9 | 361 | 41 | +5 -6 -18 -20 -9 -17 -21 -17 -21 -22
+
+ключ сохранён во вложении, моментов 30
