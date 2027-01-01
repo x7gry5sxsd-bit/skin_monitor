@@ -181,6 +181,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xdeal не загрузился")
 try:
+    import xdecide  # 🧭 /decide — решение на бумаге: одно в день, один счёт, видно, какой прибор что изменил; считает GitHub, здесь страница и сообщения; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xdecide не загрузился")
+try:
     import xreg  # 🗺 /map — карта перевеса: реестр сигналов, ночная охота за вынужденными участниками, размер «было бы так»
 except Exception:
     logging.getLogger("tm").exception("xreg не загрузился")
