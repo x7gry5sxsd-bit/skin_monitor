@@ -122,7 +122,7 @@ if T0 > time.time()-178*86400:
             if 0 <= k < N5: GT[s][:, k] = [float(x.get(g) or 0) for g in GK]
     print("Gate запросов", len(JG), "монет", len(GT), "за %.0f с" % (time.time()-t_), flush=True)
 # ── признаки ──
-FN = []; ROW = []; TR = []; OUT = []; sq = lambda a, b: a[max(a.size and 0, 0):0]
+FN = []; ROW = []; TR = []; OUT = []
 def ms(v, a, b): x = v[max(a, 0):max(b, 0)]; return float(np.nansum(x))
 for s, t, e, b, d, R, kind, sg in EV:
     t, e, b = int(t), int(e), int(b); X = K[s]; c = lc[s]; h, l = np.log(X[0]), np.log(X[1]); q, n, bq = np.nan_to_num(X[3]), np.nan_to_num(X[4]), np.nan_to_num(X[5]); F = {}
@@ -143,7 +143,7 @@ for s, t, e, b, d, R, kind, sg in EV:
     G = GT.get(s)
     if G is not None:
         fo, ag = (1, 0) if d > 0 else (0, 1); w = lambda v, a, z: float(np.nansum(G[v][max(a, 0):max(z, 0)])) if z > a and np.isfinite(G[2][max(a, 0):max(z, 0)]).any() else np.nan; oi = np.nanmedian(G[2][max(k5-12, 0):k5]) if k5 > 0 else np.nan
-        F["ликвидации по ходу: 10 мин к позициям"] = lg(w(fo, k5-2, k5)/oi+1e-6) if oi > 0 else np.nan; F["ликвидации по ходу: 10 мин против прошлых 20"] = lg(w(fo, k5-2, k5)/2+50)-lg(w(fo, k5-6, k5-2)/4+50); F["ликвидации против хода в откате"] = lg(w(ag, k5, max(kt, k5+1))/oi+1e-6) if oi > 0 else np.nan; U = np.log(np.maximum(G[7]+G[8], 1)); F["люди Gate: 15 мин против прошлых 30"] = (U[k5-1]-U[k5-4])-(U[k5-4]-U[k5-10])/2 if k5 >= 10 else np.nan; u = np.log(np.maximum(G[7], 1)/np.maximum(G[8], 1)); F["люди Gate по ходу: 15 мин"] = d*(u[k5-1]-u[k5-4]) if k5 >= 4 else np.nan
+        F["ликвидации по ходу: 10 мин к позициям"] = lg(w(fo, k5-2, k5)/oi+1e-6) if oi > 0 else np.nan; F["ликвидации по ходу: 10 мин против прошлых 20"] = lg(w(fo, k5-2, k5)/2+50)-lg(w(fo, k5-6, k5-2)/4+50); F["ликвидации против хода в откате"] = lg(w(ag, k5, kt)/oi+1e-6) if oi > 0 and kt > k5 else np.nan; U = np.log(np.maximum(G[7]+G[8], 1)); F["люди Gate: 15 мин против прошлых 30"] = (U[k5-1]-U[k5-4])-(U[k5-4]-U[k5-10])/2 if k5 >= 10 else np.nan; u = np.log(np.maximum(G[7], 1)/np.maximum(G[8], 1)); F["люди Gate по ходу: 15 мин"] = d*(u[k5-1]-u[k5-4]) if k5 >= 4 else np.nan
     Dp = [DP.get((s, x)) for x in (max(E-35, 0)//1440, t//1440)]
     if Dp[0] is not None and Dp[1] is not None:
         i1, i2 = (0, 1) if d > 0 else (1, 0); dv = lambda j, a, z: np.nanmean([DP[(s, x//1440)][j, x % 1440] if DP.get((s, x//1440)) is not None else np.nan for x in range(max(a, 0), max(z, 1))]); f1, f2, g1, g2 = dv(i1, t-3, t1), dv(i1, e-40, e-10), dv(i2, t-3, t1), dv(i2, e-40, e-10); F["стена впереди: сейчас против 30 мин назад"] = lg(f1/f2) if f1 > 0 and f2 > 0 else np.nan; F["опора сзади: сейчас против 30 мин назад"] = lg(g1/g2) if g1 > 0 and g2 > 0 else np.nan; F["стакан: перевес сейчас минус было"] = lg(f1/g1)-lg(f2/g2) if min(f1, f2, g1, g2) > 0 else np.nan; e1, e2 = dv(i1, e-3, E), dv(i2, e-3, E); F["стакан у точки: перевес минус было"] = lg(e1/e2)-lg(f2/g2) if min(e1, e2, f2, g2) > 0 else np.nan
