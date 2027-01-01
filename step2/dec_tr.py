@@ -1,7 +1,7 @@
 """Тренд на всём рынке вместе с умершими монетами. Закрытое время — только при DECIDE_OPEN. PREREG_DECIDE.md"""
 from dec_lib import *
-fetch(sys.argv[1] if len(sys.argv) > 1 else open("step2/DAYRUN").read().strip(), "dec_day", "data"); OPEN = os.path.exists("step2/DECIDE_OPEN"); D = panel(); PP = {k: v for k, v in PER.items() if OPEN or "закрытое" not in k}
-print("монет", D.M, "склеек номинала", D.cut, "; в игре:", {y: int(D.ok[:, DI(y, 7, 1)].sum()) for y in range(2020, 2027)})
+fetch(53062356991, "dec_day", "data"); OPEN = os.path.exists("step2/DECIDE_OPEN"); D = panel(); PP = {k: v for k, v in PER.items() if OPEN or "закрытое" not in k}
+print("монет", D.M, "склеек номинала", D.cut, "снятых с торгов", D.dead, "; в игре:", {y: int(D.ok[:, DI(y, 7, 1)].sum()) for y in range(2020, 2027)})
 MA = ["BTC", "ETH", "SOL", "XRP", "DOGE", "BNB", "ADA", "LINK"]; ix = [D.nm.index(x) for x in MA]; m8 = np.zeros((D.M, 1), bool); m8[ix] = True; cond = (D.c > D.sma) & (D.r30 > 0) & D.live
 def b8(on, lo, hi, cost=.001): W = np.zeros((D.M, D.N)); W[:, 1:] = (on & m8)[:, :-1]/8; x = np.nan_to_num(np.expm1(D.r)); return ((W*(x-np.nan_to_num(D.f))).sum(0)-cost*np.abs(np.diff(W, axis=1, prepend=0)).sum(0))[lo:hi]
 if not OPEN: print("сверка: прежний Т50 на 8 монетах, 01.2020–11.2026:", perf(b8(cond, DI(2020, 1, 1), DI(2026, 12, 1))), "; держать:", perf(b8(D.live, DI(2020, 1, 1), DI(2026, 12, 1))))

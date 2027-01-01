@@ -4,7 +4,7 @@ on:
   push:
     branches: [claude/step2-causes]
     paths: ["step2/DECIDE"]
-permissions: {contents: read, actions: read}
+permissions: {contents: write, actions: read}
 jobs:
   get:
     runs-on: ubuntu-latest
@@ -13,10 +13,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      - run: pip install -q requests numpy scipy numba
+      - run: pip install -q requests numpy scipy numba scikit-learn
       - id: p
         run: echo "j=$(cut -d' ' -f1 step2/DECIDE)" >> "$GITHUB_OUTPUT"
-      - run: python -u step2/${{ steps.p.outputs.j }}.py
+      - run: J=${{ steps.p.outputs.j }}; mkdir -p step2/out/$J give; set -o pipefail; python -u step2/$J.py $(cut -d' ' -f2- -s step2/DECIDE) 2>&1 | tail -c 300000 | tee step2/out/$J/log.txt
         env: {GH_TOKEN: "${{ github.token }}"}
       - uses: actions/upload-artifact@v4
-        with: {name: "${{ steps.p.outputs.j }}", path: data/*.npz, retention-days: 60}
+        if: always()
+        with: {name: "${{ steps.p.outputs.j }}", path: give/*, retention-days: 60, if-no-files-found: ignore}
+      - if: always()
+        run: |
+          git config user.name "research-bot"; git config user.email "research-bot@users.noreply.github.com"
+          git add -A step2/out && git commit -q -m "decide: ${{ steps.p.outputs.j }}" || exit 0
+          for i in 1 2 3 4 5 6 7 8; do git pull -q --rebase origin claude/step2-causes && git push -q origin HEAD:claude/step2-causes && break; sleep $((RANDOM % 10 + 3)); done

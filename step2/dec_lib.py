@@ -11,13 +11,13 @@ def rollm(a, w): z = np.nan_to_num(a); n = np.isfinite(a).astype(float); c, k = 
 def lagd(a, k): r = np.full_like(a, np.nan); r[:, k:] = a[:, :-k] if k else a; return r
 class Pan: pass
 def panel():
-    z = np.load(glob.glob("data/**/day.npz", recursive=True)[0]); nm = [str(x) for x in z["names"]]; X = z["X"].astype(float); X[:, 3] = z["c"]; k = [i for i, n in enumerate(nm) if n not in STB and not n.endswith(("UP", "DOWN"))]; return prep([nm[i] for i in k], X[k])
+    z = np.load(glob.glob("data/**/day.npz", recursive=True)[0]); nm = [str(x) for x in z["names"]]; X = z["X"].astype(float); X[:, 3] = z["c"]; tr = {x["name"][:-5] for x in get(f"{G}/futures/usdt/contracts") or [] if x.get("contract_type")}; k = [i for i, n in enumerate(nm) if n not in STB and n not in tr and not n.endswith(("UP", "DOWN"))]; print("акции, металлы и прочее не крипта — убрано", len([n for n in nm if n in tr])); return prep([nm[i] for i in k], X[k])
 def prep(nm, X):
     D = Pan(); D.nm = nm; D.o, D.h, D.l, D.c, D.q, D.n, D.tb, D.f = (X[:, j] for j in range(8)); D.N = X.shape[2]; D.M = len(nm); c = D.c; cut = 0
     for i in range(D.M):                                                                      # смена номинала: скачок ≥ 6 раз за день вместе с перерывом или без — дальше новая монета не склеивается
         v = np.where(np.isfinite(c[i]))[0]; r = np.abs(np.diff(np.log(c[i, v]))); b = np.where((r > math.log(6)) & (np.diff(v) > 1))[0]
         for j in b: a = slice(0, v[j]+1); X[i, :7, a] = np.nan; cut += 1
-    D.cut = cut; D.live = np.isfinite(c); D.age = np.cumsum(D.live, 1); D.lc = np.log(c); D.r = D.lc-lagd(D.lc, 1); D.q30 = rollm(D.q, 30); D.ok = D.live & (D.age >= 60) & (D.q30 >= 5e6); D.s = np.clip(np.sqrt(rollm(D.r**2, 30)), .01, .5); D.sma = rollm(c, 50); D.r30 = D.lc-lagd(D.lc, 30); D.up = D.ok & (c > D.sma) & (D.r30 > 0); D.dn = D.ok & (c < D.sma) & (D.r30 < 0)
+    X[:, :7][np.repeat(~(np.nan_to_num(X[:, 4:5]) > 0), 7, 1)] = np.nan; c = D.c = X[:, 3]; D.cut = cut; D.live = np.isfinite(c); D.dead = (~D.live[:, -4:].any(1)).sum(); D.age = np.cumsum(D.live, 1); D.lc = np.log(c); D.r = D.lc-lagd(D.lc, 1); D.q30 = rollm(D.q, 30); D.ok = D.live & (D.age >= 60) & (D.q30 >= 5e6); D.s = np.clip(np.sqrt(rollm(D.r**2, 30)), .01, .5); D.sma = rollm(c, 50); D.r30 = D.lc-lagd(D.lc, 30); D.up = D.ok & (c > D.sma) & (D.r30 > 0); D.dn = D.ok & (c < D.sma) & (D.r30 < 0)
     return D
 def hl50(D):
     from numpy.lib.stride_tricks import sliding_window_view as sw
