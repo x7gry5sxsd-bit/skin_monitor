@@ -8,7 +8,7 @@ def sec(n=1, buy=.5, vol=1000.):
         for c in N:
             F.ticker({"contract": c+"_USDT", "index_price": P[c], "total_size": OI[c], "funding_rate": ".0001", "volume_24h_quote": "5e6"}); F.trade(c, buy*vol/P[c], P[c], NOW[0]-.1, 0); F.trade(c, -(1-buy)*vol/P[c], P[c], NOW[0]-.1, 0); F.quote(c, P[c]*.9999, P[c]*1.0001, 1e3*NOW[0]-200)
         F.tick()
-sec(420); assert not F.fire
+sec(300); P["C3"] *= 1.03; sec(3); assert not F.fire; P["C3"] /= 1.03; sec(117); assert not F.fire
 # взлёт одной монеты на закрытии шортов
 for k in range(20): P["C5"] *= 1.001; OI["C5"] *= .999; sec(1, .6, 9000.)
 assert len(F.fire) == 1, F.fire; i, r, ms, seen = F.fire.pop(); assert N[i] == "C5" and .015 <= r < .02; x = W.wake(F, B, i, r, ms, seen, NOW[0]); V = x["V"]

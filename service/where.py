@@ -26,7 +26,7 @@ def js(path, **p):
 class Feed:
     KEYS = ("p", "ix", "oi", "b", "s", "k", "lu", "ll")                                          # середина, индекс, позиции; покупки и продажи в $, число сделок; ликвидации шортов и лонгов в $
     def __init__(z, coins, mult):
-        z.N = coins; z.i = {c: k for k, c in enumerate(coins)}; z.mult = mult; n = len(coins); z.t0 = int(time.time())-CAP+600; z.A = {k: np.full((n, CAP), np.nan if k in ("p", "ix", "oi") else 0., np.float64 if k in ("p", "ix") else np.float32) for k in z.KEYS}; z.cur = np.full((3, n), np.nan); z.bid, z.ask, z.fr, z.vol, z.tr = (np.full(n, np.nan) for _ in range(5)); z.last = -1; z.cool = np.zeros(n); z.got = 0; z.seen = time.time(); z.mb = {}; z.h7 = {}; z.st = collections.defaultdict(dict); z.off = 0.; z.fire = []
+        z.N = coins; z.i = {c: k for k, c in enumerate(coins)}; z.mult = mult; n = len(coins); z.t0 = int(time.time())-CAP+600; z.A = {k: np.full((n, CAP), np.nan if k in ("p", "ix", "oi") else 0., np.float64 if k in ("p", "ix") else np.float32) for k in z.KEYS}; z.cur = np.full((3, n), np.nan); z.bid, z.ask, z.fr, z.vol, z.tr = (np.full(n, np.nan) for _ in range(5)); z.last = -1; z.cool = np.zeros(n); z.got = 0; z.seen = time.time(); z.mb = {}; z.h7 = {}; z.st = collections.defaultdict(dict); z.off = 0.; z.fire = []; z.born = time.time()
     def j(z, t=None): return int(t or time.time())-z.t0
     def roll(z):
         if z.j() < CAP-120: return
@@ -61,6 +61,7 @@ class Feed:
         j = z.last-299
         if j < 0: return
         b = z.A["p"][i, j]
+        if time.time()-z.born < 330 or not np.isfinite(z.cur[2][i]): return                       # первые пять минут только слушаю: сделок и позиций за прошлое ещё нет
         if abs(x-b) >= BAR and time.time()-z.cool[i] >= COOL and spread < .006 and abs(x-z.tr[i]) < .006: z.cool[i] = time.time(); z.fire.append((i, x-b, ms, time.time()))
 def backfill(F, coins=None):
     """прошлое, которого не слышал: минуты за сутки, часы за неделю, позиции и толпа по 5 минут"""
@@ -317,6 +318,7 @@ async def live(F, B, end):
                 m = int(now)//60; minute(F, now); X += settle(F, B, now); night(B, now); bg("сторона", rivals, B)
                 if m//5 != n5: n5 = m//5; bg("позиции", stats, F)
                 if now-tp > 55: tp = now; o = view(F, B, now); bg("запись", post, o)
+                if m % 5 == 0: save(F, B)
                 if m % 15 == 0: print(time.strftime("%H:%M", time.gmtime()), "бурь", B.n, "паспортов", len(B.pas), "сделок открыто", len(B.T), "закрыто", len(B.done), "сообщений", F.got, dict(NOTE), flush=True)
                 if now-tj > 3600: tj = now; D = [g for g in B.done if g["t2"] > nd]; nd = max([nd]+[g["t2"] for g in D]); bg("журнал", journal, X, D); X = []; save(F, B); F.off = await L.run_in_executor(EX2, clock)
             if now-F.seen > 90: NOTE["тишина в потоке"] += 1; F.seen = now
@@ -341,6 +343,7 @@ def main():
             if c in old["N"] and 0 <= k < CAP:
                 a, b = F.i[c], old["N"].index(c)
                 for n in Feed.KEYS: v = old["A"][n][b, k:]; v = v[:max(old["last"]+1-k, 0)]; F.A[n][a, :len(v)] = v
+        if 0 <= k < CAP and F.j()+k-old["last"] < 120: F.born = 0                                # перерыв меньше двух минут: слух не терял
     backfill(F); rivals(B); F.last = F.j()-1; print("готов за", round(time.time()-end+SEC), "с", flush=True)
     async def go(): t = asyncio.create_task(listen(F, B)); await live(F, B, end); t.cancel()
     asyncio.run(go())
