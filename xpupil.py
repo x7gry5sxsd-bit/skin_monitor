@@ -5,7 +5,7 @@
 #   ПРОБА «толпа»: раз в сутки среди солистов верхние 20% и по лонгам к шортам, и по обороту дня к 20 дням → шорт на неделю. У хора и подпевающих та же связь даёт ноль. Найдена после перебора, поэтому доля 0, отдельный счёт, в экзамен и Telegram не входит.
 #   УЧЁБА: раз в сутки сверка; из закрытых сделок рождаются связи («хуже ли, когда…»), у новой связи счёт с нуля. Правила экзамена задним числом не меняются: 01.05.2027 или 100 закрытых.
 #   ИСТОЧНИК: открытый адрес Binance, без ключа; цены входа и выхода — Gate. Закрыт для страны — не обхожу, просто молчу. Раз в 15 минут один запрос цен всех монет, свечи только у тех, кто рванул.
-#   Страница: раздел «Ученик» на /decide, подробно /decide/pupil (и /decide/pupil/log). Telegram: вместе с «Решением» не больше десяти в день, все взлёты и все итоги. Выключатель XPUPIL_ON=0.
+#   Страница: раздел «Ученик» на /decide, подробно /decide/pupil (и /decide/pupil/log). Telegram: вместе с «Решением» не больше десяти в день, и только о монетах, о которых не говорит «Быстрый»; итоги — на странице. Выключатель XPUPIL_ON=0.
 import json, logging, math, os, random, statistics, sys, threading, time
 import requests
 from flask import request, jsonify
@@ -13,7 +13,7 @@ import mm_scanner as mm
 import xpaper, xsay, xdecide as D
 
 log = logging.getLogger("xpupil")
-VERSION = "xpupil v1.0 · 01.01"
+VERSION = "xpupil v1.1 · 02.01"
 ON = os.environ.get("XPUPIL_ON", "1") == "1"
 FAPI, FDATA, GATE = "https://fapi.binance.com/fapi/v1", "https://fapi.binance.com/futures/data", "https://api.gateio.ws/api/v4/futures/usdt"
 Q, HOLD, COST, STAKE, MAXN, LIQ, KEY = 900, 86400, .004, .05, 10, 3e6, "pupil_v1"; END, NEED, WARM = 1809129600, 100, 40     # 01.05.2027; сделок для решения; вес истории в доверии
@@ -189,29 +189,55 @@ def human(g):
 def live(k): V = [g["факт"]["итог"] for g in done(k)]; return len(V), sum(v > 0 for v in V), sum(V) / len(V) if V else None
 def hello(g):
     a, b = human(g); n, p, _ = live(g["вид"]); h = KIND[g["вид"]]["h"]
-    return "\n".join([f"🎓 Ученик: 🔻 {g['c']} вниз", f"{KIND[g['вид']]['имя']}, {WORLD[g['мир']]}", f"Вход: {xsay.num(g['px'])}", f"Выход: {D.lt(g['T'])} Мск, через сутки", f"Отмена: стопа нет, он отнимал больше, чем спасал. " + (f"Защита: доля {100 * STAKE:.0f}% счёта" if g["доля"] else "Доля 0, только слежу"), f"Индикаторы: {a}.", f"Люди: {b}.", f"На истории: {h[3]} раз, в плюсе {100 * h[1]:.0f} из 100, остаток {D.pc(h[0])}, худший {D.pc(h[4], 0)}. Вживую: {n}, в плюсе {p}.", D.END_])
-def bye(g): r = g["факт"]["итог"]; return "\n".join([f"{'✅' if r > 0 else '❌'} {g['c']}, {g['вид']} взлёт: вышли по {xsay.num(g['факт']['выход'])}, {D.pc(r)} после издержек", f"Случайная монета дала бы {D.pc(g['факт'].get('случайная'))}.", f"Счёт ученика: {D.usd(purse()[0])} из 100 $.", D.END_])
+    return "\n".join([f"🎓 Ученик: 🔻 {g['c']} вниз", f"{KIND[g['вид']]['имя']}, {WORLD[g['мир']]}", f"Вход: {xsay.num(g['px'])}", f"Выход: {xsay.my(g['T'], '%d.%m, %H:%M')} (UTC+8), через сутки. Итог будет на странице", f"Отмена: стопа нет, он отнимал больше, чем спасал. " + (f"Защита: доля {100 * STAKE:.0f}% счёта" if g["доля"] else "Доля 0, только слежу"), f"Индикаторы: {a}.", f"Люди: {b}.", f"На истории: {h[3]} раз, в плюсе {100 * h[1]:.0f} из 100, остаток {D.pc(h[0])}, худший {D.pc(h[4], 0)}. Вживую: {n}, в плюсе {p}.", D.END_])
 def more(T):
     """Вход одним сообщением: первый полностью, остальные входы того же взлёта строкой"""
-    a = hello(T[0]).split("\n"); return "\n".join(a[:-1] + [f"Ещё вход: {xsay.num(g['px'])}, {KIND[g['вид']]['имя'].lower()}, выход {D.lt(g['T'])} Мск" + ("" if g["доля"] else ", доля 0, только слежу") for g in T[1:]] + a[-1:])
+    a = hello(T[0]).split("\n"); return "\n".join(a[:-1] + [f"Ещё вход: {xsay.num(g['px'])}, {KIND[g['вид']]['имя'].lower()}, выход {xsay.my(g['T'], '%d.%m, %H:%M')} (UTC+8)" + ("" if g["доля"] else ", доля 0, только слежу") for g in T[1:]] + a[-1:])
 def speak(now, post=None):
-    """Общий с «Решением» предел дня. Сначала итоги, потом входы; под итоги, которые выйдут сегодня, место держу. Входы в одну монету на одном взлёте — одно сообщение: следующие дописываю в него."""
-    ch = False; today = D.lt(now, "%Y-%m-%d")
-    for g in L["log"]:
-        if g.get("tg") and g.get("факт"):
-            if "итог" not in g["факт"]: g["tg"] = None; ch = True
-            elif D.say(bye(g), g["tg"], now, post): g["tg"] = None; ch = True
+    """Общий с «Решением» предел дня. Только вход и только там, где «Быстрый» молчит: о своих монетах он пишет сам. Итоги — на странице. Входы в одну монету на одном взлёте — одно сообщение: следующие дописываю в него."""
+    ch = False; F = sys.modules.get("xfast")
     for g in L["log"]:
         if KIND[g["вид"]].get("проба") or "tg" in g or g.get("факт") or now - g["t"] >= 1200: continue
+        if F and F.covers(g["c"], now): g["tg"] = None; ch = True; continue
         old = [x for x in L["log"] if x.get("вх") and x["c"] == g["c"] and 0 <= g["t0"] - x["t0"] <= 4 * 3600]
         if old:
             i = old[-1]["вх"]; T = [x for x in L["log"] if x.get("вх") == i]
             if xsay.edit(i, more(T + [g]), "xdecide"): g["tg"] = g["вх"] = i; ch = True; continue
-        if D.left(now) > max(1, sum(bool(x.get("tg")) and not x.get("факт") and D.lt(x["T"], "%Y-%m-%d") == today for x in L["log"])):
+        if D.left(now) > 1:
             i = D.say(hello(g), None, now, post)
             if i: g["tg"] = g["вх"] = i; ch = True
     if ch: D.save()
     return ch
+
+# ───────────── лучший и худший момент сделки ─────────────
+def peak(g, t, h, l, c, r=None):
+    """Одна закрытая свеча: насколько цена была за шорт и против него. Минута входа — только её конец, минута выхода — до цены выхода. r: (цена выхода, причина)"""
+    if t <= g["t"]: h = l = c
+    if r: h, l = (r[0], None) if r[1] == "стоп" else (h, r[0])
+    for k, p, s in (("верх", l, 1), ("низ", h, -1)):
+        o = g.setdefault(k, [0., int(g["t"])]); x = 0. if p is None else 1 - p / g["px"]
+        if s * x > s * o[0]: g[k] = [round(x, 5), int(t)]
+def when(g, k, f="%d.%m %H:%M"): x = g.get(k); return "—" if not x else f"{D.pc(x[0])} в {xsay.my(x[1], f)}" if x[0] else "не было"
+def bars(g, a, b, iv):
+    if g["gate"]: return [(int(x["t"]), float(x["h"]), float(x["l"]), float(x["c"])) for x in get(f"{GATE}/candlesticks", contract=f"{g['c']}_USDT", interval=iv, **{"from": int(a), "to": int(b)})]
+    return [(int(x[0]) // 1000, float(x[2]), float(x[3]), float(x[4])) for x in get(f"{FAPI}/klines", symbol=g["sy"], interval=iv, startTime=int(a) * 1000, endTime=int(b) * 1000, limit=1500)]
+def moments(now=None, K=None, most=30):
+    """Раз в 5 минут: лучший и худший момент каждой сделки по минутным свечам (у недельной пробы — по 15 минут). Чего не видел — восстанавливаю от входа. На сделки не влияет"""
+    now = now or time.time()
+    if now - L.get("мт", 0) < 300: return False
+    L["мт"] = now; n = 0
+    for g in list(L["log"]):
+        st, iv = (900, "15m") if g["T"] - g["t"] > 86400 else (60, "1m"); a = g.get("мдо") or g["t"] // st * st; end = min(int(now), g["T"]) // st * st
+        if a >= end or n >= most or g.get("мсбой", 0) >= 6: continue
+        n += 1
+        try: X = sorted(x for x in (K or bars)(g, a, min(end, a + 1400 * st), iv) if a <= x[0] and x[0] + st <= end)
+        except Closed: raise
+        except Exception: X = []
+        with LOCK:
+            if not X: g["мсбой"] = g.get("мсбой", 0) + 1; continue
+            for x in X: peak(g, *x)
+            g["мдо"] = X[-1][0] + st; g.pop("мсбой", None)
+    return n > 0
 
 # ───────────── хранение и круг ─────────────
 def load(): r = xpaper.q("SELECT js FROM paper_xarb WHERE id = %s", (KEY,), fetch=True); L.update(json.loads(r[0][0]) if r else {}); L["loaded"] = 1
@@ -240,6 +266,7 @@ def loop():
     while True:
         try:
             if step(): save()
+            if moments(): save()
         except Closed as e: L["err"] = str(e); time.sleep(300)
         except Exception as e: L["err"] = f"шаг: {type(e).__name__}"; log.exception("xpupil")
         time.sleep(10)
@@ -252,25 +279,26 @@ def now_words():
     if w: return f"{w[-1]['c']}: готовлюсь войти вниз", "Вход на следующей четверти часа."
     return "Сегодня пропускаем", "Нет взлёта, в котором по рынку продают не меньше, чем покупают. Это нормально: случаи приходят кучками."
 def row(g):
-    f = g.get("факт") or {}; r = f.get("итог") if f else -(g["сейчас"] / g["px"] - 1) - COST if g.get("сейчас") else None; return (g["c"], D.pc(r) if r is not None else f.get("почему", "—"), g["вид"], D.lt(g["t"]), xsay.num(g["px"]), xsay.num(f.get("выход") if f else g.get("сейчас")), WORLD[g["мир"]], D.pc(f.get("случайная")))
+    f = g.get("факт") or {}; r = f.get("итог") if f else -(g["сейчас"] / g["px"] - 1) - COST if g.get("сейчас") else None; return (g["c"], D.pc(r) if r is not None else f.get("почему", "—"), when(g, "верх"), when(g, "низ"), g["вид"], xsay.my(g["t"], "%d.%m %H:%M"), xsay.num(g["px"]), xsay.num(f.get("выход") if f else g.get("сейчас")), WORLD[g["мир"]], D.pc(f.get("случайная")))
 def table(): return D.tab(("Вид", "Остаток на истории", "Случаев, t", "Вживую", "Средний итог", "Доверие"), [(x["имя"], D.pc(x["h"][0]), f"{x['h'][3]}, {x['h'][2]:.1f}".replace(".", ","), f"{live(k)[0]}, в плюсе {live(k)[1]}", D.pc(live(k)[2]), "ушёл в тень" if trust(k)[0] <= 0 else "проба, доля 0" if x.get("проба") else f"{100 * trust(k)[1]:.0f} из 100") for k, x in KIND.items()], "n")
 def status(now):
     if L.get("err"): return f"Сбой: {L['err']}."
     if not L.get("t"): return "Первый просмотр ещё не прошёл: он бывает каждые 15 минут, первый час только слушаю."
-    return f"Просмотр {D.lt(L['t'])} Мск: монет {L.get('n', 0)}, за час рванули {L.get('рванули', 0)}."
+    return f"Просмотр {xsay.my(L['t'], '%d.%m %H:%M')}, UTC+8: монет {L.get('n', 0)}, за час рванули {L.get('рванули', 0)}."
 def section(now=None):
     """Раздел для /decide"""
     now = now or time.time(); h, t = now_words(); v, dd = purse(); a, _ = purse("случайная"); b = f"{100 * L['btc'] / L['b0']:.2f} $".replace(".", ",") if L.get("btc") and L.get("b0") else "—"
     return f"<h2>🎓 Ученик, второй счёт</h2><div class=m>{D.esc(status(now))} Бумага, гипотеза.</div><div class=big>{D.esc(h)}</div><div>{D.esc(t)}</div><div class=g>" + "".join(f"<div class=m>{k}<b>{D.esc(x)}</b></div>" for k, x in (("Счёт ученика", D.usd(v)), ("Просадка", f"{100 * dd:.0f}%".replace("-", "−")), ("Случайная монета", D.usd(a)), ("Биткоин", b))) + f"</div><p><a href='/decide/pupil?t={D.esc(request.args.get('t', ''))}'>Сделки, виды входов и чему научился</a></p>"
 def card(g):
-    a, b = human(g); h = KIND[g["вид"]]["h"]; return f"<div class=c><div class=big>{D.esc(g['c'])} 🔻</div><div class=m>{D.esc(KIND[g['вид']]['имя'])} · {WORLD[g['мир']]}{'' if g['gate'] else ' · нет на Gate, только слежу'}</div><div class=g>" + "".join(f"<div class=m>{k}<b>{D.esc(x)}</b></div>" for k, x in (("Вход", xsay.num(g["px"])), ("Сейчас", xsay.num(g.get("сейчас"))), ("Итог сейчас", row(g)[1]), ("Выход", D.lt(g["T"]) + " Мск"), ("Отмена", "стопа нет"), ("Доля счёта", f"{100 * g['доля']:.0f}%"))) + f"</div><div>Индикаторы: {D.esc(a)}.</div><div>Люди: {D.esc(b)}.</div><div class=m>Так было {h[3]} раз: в плюсе {100 * h[1]:.0f} из 100, остаток {D.pc(h[0])}, худший {D.pc(h[4], 0)}.</div></div>"
+    a, b = human(g); h = KIND[g["вид"]]["h"]; return f"<div class=c><div class=big>{D.esc(g['c'])} 🔻</div><div class=m>{D.esc(KIND[g['вид']]['имя'])} · {WORLD[g['мир']]}{'' if g['gate'] else ' · нет на Gate, только слежу'}</div><div class=g>" + "".join(f"<div class=m>{k}<b>{D.esc(x)}</b></div>" for k, x in (("Вход", xsay.num(g["px"])), ("Сейчас", xsay.num(g.get("сейчас"))), ("Итог сейчас", row(g)[1]), ("Лучший момент", when(g, "верх")), ("Худший момент", when(g, "низ")), ("Выход", xsay.my(g["T"], "%d.%m %H:%M") + ", UTC+8"), ("Отмена", "стопа нет"), ("Доля счёта", f"{100 * g['доля']:.0f}%"))) + f"</div><div>Индикаторы: {D.esc(a)}.</div><div>Люди: {D.esc(b)}.</div><div class=m>Так было {h[3]} раз: в плюсе {100 * h[1]:.0f} из 100, остаток {D.pc(h[0])}, худший {D.pc(h[4], 0)}.</div></div>"
 @mm.app.route("/decide/pupil")
 def pupil_page():
     if not D.ok(): return "forbidden", 403
-    now = time.time(); o = [g for g in L["log"] if not g.get("факт")]; z = [g for g in reversed(L["log"]) if g.get("факт")][:40]; b = "<!doctype html><html lang=ru><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Ученик</title>" + D.CSS + section(now).split("<p><a")[0].replace("<h2>🎓 Ученик, второй счёт</h2>", "<h1>🎓 Ученик</h1>") + "".join(map(card, [g for g in reversed(o) if not KIND[g["вид"]].get("проба")])) + (lambda u: "<h2>Проба: толпа купила солиста</h2>" + D.tab(("Монета", "Итог сейчас", "Вид", "Вошли", "Вход", "Сейчас", "Мир", "Случайная"), map(row, u), "n") if u else "")([g for g in reversed(o) if KIND[g["вид"]].get("проба")])
+    now = time.time(); o = [g for g in L["log"] if not g.get("факт")]; z = [g for g in reversed(L["log"]) if g.get("факт")][:40]; b = "<!doctype html><html lang=ru><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Ученик</title>" + D.CSS + section(now).split("<p><a")[0].replace("<h2>🎓 Ученик, второй счёт</h2>", "<h1>🎓 Ученик</h1>") + "".join(map(card, [g for g in reversed(o) if not KIND[g["вид"]].get("проба")])) + (lambda u: "<h2>Проба: толпа купила солиста</h2>" + D.tab(("Монета", "Итог сейчас", "Лучший момент", "Худший момент", "Вид", "Вошли", "Вход", "Сейчас", "Мир", "Случайная"), map(row, u), "n") if u else "")([g for g in reversed(o) if KIND[g["вид"]].get("проба")])
     b += "<h2>Виды входов</h2>" + table() + f"<div class=m>Остаток на истории: после издержек 0,4% и фандинга, 2022–2026. Доверие падает, если вживую хуже обещанного. {D.esc(exam(now))}</div>"
-    if z: b += "<h2>Закрытые</h2>" + D.tab(("Монета", "Итог", "Вид", "Вошли", "Вход", "Выход", "Мир", "Случайная"), map(row, z), "n")
-    K = [(f"Лучше, когда {FEAT[x['a']]} {'выше' if x['верх'] else 'ниже'} обычного", D.lt(x["t"], "%d.%m"), f"{x['сила']}, попытка {x['из']}".replace(".", ","), *(f"{len(v)}: {D.pc(sum(v) / len(v)) if v else '—'}" for v in link(x))) for x in L["links"]]; b += "<h2>Чему научился</h2>" + (D.tab(("Связь", "Родилась", "Сила", "С ней", "Без неё"), K) + "<div class=m>Считаю связь только с дня рождения. До этого она подогнана под прошлое.</div>" if K else f"<div>Новых связей нет. Первые вопросы задам после 30 закрытых сделок, сейчас {len(done())}.</div>")
+    if o or z: b += "<div class=m>Лучший и худший момент: насколько цена была за нас и против нас, без издержек. Время UTC+8.</div>"
+    if z: b += "<h2>Закрытые</h2>" + D.tab(("Монета", "Итог", "Лучший момент", "Худший момент", "Вид", "Вошли", "Вход", "Выход", "Мир", "Случайная"), map(row, z), "n")
+    K = [(f"Лучше, когда {FEAT[x['a']]} {'выше' if x['верх'] else 'ниже'} обычного", xsay.my(x["t"], "%d.%m"), f"{x['сила']}, попытка {x['из']}".replace(".", ","), *(f"{len(v)}: {D.pc(sum(v) / len(v)) if v else '—'}" for v in link(x))) for x in L["links"]]; b += "<h2>Чему научился</h2>" + (D.tab(("Связь", "Родилась", "Сила", "С ней", "Без неё"), K) + "<div class=m>Считаю связь только с дня рождения. До этого она подогнана под прошлое.</div>" if K else f"<div>Новых связей нет. Первые вопросы задам после 30 закрытых сделок, сейчас {len(done())}.</div>")
     return b + "<h2>Правило</h2><div>Монета за 4 часа ушла вверх от рынка на 5 обычных ходов, за последний час выросла от 6%, а по рынку в этот час продали не меньше, чем купили. Через 15 минут бумажный шорт, через сутки выход.</div><div class=m>Проба: солист, в котором лонгов к шортам и оборот дня выше, чем у четырёх пятых остальных солистов. Шорт на неделю, доля 0: вид найден после перебора и должен доказать себя сам.</div><div class=m>В 2020–2021 годах то же правило теряло: −4,3% на случай, одна сделка DOGE стоила −451%. Поэтому ставка маленькая, а пометка «гипотеза».</div>"
 @mm.app.route("/decide/pupil/log")
 def pupil_log():

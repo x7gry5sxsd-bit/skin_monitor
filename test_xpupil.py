@@ -38,7 +38,7 @@ class Pupil(unittest.TestCase):
         r = random.Random(2); b = [1.]; [b.append(b[-1] * math.exp(r.gauss(0, .01))) for _ in range(180)]; w = [1.]; [w.append(w[-1] * math.exp(r.gauss(0, .05))) for _ in range(180)]; s.assertEqual(s.M.world(s.M.share(b, b, b)), 0); s.assertEqual(s.M.world(s.M.share(w, b, b)), 2); s.assertIsNone(s.M.share(b[:90], b, b))
     def test_life(s):
         s.run_(); M = s.M; s.assertEqual(len(M.L["ждут"]), 1); g = M.L["ждут"][0]; s.assertEqual((g["c"], g["вид"]), ("AAA", "резкий")); s.assertIn("готовлюсь", s.get("/decide/pupil")); M.step(T + 910, s.P(1.25), s.G(1.25), s.post, lambda *a: 0.); g = M.L["log"][0]; s.assertEqual((g["px"], g["доля"]), (1.25, .05)); s.assertEqual(len(s.out), 1); [s.assertIn(w, s.out[0][0]) for w in ("🔻 AAA вниз", "RSI", "Люди", "Бумага, гипотеза", "336 раз", "Отмена")]
-        t = s.get("/decide/pupil"); [s.assertIn(w, t) for w in ("AAA", "Вход", "стопа нет", "Сейчас")]; M.step(T + 900 + 86400 + 20, s.P(1.), s.G(1.), s.post, lambda *a: -.001); f = g["факт"]; s.assertAlmostEqual(f["итог"], .2 - .001 - .004, 4); s.assertEqual(s.out[1][1], 1); s.assertIn("✅", s.out[1][0]); s.assertAlmostEqual(M.purse()[0], 100 * (1 + .05 * f["итог"]), 3); s.assertIn("+19,5%", s.get("/decide/pupil")); s.assertEqual(M.live("резкий")[0], 1)
+        t = s.get("/decide/pupil"); [s.assertIn(w, t) for w in ("AAA", "Вход", "стопа нет", "Сейчас")]; M.step(T + 900 + 86400 + 20, s.P(1.), s.G(1.), s.post, lambda *a: -.001); f = g["факт"]; s.assertAlmostEqual(f["итог"], .2 - .001 - .004, 4); s.assertEqual(len(s.out), 1); s.assertAlmostEqual(M.purse()[0], 100 * (1 + .05 * f["итог"]), 3); s.assertIn("+19,5%", s.get("/decide/pupil")); s.assertEqual(M.live("резкий")[0], 1)
     def test_no_buy_rule(s): s.k = candles(buy=.55); s.run_(); s.assertEqual(s.M.L["ждут"], [])
     def test_once_a_day(s): s.run_(); g = s.M.L["ждут"][0]; s.assertTrue(s.M.busy("AAA", "резкий", T + 3600)); s.assertFalse(s.M.busy("AAA", "резкий", g["t0"] + 86401))
     def test_missed_entry(s): s.run_(); s.M.enter(T + 4000, s.P(), s.G()); s.assertEqual((s.M.L["ждут"], s.M.L["log"]), ([], []))
@@ -57,13 +57,21 @@ class Pupil(unittest.TestCase):
     def test_exam(s): s.Z(99, lambda i: .05 + (i % 3) * .01); s.assertIn("99 из 100", s.M.exam(T)); s.Z(100, lambda i: .05 + (i % 3) * .01); s.assertIn("Экзамен сдан", s.M.exam(T)); s.Z(100, lambda i: -.05 + (i % 3) * .01); s.assertIn("не сдан", s.M.exam(T))
     def sig(s, i, k, t0, c="AAA", d=.05): return {**G_(k), "id": str(i), "c": c, "t0": t0, "t": t0 + 900, "T": t0 + 900 + 86400, "доля": d}
     def test_one_rise_one_message(s):
-        M = s.M; E = []; M.xsay.edit = lambda i, t, src: E.append((i, t)) or True; M.L["log"] = [s.sig(1, "частый", T)]; M.speak(T + 905, s.post); self_ = s.out[0][0]; s.assertIn("Бумага", self_)
+        M = s.M; E = []; M.xsay.edit = lambda i, t, src: E.append((i, t)) or True; M.L["log"] = [s.sig(1, "частый", T)]; M.speak(T + 905, s.post); a = s.out[0][0]; [s.assertIn(w, a) for w in ("Бумага", "UTC+8", "Итог будет на странице")]; s.assertNotIn("Мск", a)
         M.L["log"].append(s.sig(2, "обычный", T + 900)); M.speak(T + 1805, s.post); M.L["log"].append(s.sig(3, "резкий", T + 1800, d=0)); M.speak(T + 2705, s.post); s.assertEqual((len(s.out), len(E), E[-1][0], E[-1][1].count("Ещё вход")), (1, 2, 1, 2)); s.assertIn("только слежу", E[-1][1]); s.assertIn("Бумага", E[-1][1])
         for g in M.L["log"]: g["факт"] = {"выход": 1., "итог": .1}
-        M.speak(T + 90000, s.post); s.assertEqual([r for _, r in s.out[1:]], [1, 1, 1]); s.assertTrue(all("Бумага" in a for a, _ in s.out)); M.L["log"].append(s.sig(4, "обычный", T + 90000)); M.speak(T + 90905, s.post); s.assertEqual(len(s.out), 5)
-    def test_results_first(s):
-        M = s.M; d = M.D.lt(T + 905, "%Y-%m-%d"); M.D.L["n"] = {d: 8}; a = s.sig(1, "обычный", T - 86400, "BBB"); a.update(tg=77, вх=77); b = s.sig(2, "обычный", T - 85800, "DDD"); b.update(tg=78, вх=78); M.L["log"] = [a, b, s.sig(3, "частый", T)]; M.speak(T + 905, s.post); s.assertEqual(s.out, [])
-        a["факт"] = b["факт"] = {"выход": 1., "итог": .1}; M.speak(T + 910, s.post); s.assertEqual([r for _, r in s.out], [77, 78]); s.assertEqual(M.D.left(T + 910), 0)
+        M.speak(T + 90000, s.post); s.assertEqual(len(s.out), 1)                                   # итоги — только на странице
+    def test_quiet_where_fast_speaks(s):
+        """о монете, о которой говорит «Быстрый», «Ученик» молчит; о чужой — пишет"""
+        M = s.M; old = sys.modules.get("xfast"); sys.modules["xfast"] = types.SimpleNamespace(covers=lambda c, now: c == "AAA")
+        try: M.L["log"] = [s.sig(1, "частый", T), s.sig(2, "обычный", T, "BBB")]; M.speak(T + 905, s.post); s.assertEqual(len(s.out), 1); s.assertIn("BBB", s.out[0][0]); M.speak(T + 990, s.post); s.assertEqual(len(s.out), 1)
+        finally: sys.modules.pop("xfast"); old and sys.modules.__setitem__("xfast", old)
+    def test_moments(s):
+        """лучший и худший момент по минутам, порциями, с восстановлением от входа; на итог не влияет"""
+        M = s.M; g = s.sig(1, "обычный", T); g["t"] += 9; g["T"] += 9; M.L["log"] = [g]; K = {T + 900: (1.4, 1.0, 1.25), T + 960: (1.3, 1.2, 1.22), T + 1020: (1.25, 1.1, 1.24), T + 1080: (1.375, 1.24, 1.3)}; ask = []; f = lambda g, a, b, iv: ask.append((a, iv)) or [(t, *v) for t, v in sorted(K.items()) if a <= t <= b]
+        s.assertTrue(M.moments(T + 1085, f)); s.assertEqual((g["верх"], g["низ"]), ([.12, T + 1020], [-.04, T + 960])); s.assertFalse(M.moments(T + 1100, f)); M.moments(T + 1400, f); s.assertEqual((g["низ"], ask[-1]), ([-.1, T + 1080], (T + 1080, "1m")))
+        t = s.get("/decide/pupil"); [s.assertIn(w, t) for w in ("+12,0% в 02.01 08:17", "−10,0% в 02.01 08:18", "UTC+8")]; s.assertNotIn("Мск", t); g["факт"] = {"выход": 1.3, "итог": -.044}; s.assertIn("+12,0% в 02.01 08:17", s.get("/decide/pupil"))
+        M.L["мт"] = 0; M.moments(T + 9e5, lambda *a: []); s.assertEqual(g["мсбой"], 1); s.assertEqual(g["факт"]["итог"], -.044)
     def test_telegram_limit(s): M = s.M; M.D.L["n"] = {M.D.lt(T + 900, "%Y-%m-%d"): 9}; s.run_(); M.step(T + 910, s.P(1.25), s.G(1.25), s.post, lambda *a: 0.); s.assertEqual(s.out, [])
     def test_pages(s): [s.assertEqual(s.c.get(u).status_code, 403) for u in ("/decide/pupil", "/decide/pupil/log")]; t = s.get("/decide/pupil"); [s.assertIn(w, t) for w in ("Сегодня пропускаем", "Виды входов", "Экзамен идёт", "−451%")]; s.assertEqual(s.c.get("/decide/pupil/log?t=S").get_json()["версия"], s.M.VERSION)
     def test_closed(s):

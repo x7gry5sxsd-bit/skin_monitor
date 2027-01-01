@@ -16,7 +16,7 @@ class Fore(unittest.TestCase):
     def setUp(self): self.M, self.mm, self.xp = load(); self.M.ON = True
     def test_format(self):
         self.assertEqual(self.M.words(g()), "🔻 MAGMA вниз, 15 минут (до 10:14 Мск)\nЦена сейчас: 5,006\nЖду: 4,92–4,97\nВероятность: 57% (таких было 58, сбылось 33)\nПочему: похожие монеты ушли вниз, эта ещё нет\nОтменю: если выше 5,06\n🟡 Гипотеза")
-        t = self.M.words(st(таких=0)); [self.assertIn(w, t) for w in ("🌊 MINA качнёт, 5 минут", "уйдёт на 1,9% или дальше, до 0,04678 или 0,0486", "таких ещё не было", "✅ Проверено. Обычно так бывает в 43% случаев")]; [self.assertNotIn(w, t.lower()) for w in BAD]
+        t = self.M.words(st(таких=0)); [self.assertIn(w, t) for w in ("🌊 MINA качнёт, 5 минут", "уйдёт на 1,9% или дальше, до 0,04678 или 0,0486", "таких ещё не было", "🟢 Прошёл свой экзамен. Обычно так бывает в 43% случаев")]; [self.assertNotIn(w, t.lower()) for w in BAD]
     def test_calm(self):
         q = st(г="затишье", id="з1", h=15, до=T + 890, ход_жду=.012, p=.82, обычно=.542); t = self.M.words(q); [self.assertIn(w, t) for w in ("🌙 MINA утихнет, 15 минут", "останется между 0,04678 и 0,0486, это ±1,2%", "Обычно так бывает в 54% случаев")]; self.assertIn("✅ Сбылось. MINA: было 0,047655, стало 0,0478. За 15 минут дальше ±1,2% не ушла", self.M.verdict(dict(q, верно=1, конец=.0478, ход=.003, сверено=T + 890))); self.assertIn("буря не кончилась", self.M.verdict(dict(q, верно=0, куда=-1, конец=.0467, ход=-.02, сверено=T + 90)))
     def test_price_words(self):
