@@ -243,7 +243,12 @@ def answers(B):
     return o
 def view(F, B, now):
     L = sorted(B.lat); j = F.last; Q = lambda c: F.cur[0][F.i[c]] if c in F.i else np.nan; S_ = [dict({k: x[k] for k in ("id", "c", "t", "d", "ход", "кто", "s", "p", "голос", "мс")}, ситуация=SN[x["ситуация"]], сейчас=round(float(Q(x["c"])-x["x0"]), 4) if np.isfinite(Q(x["c"])) else None) for x in sorted(B.P, key=lambda x: -x["t"])[:25]]; pub = lambda g: {k: v for k, v in g.items() if k not in ("после", "край", "oi0", "тейк_", "стоп_")} | {"имя": VO["голоса"][g["голос"]]["имя"], "отменит": VO["голоса"][g["голос"]]["отменит"]}
-    return dict(t=int(now), начало=B.start, монет=len(F.N), бурь=B.n, сутки=sum(x["t"] > now-86400 for x in list(B.pas)+B.P), задержка=dict(медиана=L[len(L)//2], худшие=L[int(.95*(len(L)-1))], n=len(L)) if L else None, бури=S_, открытые=[pub(g) for g in B.T if "px" in g][::-1][:30], закрытые=[pub(g) for g in list(B.done)[-40:]][::-1], ситуации=table(B), экзамен={k: dict(v, имя=VO["голоса"][k]["имя"], сторона=VO["голоса"][k]["сторона"], история=VO["голоса"][k]["история"]) for k, v in exam(B).items()}, счета={k: round(v, 3) for k, v in B.acc.items()}, сторона=rival(B), вопросы=answers(B), день=B.line, сбои=dict(NOTE), пульс=F.got)
+    return dict(t=int(now), начало=B.start, монет=len(F.N), бурь=B.n, сутки=sum(x["t"] > now-86400 for x in list(B.pas)+B.P), задержка=dict(медиана=L[len(L)//2], худшие=L[int(.95*(len(L)-1))], n=len(L)) if L else None, бури=S_, открытые=[pub(g) for g in B.T if "px" in g][::-1][:30], закрытые=[pub(g) for g in list(B.done)[-40:]][::-1], ситуации=table(B), экзамен={k: dict(v, имя=VO["голоса"][k]["имя"], сторона=VO["голоса"][k]["сторона"], история=VO["голоса"][k]["история"]) for k, v in exam(B).items()}, счета={k: round(v, 3) for k, v in B.acc.items()}, сторона=rival(B), вопросы=answers(B), день=B.line, сбои=dict(NOTE), пульс=F.got, проверка=health(B))
+def health(B):
+    """органы чувств целы? доля пустых и середина каждого признака на последних 300 бурях (в ветке записи, на страницу не идёт)"""
+    X = (list(B.pas)+B.P)[-300:]; o = {}
+    for n in (X[0]["V"] if X else ()): v = [x["V"].get(n) for x in X]; w = sorted(a for a in v if a is not None); o[n] = [round(1-len(w)/len(v), 2), float(f"{w[len(w)//2]:.3g}") if w else None]
+    return o
 def rival(B):
     """голос «сторона» на тех же бурях: куда показывал и что вышло за 5 минут"""
     q = collections.defaultdict(list); [q[x["t"]//900].append(x["сторона"]*x["r5"]) for x in list(B.pas)+B.P if x.get("сторона") and x.get("r5")]; m = [float(np.mean(v)) for v in q.values()]; return dict(четвертей=len(m), верно=round(sum(x > 0 for x in m)/len(m), 3), ход5=round(sum(m)/len(m), 5)) if m else None
