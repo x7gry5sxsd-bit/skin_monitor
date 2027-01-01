@@ -35,7 +35,6 @@ for e in EV:
     if all(b): e[11] = sum(x[0] for x in b)/max(sum(x[1] for x in b), 1)
 EV = [e for e in EV if e[11] is not None]; print("с покупками", len(EV)); CNT = 0
 
-import pandas as pd
 KC = ["t", "o", "h", "l", "c"]; A = "https://data.binance.vision/data/futures/um/daily/klines/%s/1m/%s-1m-%s.zip"; V = {"А": (.03, .05), "Б": (.03, .10), "В": (.05, .10)}; DAY = lambda t: time.strftime("%Y-%m-%d", time.gmtime(t)); cf_at = lambda p, h0, T: float(p[1][min(max(int((T-h0)//3600)-1+1, 0), len(p[1])-1)])
 def dk(a):
     nm, d = a
@@ -46,7 +45,7 @@ def dk(a):
             try: r = L_.s.get(A % (sy, sy, d), timeout=60); break
             except Exception: time.sleep(2)
         if r is not None and r.status_code == 200:
-            x = zipfile.ZipFile(io.BytesIO(r.content)); b = x.read(x.namelist()[0]); f = pd.read_csv(io.BytesIO(b), header=0 if b[:4] == b"open" else None, names=KC, usecols=range(5)).to_numpy(float); t = f[:, 0]/(1e3 if f[0, 0] < 1e14 else 1e6); o = np.full((4, 1440), np.nan); k = ((t//60) % 1440).astype(int); o[:, k] = f[:, 1:].T; return a, o
+            x = zipfile.ZipFile(io.BytesIO(r.content)); b = x.read(x.namelist()[0]); f = np.array([[float(q) for q in l.split(",", 5)[:5]] for l in b.decode().split("\n") if l[:1].isdigit()]); t = f[:, 0]/(1e3 if f[0, 0] < 1e14 else 1e6); o = np.full((4, 1440), np.nan); k = ((t//60) % 1440).astype(int); o[:, k] = f[:, 1:].T; return a, o
     return a, None
 def need(E, who): return {(p[0], DAY(e[2]+900+d)) for e in E for p in (e[-1][0][:1] if who == 0 else e[-1][0][1:]) for d in (0, 86400)}
 MK = {}
