@@ -1,0 +1,13 @@
+2020 монет 140 кандидатов 122
+2021 монет 140 кандидатов 1256
+2022 монет 160 кандидатов 2330
+2023 монет 346 кандидатов 3988
+2024 монет 346 кандидатов 6121
+2025 монет 676 кандидатов 11011
+2026 монет 676 кандидатов 16272
+месяцев-монет 3999
+с покупками 16271
+Traceback (most recent call last):
+  File "/home/runner/work/skin_monitor/skin_monitor/step2/fast.py", line 38, in <module>
+    import pandas as pd
+ModuleNotFoundError: No module named 'pandas'
