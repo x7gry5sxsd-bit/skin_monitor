@@ -13,6 +13,7 @@ sec(300); P["C3"] *= 1.03; sec(3); assert not F.fire; P["C3"] /= 1.03; sec(117);
 for k in range(20): P["C5"] *= 1.001; OI["C5"] *= .999; sec(1, .6, 9000.)
 assert len(F.fire) == 1, F.fire; i, r, ms, seen = F.fire.pop(); assert N[i] == "C5" and .015 <= r < .02; x = W.wake(F, B, i, r, ms, seen, NOW[0]); V = x["V"]
 assert x["ситуация"] == 1 and "шорты" in x["кто"] and abs(V["ход5"]-(math.log(P["C5"]/100))) < 2e-4 and abs(V["поз5"]-math.log(OI["C5"]/1e6)) < 3e-4, V; assert .5 < V["покупки5"] < .6 and abs(V["рынок5"]) < .001 and V["оборот5"] > 0 and abs(V["лонги/шорты"]-math.log(1.5)) < 1e-3 and abs(V["верх7"]-math.log(103/P["C5"])) < 2e-3; assert 0 <= x["мс"] < 9000, x["мс"]; B.lat.clear()
+assert abs(V["оборот5"]-math.log((20*9000+280*1000)/(5e4*60/12+1))) < .05 and V["покупки60до"] is None and V["крупность"] is None, (V["оборот5"], V["покупки60до"])                              # часа сделок ещё не слышал: оборот беру из минут биржи, остальное честно пусто
 # та же монета молчит 15 минут
 P["C5"] *= 1.02; sec(3); assert not F.fire
 # ситуации

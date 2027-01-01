@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np, requests
 try: import orjson; loads = orjson.loads
 except ImportError: loads = json.loads
-G = "https://api.gateio.ws/api/v4/futures/usdt"; WS = "wss://fx-ws.gateio.ws/v4/ws/usdt"; BR, ST = "claude/where-live", "claude/where-state"; SEC = int(os.environ.get("SEC", "19800")); HERE = os.path.dirname(os.path.abspath(__file__)); STATE = "state/where.pkl"
+G = "https://api.gateio.ws/api/v4/futures/usdt"; WS = "wss://fx-ws.gateio.ws/v4/ws/usdt"; BR, ST = "claude/where-live", "claude/where-state"; SEC = int(os.environ.get("SEC", "19800")); HERE = os.path.dirname(os.path.abspath(__file__)); STATE = "state/where2.pkl"
 CAP, LIQ, BAR, COOL, COST, STAKE, WAIT = 7800, 5e5, .015, 900, .004, .05, 1.0                       # секунд памяти; оборот; буря; пауза монеты; издержки; доля счёта; секунда на вход
 S = requests.Session(); S.headers["User-Agent"] = "skin_monitor"; S.mount("https://", requests.adapters.HTTPAdapter(pool_maxsize=20)); EX = ThreadPoolExecutor(10); NOTE = collections.Counter(); GO = [1]; lk = threading.Lock(); nx = [0.]; f = lambda x: float(x or 0); lg = lambda x: math.log(max(x, 1e-9))
 VO = json.load(open(os.path.join(HERE, "voices.json"))); FN = VO["признаки"]; STAB = {"USDC", "FDUSD", "TUSD", "USDP", "DAI", "BUSD", "USDE", "USD1", "BTCDOM", "XAUT", "PAXG", "EUR"}
@@ -26,7 +26,7 @@ def js(path, **p):
 class Feed:
     KEYS = ("p", "ix", "oi", "b", "s", "k", "lu", "ll")                                          # середина, индекс, позиции; покупки и продажи в $, число сделок; ликвидации шортов и лонгов в $
     def __init__(z, coins, mult):
-        z.N = coins; z.i = {c: k for k, c in enumerate(coins)}; z.mult = mult; n = len(coins); z.t0 = int(time.time())-CAP+600; z.A = {k: np.full((n, CAP), np.nan if k in ("p", "ix", "oi") else 0., np.float64 if k in ("p", "ix") else np.float32) for k in z.KEYS}; z.cur = np.full((3, n), np.nan); z.bid, z.ask, z.fr, z.vol, z.tr = (np.full(n, np.nan) for _ in range(5)); z.last = -1; z.cool = np.zeros(n); z.got = 0; z.seen = time.time(); z.mb = {}; z.h7 = {}; z.st = collections.defaultdict(dict); z.off = 0.; z.fire = []; z.born = time.time()
+        z.N = coins; z.i = {c: k for k, c in enumerate(coins)}; z.mult = mult; n = len(coins); z.t0 = int(time.time())-CAP+600; z.A = {k: np.full((n, CAP), np.nan if k in ("p", "ix", "oi") else 0., np.float64 if k in ("p", "ix") else np.float32) for k in z.KEYS}; z.cur = np.full((3, n), np.nan); z.bid, z.ask, z.fr, z.vol, z.tr = (np.full(n, np.nan) for _ in range(5)); z.last = -1; z.cool = np.zeros(n); z.got = 0; z.seen = time.time(); z.mb = {}; z.h7 = {}; z.st = collections.defaultdict(dict); z.off = 0.; z.fire = []; z.born = z.tr0 = time.time()                                   # tr0: с какой секунды слышу сделки
     def j(z, t=None): return int(t or time.time())-z.t0
     def roll(z):
         if z.j() < CAP-120: return
@@ -100,7 +100,7 @@ def passport(F, i, now):
             if q in M: return math.log(M[q][0])
         return np.nan
     def su(k, a, b): u, w = max(j+1-a, 0), j+1-b; return float(A[k][i, u:w].sum()) if w > u else 0.
-    full = lambda a: j+1-a >= 0 and np.isfinite(p[i, j+1-a]); sh = lambda a, b: su("b", a, b)/max(su("b", a, b)+su("s", a, b), 1)
+    full = lambda a: now-F.tr0 >= a; sh = lambda a, b: su("b", a, b)/max(su("b", a, b)+su("s", a, b), 1)
     K = sorted(M)[-1440:]; cl = np.log([M[k][0] for k in K]) if K else np.array([]); w = np.diff(cl[:-5:5]) if len(cl) > 100 else np.array([np.nan]); sg = float(np.sqrt(np.mean(w**2)))+1e-5; r5 = x0-at(300); v5 = su("b", 300, 0)+su("s", 300, 0); v60 = (su("b", 3900, 300)+su("s", 3900, 300))/12+1 if full(3900) else sum(M[k][3] for k in K[-65:-5])/12+1; d24 = sum(M[k][3] for k in K)+1
     with np.errstate(all="ignore"):
         q = F.cur[0]; R5 = q-p[:, j-299] if j >= 299 else np.full(len(q), np.nan); R60 = q-p[:, j-3599] if j >= 3599 else np.full(len(q), np.nan); ok = np.isfinite(R5); m5 = float(np.mean(np.clip(R5[ok], -.25, .25))) if ok.sum() > 20 else 0.; o6 = np.isfinite(R60); m60 = float(np.mean(np.clip(R60[o6], -.5, .5))) if o6.sum() > 20 else 0.
@@ -258,7 +258,7 @@ def rival(B):
 def sh(c): return subprocess.run(c, shell=True, capture_output=True, text=True)
 def post(o):
     sh("mkdir -p /tmp/st"); open("/tmp/st/where.json", "w", encoding="utf-8").write(json.dumps(o, ensure_ascii=False, default=float).replace("NaN", "null")); t = sh("rm -f /tmp/st/ix; GIT_INDEX_FILE=/tmp/st/ix git update-index --add --cacheinfo 100644,$(git hash-object -w /tmp/st/where.json),where.json && GIT_INDEX_FILE=/tmp/st/ix git write-tree").stdout.strip(); c = sh(f"git commit-tree {t} -m 'куда'").stdout.strip(); NOTE["запись не ушла"] += sh(f"git push -q -f origin {c}:refs/heads/{ST}").returncode != 0
-def save(F, B): os.makedirs("state", exist_ok=True); pickle.dump(dict(B=B.__dict__, N=F.N, t0=F.t0, A=F.A, last=F.last), open(STATE+".n", "wb")); os.replace(STATE+".n", STATE)
+def save(F, B): os.makedirs("state", exist_ok=True); pickle.dump(dict(B=B.__dict__, N=F.N, t0=F.t0, A=F.A, last=F.last, tr0=F.tr0), open(STATE+".n", "wb")); os.replace(STATE+".n", STATE)
 def journal(X, D):
     if not X and not D: return
     os.makedirs("log", exist_ok=True); n = f"{time.strftime('%Y-%m-%d', time.gmtime())}_{os.environ.get('GITHUB_RUN_ID', '0')}-{os.environ.get('PART', 'p0')}"
@@ -343,7 +343,7 @@ def main():
             if c in old["N"] and 0 <= k < CAP:
                 a, b = F.i[c], old["N"].index(c)
                 for n in Feed.KEYS: v = old["A"][n][b, k:]; v = v[:max(old["last"]+1-k, 0)]; F.A[n][a, :len(v)] = v
-        if 0 <= k < CAP and F.j()+k-old["last"] < 120: F.born = 0                                # перерыв меньше двух минут: слух не терял
+        if 0 <= k < CAP and F.j()+k-old["last"] < 120: F.born, F.tr0 = 0, old.get("tr0", F.tr0)                                # перерыв меньше двух минут: слух не терял
     backfill(F); rivals(B); F.last = F.j()-1; print("готов за", round(time.time()-end+SEC), "с", flush=True)
     async def go(): t = asyncio.create_task(listen(F, B)); await live(F, B, end); t.cancel()
     asyncio.run(go())
