@@ -11,7 +11,7 @@ def load():
     return M, mm
 class Fast(unittest.TestCase):
     def setUp(s):
-        s.M, s.mm = load(); s.U = s.M.U; s.c = s.mm.app.test_client(); s.out = []; s.k = P.candles(); s.U.L["sym"] = {"AAAUSDT": "AAA", "BTCUSDT": "BTC", "ETHUSDT": "ETH", **{f"C{i}USDT": f"C{i}" for i in range(50)}}; s.U.L["sym_t"] = T + 9e6; s.K = {}; s.bars = lambda c, a, b: [x for x in s.K.get(c, []) if a <= x[0] <= b]
+        s.M, s.mm = load(); s.g4 = s.M.VAR.pop("Г"); s.U = s.M.U; s.c = s.mm.app.test_client(); s.out = []; s.k = P.candles(); s.U.L["sym"] = {"AAAUSDT": "AAA", "BTCUSDT": "BTC", "ETHUSDT": "ETH", **{f"C{i}USDT": f"C{i}" for i in range(50)}}; s.U.L["sym_t"] = T + 9e6; s.K = {}; s.bars = lambda c, a, b: [x for x in s.K.get(c, []) if a <= x[0] <= b]
         def get(u, **p):
             if "klines" in u and p["interval"] == "4h": r = random.Random(p["symbol"]); q = 1.; return [[0, 0, 0, 0, str(q * 2.718 ** r.gauss(0, .02))] for _ in range(181)]
             if "klines" in u: return s.k
@@ -48,6 +48,9 @@ class Fast(unittest.TestCase):
         s.open_(); s.minute(T + 900, 1, 1, 1, 1); s.minute(T + 960, 1, 1, .9, 1); s.step(T + 1024); n = len(s.out); m = T + 86400 - 10800; s.step(m + 5); s.assertEqual(len(s.out), n + 1); [s.assertIn(w, s.out[-1][0]) for w in ("Бумага", "02.01", "сделок 3, в плюсе 3", "А +0,13%")]; s.step(m + 70); s.assertEqual(len(s.out), n + 1)
     def test_funding_waits(s):
         s.open_(); s.minute(T + 900, 1, 1, 1, 1); s.minute(T + 960, 1, 1, .9, 1); s.M.step(T + 1024, s.G(), s.post, lambda *a: None, s.bars); s.assertEqual(len(s.M.opened()), 3); s.step(T + 1084); s.assertEqual(len(s.M.opened()), 0)
+    def test_fourth(s):
+        """Г: тейк 20, стоп 40 — живёт там, где остальных выбило"""
+        s.assertEqual(s.g4, (.20, .40)); s.M.VAR["Г"] = s.g4; s.ring(T); s.step(T + 12, 1.25); s.step(T + 904, 1.25); self_ = s.out[0][0]; s.assertIn("Г: тейк 1 (−20%), стоп 1,75 (+40%)", self_); s.minute(T + 900, 1, 1, 1, 1); s.minute(T + 960, 1, 1.15, .9, 1); s.step(T + 1024, 1.2); s.assertEqual([g["в"] for g in s.M.opened()], ["Г"]); s.minute(T + 1020, 1, 1, .79, .8); s.step(T + 1084, 1.); s.assertAlmostEqual(s.M.done("Г")[0]["факт"]["итог"], .2 - .004 + .0005); s.assertIn("Г: 20% и 40%", s.c.get("/fast?t=S").get_data(True))
     def test_page(s):
         t = s.c.get("/fast?t=S").get_data(True); s.assertIn("Открытых нет", t); s.open_(); s.step(T + 964, 1.2); t = s.c.get("/fast?t=S").get_data(True); [s.assertIn(w, t) for w in ("А: 3% и 5%", "Ученик: сутки", "AAA, Б", "1,2125", "Бумага")]; s.assertEqual(s.c.get("/fast").status_code, 403); s.assertEqual(s.c.get("/fast/log").status_code, 403)
     def test_telegram_failure_repeats(s): s.ring(T); s.step(T + 12, 1.25); s.M.step(T + 904, s.G(1.25), lambda t, r=None: None, lambda *a: 0., s.bars); s.step(T + 970, 1.25); s.assertEqual(len(s.out), 1)
