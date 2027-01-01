@@ -1,5 +1,5 @@
 {
- "t": 1798828260,
+ "t": 1798828861,
  "cards": [
   {
    "t": 1797667430,
@@ -137905,7 +137905,7 @@
  ],
  "state": {
   "day_sent": "2026-12-19",
-  "последний_запуск": 1798828260,
+  "последний_запуск": 1798828861,
   "модели": {
    "глубокая": [
     "opus",
@@ -138355,9 +138355,9 @@
     }
    }
   },
-  "запись_час": "2027-01-01 20",
+  "запись_час": "2027-01-01 21",
   "запись_вперёд": {
-   "час": "2027-01-01 20",
+   "час": "2027-01-01 21",
    "монет": 71,
    "со_стаканом": 71,
    "с_DEX": 53,
@@ -138368,11 +138368,11 @@
    ],
    "источники": {
     "www.coindesk.com": -1,
-    "cointelegraph.com": 1,
+    "cointelegraph.com": 0,
     "всего:cointelegraph.com": 30,
-    "decrypt.co": 0,
+    "decrypt.co": 1,
     "всего:decrypt.co": 33,
-    "www.theblock.co": 0,
+    "www.theblock.co": 1,
     "всего:www.theblock.co": 20,
     "cryptoslate.com": 1,
     "всего:cryptoslate.com": 10,
@@ -138388,20 +138388,20 @@
     "всего:bitcoinist.com": 8,
     "tg:binance_announcements": 0,
     "всего:tg:binance_announcements": 20,
-    "размер:tg:binance_announcements": 132030,
-    "tg:whale_alert_io": 2,
+    "размер:tg:binance_announcements": 132026,
+    "tg:whale_alert_io": 0,
     "всего:tg:whale_alert_io": 20,
-    "размер:tg:whale_alert_io": 102854,
+    "размер:tg:whale_alert_io": 102725,
     "tg:WatcherGuru": 0,
     "всего:tg:WatcherGuru": 15,
-    "размер:tg:WatcherGuru": 97916,
-    "tg:cointelegraph": 0,
+    "размер:tg:WatcherGuru": 97915,
+    "tg:cointelegraph": 1,
     "всего:tg:cointelegraph": 13,
-    "размер:tg:cointelegraph": 99979,
+    "размер:tg:cointelegraph": 100039,
     "tg:coindesk": 0,
     "всего:tg:coindesk": 0,
-    "размер:tg:coindesk": 11030,
-    "бот:xnews": 10,
+    "размер:tg:coindesk": 11028,
+    "бот:xnews": 3,
     "бот:xflow": 0
    },
    "секторов_готово": 20,
@@ -138619,12 +138619,10 @@
  },
  "счёт": "сигналов этого типа ещё не было",
  "журнал": [
-  "монет 71, точек входа 5 за 12 с",
+  "монет 71, точек входа 2 за 12 с",
   "наша система: есть",
   "точка BCH_USDT P1 S4 лонг сумма 0.0 НЕ ВХОДИТЬ: кроме графика никто не за",
-  "точка RIVER_USDT P3 S4 лонг сумма -0.1 НЕ ВХОДИТЬ: кроме графика никто не за",
-  "точка ANT_USDT P3 S2 лонг сумма -0.73 НЕ ВХОДИТЬ: кроме графика никто не за",
-  "точка TAO_USDT P3 S3 шорт сумма 0.8 → эксперту",
-  "точка CL_USDT P1 S1 лонг сумма -0.3 НЕ ВХОДИТЬ: кроме графика никто не за"
+  "точка CL_USDT P1 S1 лонг сумма 0.3 → эксперту",
+  "запись вперёд: {'час': '2027-01-01 21', 'монет': 71, 'со_стаканом': 71, 'с_DEX': 53, 'новостей': 5, 'секунд': 37, 'источники_не_отвечают': ['www.coindesk.com'], 'источники': {'www.coindesk.com': -1, 'cointelegraph.com': 0, 'всего:cointelegraph.com': 30, 'decrypt.co': 1, 'всего:decrypt.co': 33, 'www.theblock.co': 1, 'всего:www.theblock.co': 20, 'cryptoslate.com': 1, 'всего:cryptoslate.com': 10, 'cr"
  ]
 }
