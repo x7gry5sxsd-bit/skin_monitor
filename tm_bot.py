@@ -193,6 +193,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xfast не загрузился")
 try:
+    import xwhere  # 🧭 /where — Куда: живой мозг на потоках Gate, ситуация и кто вынужден, стрелка или «не знаю»; пока не доказан, только наблюдает; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xwhere не загрузился")
+try:
     import xmoment  # ⚡ /decide/now — Сейчас в моменте: бури, что меняется, какой закон включился, стрелка или «ждём»; пока не доказан, только наблюдает; ничего не торгует
 except Exception:
     logging.getLogger("tm").exception("xmoment не загрузился")
