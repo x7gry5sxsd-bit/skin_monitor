@@ -189,6 +189,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xpupil не загрузился")
 try:
+    import xmoment  # ⚡ /decide/now — Сейчас в моменте: бури, что меняется, какой закон включился, стрелка или «ждём»; пока не доказан, только наблюдает; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xmoment не загрузился")
+try:
     import xreg  # 🗺 /map — карта перевеса: реестр сигналов, ночная охота за вынужденными участниками, размер «было бы так»
 except Exception:
     logging.getLogger("tm").exception("xreg не загрузился")
@@ -264,6 +268,10 @@ try:
     import xevent  # бумага + алерты: Polymarket, все события кроме крипто с расчётом в ближайшие 10 ч (пирамида слоёв)
 except Exception:
     logging.getLogger("tm").exception("xevent не загрузился")
+try:
+    import xopen  # /open — открытая замена каналам Telegram для шести модулей; ВЫКЛЮЧЕНА, пока владелец не поставит XOPEN=1. Загружать последней: подменяет чтение у уже загруженных
+except Exception:
+    logging.getLogger("tm").exception("xopen не загрузился")
 
 def env(k, d=""):
     return os.getenv(k, d).strip()
