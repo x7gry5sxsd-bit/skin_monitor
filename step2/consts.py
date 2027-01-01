@@ -59,8 +59,10 @@ for Y in (2020, 2021)+YS:
                 px = X[0, g][:, a:b]; T = []
                 for i in range(len(g)):
                     for t in range(48, b-a-48, 96):
-                        e = int(np.nanargmax(px[i, t-48:t+48])) if np.isfinite(px[i, t-48:t+48]).any() else 0; v = float(px[i, t-48+e]); p10 = 10**math.floor(math.log10(v)); f = (v/p10*2) % 1; T.append(f > .94 or f < .02)
-                if len(T) > 100: put("12 круглые держат: лишняя доля вершин под круглым", ym, j, q, np.mean(T)-.08)
+                        u = px[i, t-48:t+48]
+                        if not np.isfinite(u).all(): continue
+                        v = float(u.max()); f = (v/10**math.floor(math.log10(v))*2) % 1; T.append(int(f > .94 or f < .02)-int(.72 < f <= .80))
+                if len(T) > 100: put("12 круглые держат: лишняя доля вершин под круглым", ym, j, q, np.mean(T))
                 half = []
                 for i in range(len(g)):
                     C = c[g[i], a:b]; s1 = np.nanstd(rh[i])
