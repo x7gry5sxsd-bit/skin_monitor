@@ -26,7 +26,7 @@ def js(path, **p):
 class Feed:
     KEYS = ("p", "ix", "oi", "b", "s", "k", "lu", "ll")                                          # середина, индекс, позиции; покупки и продажи в $, число сделок; ликвидации шортов и лонгов в $
     def __init__(z, coins, mult):
-        z.N = coins; z.i = {c: k for k, c in enumerate(coins)}; z.mult = mult; n = len(coins); z.t0 = int(time.time())-CAP+600; z.A = {k: np.full((n, CAP), np.nan if k in ("p", "ix", "oi") else 0., np.float64 if k in ("p", "ix") else np.float32) for k in z.KEYS}; z.cur = np.full((3, n), np.nan); z.bid, z.ask, z.fr, z.vol, z.tr = (np.full(n, np.nan) for _ in range(5)); z.last = -1; z.cool = np.zeros(n); z.got = 0; z.seen = time.time(); z.mb = {}; z.h7 = {}; z.st = collections.defaultdict(dict); z.off = 0.; z.fire = []; z.born = z.tr0 = time.time()                                   # tr0: с какой секунды слышу сделки
+        z.N = coins; z.i = {c: k for k, c in enumerate(coins)}; z.mult = mult; n = len(coins); z.t0 = int(time.time())-CAP+600; z.A = {k: np.full((n, CAP), np.nan if k in ("p", "ix", "oi") else 0., np.float64 if k in ("p", "ix") else np.float32) for k in z.KEYS}; z.cur = np.full((3, n), np.nan); z.bid, z.ask, z.fr, z.vol, z.tr = (np.full(n, np.nan) for _ in range(5)); z.last = -1; z.cool = np.zeros(n); z.got = 0; z.seen = time.time(); z.mb = {}; z.h7 = {}; z.st = collections.defaultdict(dict); z.off = 0.; z.fire = []; z.heard = z.cand = None; z.born = z.tr0 = time.time()                                   # tr0: с какой секунды слышу сделки
     def j(z, t=None): return int(t or time.time())-z.t0
     def roll(z):
         if z.j() < CAP-120: return
@@ -83,10 +83,14 @@ def minute(F, now):
         if len(x): M[m] = (float(x[-1]), float(x.max()), float(x.min()), float(v[i]))
         while len(M) > 1500: M.popitem(last=False)
 def stats(F):
-    """раз в 5 минут: позиции и толпа биржи"""
+    """раз в 5 минут: позиции и толпа биржи; заодно сверяю, все ли сделки услышал"""
+    own = ex = bo = be = 0.
     for c, s in zip(F.N, EX.map(lambda c: js("contract_stats", contract=c+"_USDT", interval="5m", limit=3), F.N)):
-        for x in s or []: F.st[c][int(x["time"])] = (f(x.get("open_interest")), f(x.get("lsr_account")), f(x.get("top_lsr_size")))
+        for x in s or []:
+            t = int(x["time"]); F.st[c][t] = (f(x.get("open_interest")), f(x.get("lsr_account")), f(x.get("top_lsr_size"))); a = F.j(t)
+            if t >= F.tr0+60 and t+300 <= time.time()-5 and 0 <= a and a+300 <= F.last: i = F.i[c]; z = F.mult.get(c, 1.)*float(np.exp(F.cur[0][i])); b_, s_ = float(F.A["b"][i, a:a+300].sum()), float(F.A["s"][i, a:a+300].sum()); own += b_+s_; bo += b_; ex += (f(x.get("long_taker_size"))+f(x.get("short_taker_size")))*z; be += f(x.get("long_taker_size"))*z
         for k in sorted(F.st[c])[:-320]: F.st[c].pop(k)
+    if ex: F.heard = [round(own/ex, 3), round(bo/max(own, 1), 3), round(be/ex, 3)]
 
 # ───────────── понять: те же признаки, что на истории ─────────────
 def passport(F, i, now):
@@ -244,7 +248,7 @@ def answers(B):
     return o
 def view(F, B, now):
     L = sorted(B.lat); j = F.last; Q = lambda c: F.cur[0][F.i[c]] if c in F.i else np.nan; S_ = [dict({k: x[k] for k in ("id", "c", "t", "d", "ход", "кто", "s", "p", "голос", "мс")}, ситуация=SN[x["ситуация"]], сейчас=round(float(Q(x["c"])-x["x0"]), 4) if np.isfinite(Q(x["c"])) else None) for x in sorted(B.P, key=lambda x: -x["t"])[:25]]; pub = lambda g: {k: v for k, v in g.items() if k not in ("после", "край", "oi0", "тейк_", "стоп_")} | {"имя": VO["голоса"][g["голос"]]["имя"], "отменит": VO["голоса"][g["голос"]]["отменит"]}
-    return dict(t=int(now), начало=B.start, монет=len(F.N), бурь=B.n, сутки=sum(x["t"] > now-86400 for x in list(B.pas)+B.P), задержка=dict(медиана=L[len(L)//2], худшие=L[int(.95*(len(L)-1))], n=len(L)) if L else None, бури=S_, открытые=[pub(g) for g in B.T if "px" in g][::-1][:30], закрытые=[pub(g) for g in list(B.done)[-40:]][::-1], ситуации=table(B), экзамен={k: dict(v, имя=VO["голоса"][k]["имя"], сторона=VO["голоса"][k]["сторона"], история=VO["голоса"][k]["история"]) for k, v in exam(B).items()}, счета={k: round(v, 3) for k, v in B.acc.items()}, сторона=rival(B), вопросы=answers(B), день=B.line, сбои=dict(NOTE), пульс=F.got, проверка=health(B))
+    return dict(t=int(now), начало=B.start, монет=len(F.N), бурь=B.n, сутки=sum(x["t"] > now-86400 for x in list(B.pas)+B.P), задержка=dict(медиана=L[len(L)//2], худшие=L[int(.95*(len(L)-1))], n=len(L)) if L else None, бури=S_, открытые=[pub(g) for g in B.T if "px" in g][::-1][:30], закрытые=[pub(g) for g in list(B.done)[-40:]][::-1], ситуации=table(B), экзамен={k: dict(v, имя=VO["голоса"][k]["имя"], сторона=VO["голоса"][k]["сторона"], история=VO["голоса"][k]["история"]) for k, v in exam(B).items()}, счета={k: round(v, 3) for k, v in B.acc.items()}, сторона=rival(B), вопросы=answers(B), день=B.line, сбои=dict(NOTE), пульс=F.got, проверка=health(B), услышал=F.heard, свечи=F.cand)
 def health(B):
     """органы чувств целы? доля пустых и середина каждого признака на последних 300 бурях (в ветке записи, на страницу не идёт)"""
     X = (list(B.pas)+B.P)[-300:]; o = {}
@@ -301,6 +305,15 @@ async def listen(F, B):
                         try: x = wake(F, B, i, r, ms, seen, time.time()); print(time.strftime("%H:%M:%S", time.gmtime()), x["c"], f"{100*r:+.1f}%", SN[x["ситуация"]], {1: "ВВЕРХ", -1: "ВНИЗ", 0: "не знаю"}[x["s"]], x["p"] or "", f"{x['мс']} мс", flush=True)
                         except Exception as e: NOTE["решение "+type(e).__name__] += 1; print("решение:", repr(e)[:200], flush=True)
         except Exception as e: NOTE["поток оборвался"] += 1; print("поток:", repr(e)[:120], flush=True); await asyncio.sleep(2)
+def candles_match(F):
+    """оборот минут: свой против биржи"""
+    a = b = 0.
+    for c in ("BTC", "ETH", "SOL", "DOGE", "XRP"):
+        if c in F.i:
+            for x in js("candlesticks", contract=c+"_USDT", interval="1m", limit=6) or []:
+                j = F.j(int(x["t"]))
+                if int(x["t"]) >= F.tr0+60 and 0 <= j and j+60 <= F.last-3: i = F.i[c]; a += float((F.A["b"][i, j:j+60]+F.A["s"][i, j:j+60]).sum()); b += f(x.get("sum"))
+    if b: F.cand = round(a/b, 3)
 def rivals(B):
     """голос «сторона» соседней службы «Сейчас»: 5 минут"""
     sh("git fetch -q --depth 1 origin claude/now-state"); r = sh("git show FETCH_HEAD:now.json").stdout
@@ -316,7 +329,7 @@ async def live(F, B, end):
             follow(F, B, now)
             if int(now)//60 != m:
                 m = int(now)//60; minute(F, now); X += settle(F, B, now); night(B, now); bg("сторона", rivals, B)
-                if m//5 != n5: n5 = m//5; bg("позиции", stats, F)
+                if m//5 != n5: n5 = m//5; bg("позиции", stats, F); bg("свечи", candles_match, F)
                 if now-tp > 55: tp = now; o = view(F, B, now); bg("запись", post, o)
                 if m % 5 == 0: save(F, B)
                 if m % 15 == 0: print(time.strftime("%H:%M", time.gmtime()), "бурь", B.n, "паспортов", len(B.pas), "сделок открыто", len(B.T), "закрыто", len(B.done), "сообщений", F.got, dict(NOTE), flush=True)
