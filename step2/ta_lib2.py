@@ -1,5 +1,5 @@
 """Каталог индикаторов: TA-Lib целиком, чего нет в нём — из pandas-ta-classic (MIT) и finta (LGPL), плюс свои. Автоматически: масштаб, подсматривание, повторы."""
-import subprocess, sys, warnings; warnings.simplefilter("ignore")
+import inspect, subprocess, sys, warnings; warnings.simplefilter("ignore")
 if "--noinst" not in sys.argv: subprocess.run([sys.executable, "-m", "pip", "install", "-q", "TA-Lib", "pandas-ta-classic", "finta", "pandas"], check=True)
 import numpy as np, math, pandas as pd, talib
 from talib import abstract
@@ -27,7 +27,7 @@ def raw(o, h, l, c, v, tb, cdl=True):
     import pandas_ta_classic as p, finta
     for fn in PTA:
         try:
-            f = getattr(p, fn); n = f.__code__.co_varnames[:f.__code__.co_argcount]; kw = {k: df[k] for k in ("open", "high", "low", "close", "volume") if k in n or k+"_" in n}; kw = {(k+"_" if k+"_" in n else k): x for k, x in kw.items()}; x = f(**kw)
+            f = getattr(p, fn); n = list(inspect.signature(inspect.unwrap(f)).parameters); kw = {k: df[k] for k in ("open", "high", "low", "close", "volume") if k in n or k+"_" in n}; kw = {(k+"_" if k+"_" in n else k): x for k, x in kw.items()}; x = f(**kw)
             if isinstance(x, tuple): x = x[0]
             if x is None: BAD["pta "+fn] = "пусто"; continue
             x = x.to_frame() if isinstance(x, pd.Series) else x
