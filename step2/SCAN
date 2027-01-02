@@ -1,10 +1,16 @@
-helm_ev.py 0/10
-helm_ev.py 1/10
-helm_ev.py 2/10
-helm_ev.py 3/10
-helm_ev.py 4/10
-helm_ev.py 5/10
-helm_ev.py 6/10
-helm_ev.py 7/10
-helm_ev.py 8/10
-helm_ev.py 9/10
+kr15_get.py upbit 0/12
+kr15_get.py upbit 1/12
+kr15_get.py upbit 2/12
+kr15_get.py upbit 3/12
+kr15_get.py upbit 4/12
+kr15_get.py upbit 5/12
+kr15_get.py upbit 6/12
+kr15_get.py upbit 7/12
+kr15_get.py upbit 8/12
+kr15_get.py upbit 9/12
+kr15_get.py upbit 10/12
+kr15_get.py upbit 11/12
+kr15_get.py bithumb 0/4
+kr15_get.py bithumb 1/4
+kr15_get.py bithumb 2/4
+kr15_get.py bithumb 3/4
