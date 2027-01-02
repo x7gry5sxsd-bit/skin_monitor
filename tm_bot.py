@@ -201,6 +201,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xmovie не загрузился")
 try:
+    import xhelm  # 💼 /account — Счёт: один бумажный счёт на условные 1000 $, каждую сделку ведут простое правило и «стрелка сделки»; входы берёт у «Быстрого», Кореи и снятий; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xhelm не загрузился")
+try:
     import xmoment  # ⚡ /decide/now — Сейчас в моменте: бури, что меняется, какой закон включился, стрелка или «ждём»; пока не доказан, только наблюдает; ничего не торгует
 except Exception:
     logging.getLogger("tm").exception("xmoment не загрузился")
