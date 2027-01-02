@@ -43,7 +43,7 @@ class Mind:
         """X: варианты × кадры × каналы (ещё не виденные), s: варианты × кто; H: память сетей → вероятности (верх, низ, никуда), новая память, кого слушали"""
         P, Q, G = [], [], []; n_ = len(X)
         for n, w in enumerate(z.N):
-            e = silu(silu(s@w["s.0.weight"].T+w["s.0.bias"])@w["s.2.weight"].T+w["s.2.bias"]); h = np.zeros((n_, w["g.weight_hh_l0"].shape[1])) if H is None else np.repeat(H[n], n_, 0)
+            e = silu(s@w["s.0.weight"].T+w["s.0.bias"])@w["s.2.weight"].T+w["s.2.bias"]; h = np.zeros((n_, w["g.weight_hh_l0"].shape[1])) if H is None else np.repeat(H[n], n_, 0)
             for t in range(X.shape[1]): h = z.step(w, X[:, t], e, h)
             p, g = z.say(w, h, e); P.append(p); Q.append(h[:1]); G.append(g[0])
         return np.mean(P, 0), Q, np.mean(G, 0)
