@@ -1,0 +1,20 @@
+min-api.cryptocompare.com/data/v2/histohour 401 273 {"Data":{},"Err":{"type":2,"message":"API key required, please refer to the documentation at https://developers.coindesk.com/","http_status_code":401,"frontend":{"type":2,"message":"API key required, please refer to the documentation at https://developers.coindesk.com/"}}}
+
+min-api.cryptocompare.com/data/v2/histohour 401 273 {"Data":{},"Err":{"type":2,"message":"API key required, please refer to the documentation at https://developers.coindesk.com/","http_status_code":401,"frontend":{"type":2,"message":"API key required, please refer to the documentation at https://developers.coindesk.com/"}}}
+
+min-api.cryptocompare.com/data/v4/all/exchanges 401 273 {"Data":{},"Err":{"type":2,"message":"API key required, please refer to the documentation at https://developers.coindesk.com/","http_status_code":401,"frontend":{"type":2,"message":"API key required, please refer to the documentation at https://developers.coindesk.com/"}}}
+
+data-api.coindesk.com/spot/v1/historical/hours 401 273 {"Data":{},"Err":{"type":2,"message":"API key required, please refer to the documentation at https://developers.coindesk.com/","http_status_code":401,"frontend":{"type":2,"message":"API key required, please refer to the documentation at https://developers.coindesk.com/"}}}
+
+data-api.cryptocompare.com/spot/v1/historical/hours 401 273 {"Data":{},"Err":{"type":2,"message":"API key required, please refer to the documentation at https://developers.coindesk.com/","http_status_code":401,"frontend":{"type":2,"message":"API key required, please refer to the documentation at https://developers.coindesk.com/"}}}
+
+data-api.coindesk.com/spot/v1/markets/instruments 401 273 {"Data":{},"Err":{"type":2,"message":"API key required, please refer to the documentation at https://developers.coindesk.com/","http_status_code":401,"frontend":{"type":2,"message":"API key required, please refer to the documentation at https://developers.coindesk.com/"}}}
+
+api.upbit.com/v1/candles/minutes/60 404 49 {"error":{"name":404,"message":"Code not found"}}
+
+crix-api-cdn.upbit.com/v1/crix/candles/minutes/60 404 49 {"error":{"name":404,"message":"Code not found"}}
+
+api.coinone.co.kr/public/v2/chart/KRW/HIFI 200 79 {"result":"error","error_code":"109","error_msg":"Unknown CryptoCurrency Pair"}
+
+api.coinpaprika.com/v1/exchanges/upbit/markets 200 2 []
+
