@@ -129,19 +129,21 @@
 обвал 2026-12-04 рынок за сутки -9.8%, монет 272, дальше за сутки -8.7%
 случаев Counter({'костёр': 45924, 'обвал': 32699, 'взлёт': 5561}) обвалов 129
 0 1 0 с
-5000 4818 2 с
-10000 9816 4 с
-15000 14816 6 с
-20000 19816 9 с
-25000 24816 11 с
-30000 29816 13 с
-35000 34816 15 с
-40000 39816 17 с
-Traceback (most recent call last):
-  File "/home/runner/work/skin_monitor/skin_monitor/step2/sky_ev.py", line 99, in <module>
-    B = bars(c, t, 672, 97); x = feat(c, t, B, 672); y = outc(c, t, B, 672) if x is not None else None
-                                 ^^^^^^^^^^^^^^^^^^
-  File "/home/runner/work/skin_monitor/skin_monitor/step2/sky_ev.py", line 69, in feat
-    x = [R(1), R(2), R(4), R(8), R(16), R(48), R(96), R(288), R(672), float(lc[-1]-lc[0]) if np.isfinite(lc[0]) else np.nan, math.log(s), math.log(max(rv(4), 1e-5)/rw), math.log(max(rv(16), 1e-5)/rw), math.log(max(rv(96), 1e-5)/rw), math.log(hi(96)/p)/s, math.log(p/lo(96))/s, math.log(hi(min(672, a))/p)/s, (p-lo(96))/max(hi(96)-lo(96), 1e-12), (p-lo(min(672, a)))/max(hi(min(672, a))-lo(min(672, a)), 1e-12), float(np.abs(r[-96:]).max()/s), math.log(max(np.nansum(Q[-1:]), 1)*24/q7), math.log(max(np.nansum(Q[-24:]), 1)/q7), math.log(q7), tb(1), tb(4), tb(24), oi(1), oi(4), oi(24), oi(168), ls(1), ls(1)-ls(25), math.log(tp) if np.isfinite(tp) and tp > 0 else np.nan, float(np.arcsinh(h["PR"][-1]/10)) if np.isfinite(h["PR"][-1]) else np.nan, float(np.arcsinh((h["F"][-1]-h["F"][-25])*1000)), math.log(h["age"]), cnt, d(cm, 1), d(cm, 4), d(cm, 24), d(cm, 168), d(lb, 1), d(lb, 24), d(lb, 168), float(up[H_]), float(np.std(m[H_-167:H_+1])*math.sqrt(24)), math.sin(hh), math.cos(hh), float(g.tm_wday >= 5), *korea(c, t)]
-                                                                                                                             ^^^^^^^^^^^
-ValueError: math domain error
+5000 4818 4 с
+10000 9816 8 с
+15000 14816 12 с
+20000 19816 16 с
+25000 24816 19 с
+30000 29816 23 с
+35000 34816 27 с
+40000 39816 31 с
+45000 44815 35 с
+50000 49815 39 с
+55000 54815 42 с
+60000 59815 46 с
+65000 64815 50 с
+70000 69814 54 с
+75000 74814 58 с
+80000 79814 62 с
+готово (83904, 54) (83904, 8, 3) Counter({'костёр': 45744, 'обвал': 32607, 'взлёт': 5553}) пустых: {'крупные': 0.11, 'доля Кореи': 0.22, 'переплата': 0.23}
+сверка с минутным расчётом: сделок Е 1516 связь 1.000, среднее +1.61% и +1.60%
