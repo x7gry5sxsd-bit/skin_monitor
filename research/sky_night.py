@@ -21,7 +21,8 @@ def norm(m, r):
     if r.get("верно") is None and r.get("итог") is None: return None
     g = {"Сейчас": lambda: f"{r.get('г')}, {r.get('h')} мин", "Прогнозы": lambda: f"{r.get('вид')}, {r.get('h')} мин"}.get(m, lambda: r.get("голос") or r.get("имя") or ("сеть " + str(r.get("k")) if "k" in r else m))()
     s = r.get("s"); o = dict(id=f"{m}-{r.get('id') or (str(r.get('c')) + str(r.get('t')))}", м=m, г=g, c=r.get("c"), t=r.get("t"), T=r.get("до") or r.get("t2") or r.get("T") or (r["t"] + 60 * r["h"] if r.get("h") and r.get("t") else r.get("t")), s=s, p=r.get("p") if s != 0 or m == "Прогнозы" else None, верно=r.get("верно"), итог=r.get("итог") if r.get("итог") is not None else None, ход=r.get("ход"))
-    return {k: v for k, v in o.items() if v is not None}
+    if m == "Тихий скальп": o["итог"] = round((r.get("бп") or 0) / 1e4, 6)                          # у скальпа итог в базисных пунктах
+    o = {k: v for k, v in o.items() if v is not None}; return [o | dict(id=f"{o['id']}-{k}", г=f"{r.get('w', '')} {k}".strip(), итог=v) for k, v in o["итог"].items() if isinstance(v, (int, float))] if isinstance(o.get("итог"), dict) else o
 def gather():
     seen = jl("seen.json", {}); N = collections.defaultdict(list)
     for b, m in LIVE.items():
@@ -32,7 +33,7 @@ def gather():
             for l in L[seen.get(k, 0):]:
                 try: r = norm(m, json.loads(l))
                 except Exception: r = None
-                if r: N[DAY(r["T"] or r["t"])].append(r); n += 1
+                for a in r if isinstance(r, list) else [r] if r else []: N[DAY(a.get("T") or a["t"])].append(a); n += 1
             seen[k] = len(L)
         print(f"{m}: новых записей {n}", flush=True)
     try: d = requests.get(URL, timeout=180); S = d.json().get("записи", []) if d.status_code == 200 else []; print("сервер: записей", len(S), "код", d.status_code)
