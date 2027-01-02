@@ -5,6 +5,7 @@ G, kc, ix = grid(RK, RW); T = lambda t: G["T0"]+(t+1)*900; N = G["W"].shape[2]; 
 LS = G["LS"].astype(float); rg = np.random.default_rng(7)
 def crowd(i, t):
     h = (t+1)//4-1; v = LS[G["bix"][i], max(0, h-168):h+1]; v = v[np.isfinite(v)]; return float(v[-1] >= np.median(v)) if len(v) > 48 else np.nan
+def share(s, i, t): k = float(G[s]["V4"][i, t]/G[s]["fx"][t]); return k/max(k+float(G["Q"][G["bix"][i], (t+1)//4-1]), 1.)
 for s in ("upbit", "bithumb"):
     EV, base = fires(G, s); EV = [e for e in EV if kc[e[0]] != "AVNT" and e[1]+200 < N]; y = collections.Counter(DAY(T(t))[:4] for _, t in EV); print("\n########", s, "костров", len(EV), dict(y), "монет", len({i for i, _ in EV}), "| на Binance по умершим там фьючерсам:", sum(not np.isfinite(G["W"][i, 2, -2000:]).any() for i, _ in EV))
     EV = [e for e in EV if (T(e[1]) < CUT-2*86400 if part == "early" else T(e[1]) >= CUT)]; R = []
@@ -42,7 +43,7 @@ for s in ("upbit", "bithumb"):
         for mo in MOM:
             q = [e for e in R if e["w"] == w and e["m"][mo] >= 0]
             if len(q) < 40: continue
-            x = np.array([hold(G, e["i"], e["t"]+e["m"][mo], e["t"]+e["m"][mo]+96, 1) for e in q]); t_ = np.array([T(e["t"]) for e in q]); pr = np.array([float(G[s]["pr"][e["i"], e["t"]+e["m"][mo]]) for e in q]); cr = np.array([crowd(e["i"], e["t"]+e["m"][mo]) for e in q]); mu = np.array([e["mult"] for e in q]); f = lambda g: "%+.2f%% (%d, t %+.1f)" % (100*np.nanmean(x[g]), g.sum(), tt(x[g], t_[g])[1]) if g.sum() > 9 else "мало"
-            print("  %-10s %-14s переплата ≥1%%: %s, ниже: %s | толпа выше обычного: %s, ниже: %s | оборот ×20+: %s, меньше: %s" % (w, mo, f(pr >= .01), f(pr < .01), f(cr == 1), f(cr == 0), f(mu >= 20), f(mu < 20)))
+            x = np.array([hold(G, e["i"], e["t"]+e["m"][mo], e["t"]+e["m"][mo]+96, 1) for e in q]); t_ = np.array([T(e["t"]) for e in q]); pr = np.array([float(G[s]["pr"][e["i"], e["t"]+e["m"][mo]]) for e in q]); cr = np.array([crowd(e["i"], e["t"]+e["m"][mo]) for e in q]); mu = np.array([e["mult"] for e in q]); sh = np.array([share(s, e["i"], e["t"]+e["m"][mo]) for e in q]); f = lambda g: "%+.2f%% (%d, t %+.1f)" % (100*np.nanmean(x[g]), g.sum(), tt(x[g], t_[g])[1]) if g.sum() > 9 else "мало"
+            print("  %-10s %-14s переплата ≥1%%: %s, ниже: %s | толпа выше обычного: %s, ниже: %s | оборот ×20+: %s, меньше: %s | денег Кореи ≥ половины: %s, меньше: %s" % (w, mo, f(pr >= .01), f(pr < .01), f(cr == 1), f(cr == 0), f(mu >= 20), f(mu < 20), f(sh >= .5), f(sh < .5)))
     OUT[s+"|таблица"] = TAB
 os.makedirs("step2/out/fire_b", exist_ok=True); json.dump(OUT, open(f"step2/out/fire_b/{part}.json", "w"), ensure_ascii=False, default=float)
