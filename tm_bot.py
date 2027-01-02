@@ -197,6 +197,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xwhere не загрузился")
 try:
+    import xmovie  # 🎬 /where/arrow — Стрелка: направление бури минута за минутой, внутри раздела «Куда»; пока не доказана, одна строка в день; ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xmovie не загрузился")
+try:
     import xmoment  # ⚡ /decide/now — Сейчас в моменте: бури, что меняется, какой закон включился, стрелка или «ждём»; пока не доказан, только наблюдает; ничего не торгует
 except Exception:
     logging.getLogger("tm").exception("xmoment не загрузился")

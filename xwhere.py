@@ -2,7 +2,7 @@
 #   Считает GitHub (ветка claude/where-live, правила PREREG_LIVE.md, запись claude/where-state), сервер только показывает. Без ИИ и без ключей. Разбор — docs/WHERE.md.
 #   Telegram: пока голос не доказан — одна строка в день. Доказанный голос говорит сам: вход и итог ответом, в общем пределе дня с «Решением» и «Учеником».
 #   Страницы: раздел «Куда» на /decide, подробно /where (и /where/log). Выключатель XWHERE_ON=0.
-import json, logging, os, threading, time
+import json, logging, os, sys, threading, time
 from flask import request, jsonify
 import mm_scanner as mm
 import xpaper, xsay, xdecide as D
@@ -69,7 +69,9 @@ def sits(d):
 def money(d):
     a = d["счета"]; s = d.get("сторона"); return D.tab(("Бумажный счёт", "Из 100 $"), [(n, D.usd(a[k])) for n, k in (("Мозг", "мозг"), ("Такая же монета наугад", "случайная"), ("Обратная стрелка", "обратная"))], "n") + (f"<div class=m>Голос «сторона» на тех же бурях: верно {100 * s['верно']:.0f} из 100, случаев {s['четвертей']}.</div>" if s else "")
 def section(now=None, full=False):
-    now = now or time.time(); d = L.get("d"); b = f"<h2>🧭 Куда</h2><div class=m>{esc(status(now))} Бумага: настоящих сделок нет.</div>"
+    now = now or time.time(); M = sys.modules.get("xmovie"); return voices_part(now, full) + (M.section(now) if M and M.ON else "")     # 🎬 рядом своим счётом живёт динамичная стрелка
+def voices_part(now, full):
+    d = L.get("d"); b = f"<h2>🧭 Куда</h2><div class=m>{esc(status(now))} Бумага: настоящих сделок нет.</div>"
     if not d: return b
     o = d.get("открытые") or []; z = d.get("бури") or []; b += "".join(card(g, d) for g in o[:20 if full else 3]) if o else f"<div class=big>{'Последняя буря: ' + esc(z[0]['c']) + ', ' + esc(z[0]['ситуация']) + '. Куда дальше, не знаю' if z else 'Бурь нет'}</div>"
     b += voices(d) + ("" if all(v["доказан"] for v in (d.get("экзамен") or {}).values()) else "<div class=m>Пока 200 случаев за 7 дней не набрано и деньги не в плюсе, только наблюдаю.</div>") + money(d) + ("" if full else sits(d))
