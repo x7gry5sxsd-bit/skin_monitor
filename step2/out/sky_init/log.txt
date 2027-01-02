@@ -1,0 +1,33 @@
+fatal: couldn't find remote ref claude/sky-state
+ветка состояния была: False
+Сейчас: новых записей 49781
+Прогнозы: новых записей 2911
+Живые минуты: новых записей 3736
+В моменте: новых записей 230
+Куда: новых записей 11
+Стрелка: новых записей 1
+Живая сделка: новых записей 18
+Тихий скальп: новых записей 23917
+Решение: новых записей 0
+сервер: записей 0 код 404
+Traceback (most recent call last):
+  File "/tmp/srv/research/sky_night.py", line 119, in <module>
+    if __name__ == "__main__": main()
+                               ^^^^^^
+  File "/tmp/srv/research/sky_night.py", line 109, in main
+    R, tot = gather(); z = np.load(f"{OUT}/base.npz"); X, Y, S, T, E = z["X"].astype(float), z["Y"].astype(float), z["S"].astype(str), z["T"], z["E"]; x, y, s, t, e = lively(R); old = jl("sky.json", {}); ghost = jl("ghost.json", {}); A = [np.concatenate(a) for a in ((X, x), (Y, y), (S, s), (T, t), (E, e))]; new = {}
+             ^^^^^^^^
+  File "/tmp/srv/research/sky_night.py", line 51, in gather
+    if r.get("итог") is not None: t["итог"] += r["итог"]; t["с_итогом"] += 1
+                                  ^^^^^^^^^^^^^^^^^^^^^^
+TypeError: unsupported operand type(s) for +=: 'float' and 'dict'
+Traceback (most recent call last):
+  File "/home/runner/work/skin_monitor/skin_monitor/step2/sky_init.py", line 7, in <module>
+    r(sys.executable, "-u", "/tmp/srv/research/sky_night.py", "/tmp/st"); print({f: os.path.getsize("/tmp/st/"+f) for f in os.listdir("/tmp/st")})
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/skin_monitor/skin_monitor/step2/sky_init.py", line 4, in <lambda>
+    fetch(int(sys.argv[1]), "sky_base", "sb"); z = np.load(glob.glob("sb/**/sky_base.npz", recursive=True)[0]); I = json.loads(str(z["I"])); S = np.array([i["s"] for i in I]); T = np.array([i["t"] for i in I]); E = np.array([(i["s"] == "взлёт" and bool(i.get("E"))) or (i["s"] == "горит4" and i.get("w") == "одна") for i in I]); r = lambda *a, **k: subprocess.run(a, check=True, **k)
+                                                                                                                                                                                                                                                                                                                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '('/opt/hostedtoolcache/Python/3.12.16/x64/bin/python', '-u', '/tmp/srv/research/sky_night.py', '/tmp/st')' returned non-zero exit status 1.
