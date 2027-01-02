@@ -2,32 +2,23 @@ fatal: couldn't find remote ref claude/sky-state
 ветка состояния была: False
 Сейчас: новых записей 49781
 Прогнозы: новых записей 2911
-Живые минуты: новых записей 3736
+Живые минуты: новых записей 3738
 В моменте: новых записей 230
 Куда: новых записей 11
 Стрелка: новых записей 1
-Живая сделка: новых записей 18
+Живая сделка: новых записей 72
 Тихий скальп: новых записей 23917
 Решение: новых записей 0
 сервер: записей 0 код 404
-Traceback (most recent call last):
-  File "/tmp/srv/research/sky_night.py", line 119, in <module>
-    if __name__ == "__main__": main()
-                               ^^^^^^
-  File "/tmp/srv/research/sky_night.py", line 109, in main
-    R, tot = gather(); z = np.load(f"{OUT}/base.npz"); X, Y, S, T, E = z["X"].astype(float), z["Y"].astype(float), z["S"].astype(str), z["T"], z["E"]; x, y, s, t, e = lively(R); old = jl("sky.json", {}); ghost = jl("ghost.json", {}); A = [np.concatenate(a) for a in ((X, x), (Y, y), (S, s), (T, t), (E, e))]; new = {}
-             ^^^^^^^^
-  File "/tmp/srv/research/sky_night.py", line 51, in gather
-    if r.get("итог") is not None: t["итог"] += r["итог"]; t["с_итогом"] += 1
-                                  ^^^^^^^^^^^^^^^^^^^^^^
-TypeError: unsupported operand type(s) for +=: 'float' and 'dict'
-Traceback (most recent call last):
-  File "/home/runner/work/skin_monitor/skin_monitor/step2/sky_init.py", line 7, in <module>
-    r(sys.executable, "-u", "/tmp/srv/research/sky_night.py", "/tmp/st"); print({f: os.path.getsize("/tmp/st/"+f) for f in os.listdir("/tmp/st")})
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/runner/work/skin_monitor/skin_monitor/step2/sky_init.py", line 4, in <lambda>
-    fetch(int(sys.argv[1]), "sky_base", "sb"); z = np.load(glob.glob("sb/**/sky_base.npz", recursive=True)[0]); I = json.loads(str(z["I"])); S = np.array([i["s"] for i in I]); T = np.array([i["t"] for i in I]); E = np.array([(i["s"] == "взлёт" and bool(i.get("E"))) or (i["s"] == "горит4" and i.get("w") == "одна") for i in I]); r = lambda *a, **k: subprocess.run(a, check=True, **k)
-                                                                                                                                                                                                                                                                                                                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/subprocess.py", line 571, in run
-    raise CalledProcessError(retcode, process.args,
-subprocess.CalledProcessError: Command '('/opt/hostedtoolcache/Python/3.12.16/x64/bin/python', '-u', '/tmp/srv/research/sky_night.py', '/tmp/st')' returned non-zero exit status 1.
+в память добавлено 80661 дней 3
+взлёт случаев 5553 живых 0 порог ожидания 2.31%
+костёр случаев 16948 живых 0 порог ожидания 0.60%
+горит4 случаев 3440 живых 0 порог ожидания 1.47%
+первая модель | t 0.0
+память: {'Сейчас|волна, 1 мин': 18168, 'Тихий скальп|сеть ж': 8604, 'Тихий скальп|сеть в': 5296, 'Тихий скальп|сеть е': 4499, 'Сейчас|сторона, 5 мин': 3786, 'Сейчас|ветер, 5 мин': 3697, 'Сейчас|сторона, 1 мин': 3635, 'Сейчас|первый шаг, 5 мин': 3557, 'Сейчас|первый шаг, 1 мин': 3541, 'Сейчас|первый шаг, 15 мин': 3442, 'Тихий скальп|сеть б': 2881, 'Сейчас|сторона, 15 мин': 2806, 'Тихий скальп|сеть а': 2243, 'Сейчас|буря, 5 мин': 2071, 'Живые минуты|отставание 0,5%': 1956, 'Сейчас|буря, 1 мин': 1755, 'Живые минуты|вынос': 1426, 'Сейчас|буря, 15 мин': 929, 'Сейчас|волна, 5 мин': 764, 'Сейчас|затишье, 15 мин': 669, 'Сейчас|ветер, 15 мин': 412, 'Прогнозы|касание, 5 мин': 398, 'Прогнозы|касание, 15 мин': 396, 'Прогнозы|сторона, 15 мин': 372, 'Прогнозы|сторона, 5 мин': 344}
+{'sky.json': 49353, 'seen.json': 3445, 'memory': 4096, 'base.npz': 5581230, 'summary.json': 8329, 'ghost.json': 45804, 'README.md': 451}
+remote: 
+remote: Create a pull request for 'claude/sky-state' on GitHub by visiting:        
+remote:      https://github.com/x7gry5sxsd-bit/skin_monitor/pull/new/claude/sky-state        
+remote: 
+опубликовано
