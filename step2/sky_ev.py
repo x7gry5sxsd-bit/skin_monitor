@@ -56,7 +56,7 @@ FN = ["ход15м", "ход30м", "ход1ч", "ход2ч", "ход4ч", "ход
 def feat(c, t, B, a):
     """B — бары H L C, a — номер бара 0"""
     h = hours(c, t)
-    if h is None or not np.isfinite(h["s7"]) or not np.isfinite(B[2, a]): return None
+    if h is None or not h["s7"] > 2e-3 or not np.isfinite(B[2, a]): return None
     C = np.log(ffill(B[2:3, :a+1])[0]); s = h["s7"]; r = np.diff(C, prepend=C[0]); r = np.where(np.isfinite(r), r, 0); R = lambda k: (C[-1]-C[-1-k])/(s*math.sqrt(k/96)) if len(C) > k and np.isfinite(C[-1-k]) else np.nan; rv = lambda k: math.sqrt((r[-k:]**2).sum()*96/k)
     hi = lambda k: np.nanmax(B[0, a-k+1:a+1]); lo = lambda k: np.nanmin(B[1, a-k+1:a+1]); p = B[2, a]; rw = max(rv(min(672, a)), 1e-6); lc = np.log(ffill(h["C"][None])[0]); Q, TB, OI, LS = h["Q"], h["TB"], h["OI"], h["LS"]; src = 1 if t-HT0 >= 3600*721 else 0; cm, lb, up, m = RM[src]; H_ = (t-(HT0 if src else int(Z20["T0"])))//3600-1; d = lambda x, k: float(x[H_]-x[H_-k])
     def tb(k): q = np.nansum(Q[-k:]); return float(np.nansum(Q[-k:]*TB[-k:])/q) if q > 0 else np.nan
