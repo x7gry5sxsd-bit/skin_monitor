@@ -335,7 +335,7 @@ def step(now=None, G=None, post=None):
         for s, F in (("костёр", hot), ("горит4", burn(q))):
             for f in F:
                 old = [g["t"] for g in L["случаи"] if g["c"] == f["c"] and g["сит"] == s]
-                if f["c"] in G and not any(q - z < 43200 for z in old): J.append((s, f["c"], q, G[f["c"]][0], dict(б=f["б"], одна=bool(f["одна"]), знаем=(f"{NAME[f['б']]} горит 4 часа подряд, оборот часа в {f['раз']:.0f} раз выше обычного, Корея обогнала мир" if s == "горит4" and f["одна"] else f"на {NAME[f['б']]} оборот часа в {f['раз']:.0f} раз выше обычного, цена там {D.pc(f['корея'], 0)} за час, в мире {D.pc(f['мир'], 0)}"))))
+                if f["c"] in G and not any(q - z < 43200 for z in old): J.append((s, f["c"], q, G[f["c"]][0], dict(коротко=f"{NAME[f['б']]} ×{f['раз']:.0f}", б=f["б"], одна=bool(f["одна"]), знаем=(f"{NAME[f['б']]} горит 4 часа подряд, оборот часа в {f['раз']:.0f} раз выше обычного, Корея обогнала мир" if s == "горит4" and f["одна"] else f"на {NAME[f['б']]} оборот часа в {f['раз']:.0f} раз выше обычного, цена там {D.pc(f['корея'], 0)} за час, в мире {D.pc(f['мир'], 0)}"))))
         ch = True
     for s, c, t, px, more in J:
         try: add(s, c, next((x for x, b in U.symbols(now).items() if U.twin(b, {c: 1}) == c), c + "USDT"), t, px, **more); ch = True
@@ -370,8 +370,9 @@ def status(now):
     if not L.get("t"): return "Первый взгляд ещё не прошёл."
     return f"{my(L['t'], '%d.%m %H:%M')} UTC+8." + (f" ⚠️ Молчит {(now - L['t']) / 60:.0f} минут." if now - L["t"] > 1500 else "") + (f" Сбой: {L['err']}." if L.get("err") else "") + ("" if MODEL.get("сет") else " Модель ещё не прочитана.")
 def card(g):
-    p = g["p"]["96"]; a, b, c = p["шорт"]; o = g["обычно"]; s = g["паспорт"]; V = (("Тейк, стоп, срок", f"{hundred(a)} / {hundred(b)} / {hundred(c)}"), ("Размах за сутки", f"{hundred(p['размах'])}%"), ("Новый максимум", f"{hundred(p['верх'])} из 100"), ("Сторона, как обычно", f"ниже {hundred(o[0])}, выше {hundred(o[2])}"))
-    return f"<div class=c><div class=big>{esc(g['c'])} {'🔻 вниз' if g['ответ'] == 'вниз' else '⏳ ждём'}</div><div class=g>" + "".join(f"<div class=m>{k}<b>{esc(v)}</b></div>" for k, v in V) + f"</div><div>{esc(g['знаем'][0].upper() + g['знаем'][1:])}.</div><div class=m>{my(g['t'], '%d.%m %H:%M')}, вход {num(g['px'])}. Причина: {esc(s['причина'])}, {esc(s['видно'])}. Случай {esc(s['похож'])}." + (f" Рынок не учёл: {esc(s['не_учёл'])}. Ставка на бумаге {D.pc(s['ставить'], 1).lstrip('+')} счёта. Ошибка: {esc(s['ошибка'])}." if s["не_учёл"] else " Почему рынок ошибся, не знаю, поэтому ждём.") + "</div></div>"
+    p = g["p"]["96"]; a, b, c = p["шорт"]; o = g["обычно"]; s = g["паспорт"]; V = (("Тейк, стоп, срок", f"{hundred(a)}, {hundred(b)}, {hundred(c)}"), ("Размах за сутки", f"{hundred(p['размах'])}%"), ("Новый максимум", f"{hundred(p['верх'])} из 100"), ("Обычно ниже", f"{hundred(o[0])} из 100"))
+    P = [("Когда", f"{my(g['t'], '%d.%m %H:%M')}, вход {num(g['px'])}"), ("Причина", f"{s['причина']}: {s['видно']}"), ("Рынок не учёл", s["не_учёл"]), ("Случай", s["похож"]), ("Ставить", f"{D.pc(s['ставить'], 1).lstrip('+')} счёта, на бумаге"), ("Ошибка", s["ошибка"]), ("Будущие приборы", "; ".join(f"{k}: {'нет прибора' if v is None else v}" for k, v in s["гости"].items()))]
+    return f"<div class=c><b>{esc(g['c'])} 🔻 вниз.</b> {esc(g['знаем'][0].upper() + g['знаем'][1:])}.<div class=g>" + "".join(f"<div class=m>{k}<b>{esc(v)}</b></div>" for k, v in V) + "</div><details><summary class=m>Паспорт</summary>" + "".join(f"<div class=m><b>{k}.</b> {esc(v[0].upper() + v[1:])}.</div>" for k, v in P if v) + "</details></div>"
 def honest():
     """Сказал — сбылось на живых случаях"""
     Z = closed(); o = []
@@ -387,8 +388,8 @@ def depth():
     return "<h3>Сколько теряем на входе</h3>" + D.tab(("Причина", "Входов", *(f"{s} $" for s in SIZES)), o, "n") if o else ""
 def section(now=None):
     now = now or time.time(); A = [g for g in L["случаи"] if now < g["t"] + 86400]; d = sorted((g for g in A if g["ответ"] == "вниз"), key=lambda g: -g["t"]); w = sorted((g for g in A if g["ответ"] != "вниз"), key=lambda g: -g["t"]); Z = closed(); K = [g["факт"]["96"]["итог"] for g in Z if g["сит"] == "горит4" and g["ответ"] == "вниз"]
-    b = f"<h2>🌦 Синоптик</h2><div class=m>{esc(status(now))} Бумага: настоящих сделок нет, чужих сделок не меняю.</div>" + "".join(card(g) for g in d[:4])
-    if w: b += D.tab(("Ждём", "Тейк, стоп, срок", "Размах", "Максимум", "Почему"), [(g["c"], "/".join(hundred(v) for v in g["p"]["96"]["шорт"]), f"{hundred(g['p']['96']['размах'])}%", hundred(g["p"]["96"]["верх"]), g["знаем"]) for g in w[:6]])
+    b = f"<h2>🌦 Синоптик</h2><div class=m>{esc(status(now))} Бумага: настоящих сделок нет, чужих сделок не меняю.</div>" + ("<div class=m>Из 100 таких случаев за сутки: сколько дойдёт до тейка −12%, сколько до стопа +30%, сколько останется до срока.</div>" if A else "") + "".join(card(g) for g in d[:4])
+    if w: b += "<h3>⏳ Ждём: почему рынок ошибся, не знаю</h3>" + D.tab(("Монета", "Тейк, стоп, срок", "Размах", "Макси\u00adмум", "Корея, оборот"), [(g["c"], ", ".join(hundred(v) for v in g["p"]["96"]["шорт"]), f"{hundred(g['p']['96']['размах'])}%", hundred(g["p"]["96"]["верх"]), g.get("коротко") or g["знаем"]) for g in w[:6]])
     if not A: b += "<div>Сейчас ни взлёта без покупателей, ни костра Кореи: молчу.</div>"
     if len(Z) >= 5: b += "<h3>Сказал и сбылось</h3>" + honest()
     b += f"<div class=m>«Одна Корея горит 4 часа»: закрыто {len(K)} из 60" + (f", в среднем {D.pc(statistics.mean(K))} на сделку" if K else "") + ". Гипотеза, счёт с нуля.</div>" + depth(); V = MODEL.get("голоса") or []; n = MODEL.get("память") or {}
