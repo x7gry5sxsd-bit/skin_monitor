@@ -1,0 +1,32 @@
+# Ночь синоптика: общая память всех модулей и учёба (research/sky_night.py). Без ключей и сделок; пишет только в ветку claude/sky-state.
+name: sky-night
+on:
+  schedule:
+    - cron: "23 19 * * *"  # 03:23 UTC+8 (GitHub может запустить позже)
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: sky-night
+  cancel-in-progress: false
+jobs:
+  night:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q requests numpy scikit-learn
+      - name: state
+        run: git fetch -q --depth 1 origin claude/sky-state && git worktree add /tmp/state FETCH_HEAD
+      - run: python -u research/sky_night.py /tmp/state
+      - name: publish
+        run: |
+          cd /tmp/state
+          git config user.name "research-bot"
+          git config user.email "research-bot@users.noreply.github.com"
+          git add -A
+          git commit -q -m "ночь синоптика $(date -u +%F)" || exit 0
+          git push -q origin HEAD:refs/heads/claude/sky-state
