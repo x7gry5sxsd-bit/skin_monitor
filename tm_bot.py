@@ -205,6 +205,10 @@ try:
 except Exception:
     logging.getLogger("tm").exception("xhelm не загрузился")
 try:
+    import xsky  # 🌦 раздел «Синоптик» на /decide: четыре вероятности до входа у взлёта и костра Кореи, паспорт, стакан, общая память (/sky/memory для ночной учёбы); ничего не торгует
+except Exception:
+    logging.getLogger("tm").exception("xsky не загрузился")
+try:
     import xmoment  # ⚡ /decide/now — Сейчас в моменте: бури, что меняется, какой закон включился, стрелка или «ждём»; пока не доказан, только наблюдает; ничего не торгует
 except Exception:
     logging.getLogger("tm").exception("xmoment не загрузился")
