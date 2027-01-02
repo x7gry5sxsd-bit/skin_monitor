@@ -5,6 +5,11 @@ from helm_lib import fetch, tt, acct, DAY
 COST = .004; CUT = 1751328000                                                                      # 01.07.2025
 def grid(run_kr, run_w, srcs=("upbit", "bithumb")):
     fetch(run_kr, "scan-*", "kr"); fetch(run_w, "fire_w", "w"); z = np.load(glob.glob("w/**/w15.npz", recursive=True)[0]); G = {k: z[k] for k in z.files}; z = np.load(glob.glob("w/**/wh.npz", recursive=True)[0]); G.update({k: z[k] for k in z.files if k != "T0"}); G["T0"] = int(G["T0"])
+    old_ = np.isfinite(G["HC"][:, 3, :(1796083200-G["T0"])//3600]).any(1); old_[G["bix"]] = True; G["OK"][~old_] = False; lc = np.log(G["HC"][:, 3, -900:].astype(float)); ok = G["OK"][:, -900:]; r1 = np.clip(np.diff(lc, axis=1, prepend=np.nan), -.3, .3)
+    for h in range(150, 900):
+        g = ok[:, h-1] & np.isfinite(r1[:, h]); G["MK"][0, h-900] = r1[g, h].mean() if g.sum() >= 20 else np.nan
+        for k, d in ((1, 24), (2, 4)):
+            if h+d < 900: v = lc[ok[:, h], h+d]-lc[ok[:, h], h]; v = v[np.isfinite(v)]; G["MK"][k, h-900] = np.expm1(np.clip(v, -.7, .7)).mean() if len(v) >= 20 else np.nan
     kc = [str(x) for x in G["kc"]]; ix = {c: i for i, c in enumerate(kc)}; N = G["W"].shape[2]; hd = (1796083200-G["T0"])//3600; P = G["PR"]; D = P[:, hd:].copy(); cs = np.cumsum(np.nan_to_num(D), 1); n = np.cumsum(np.isfinite(D), 1); k = np.arange(D.shape[1]); a = np.maximum(k-24, -1); P[:, hd:] = np.where(n > 0, (cs-np.where(a >= 0, cs[:, a], 0))/np.maximum(n-np.where(a >= 0, n[:, a], 0), 1), np.nan)   # декабрь: к среднему за сутки, как в архиве
     for s in srcs:
         C = np.full((len(kc), N), np.nan, np.float32); V = np.zeros((len(kc), N), np.float32); usd = None; btc = None
