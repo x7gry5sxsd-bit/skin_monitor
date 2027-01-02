@@ -13,7 +13,7 @@ D = lambda *z: {"допуск": OK_, "t": T, "монет": 150, "всего": 9,
 class Live(unittest.TestCase):
     def setUp(self): self.M, self.mm = load(); self.M.ON = True
     def test_speaks_once_only_admitted_and_fresh(self):
-        M = self.M; M.step(T, D(g(), g(c="TEN", вслух=0), g(c="OLD", t=T - 600), g(c="VYN", г="вынос", h=15))); M.step(T + 5, D(g())); self.assertEqual(len(self.mm.sent), 1); t = self.mm.sent[0][0]; self.assertTrue(t.startswith("🔺 AAA вверх, 10 минут (до ")); [self.assertIn(w, t) for w in ("Цена сейчас: 2\n", "Вероятность: 62% (таких было 80, сбылось 52)", "✅ Проверено", "Отменю: если ниже 1,98")]; [self.assertNotIn(w, t.lower()) for w in ("пауза", "ошибк", "вручную", "не сработал", "закрыл сам")]
+        M = self.M; M.step(T, D(g(), g(c="TEN", вслух=0), g(c="OLD", t=T - 600), g(c="VYN", г="вынос", h=15))); M.step(T + 5, D(g())); self.assertEqual(len(self.mm.sent), 1); t = self.mm.sent[0][0]; self.assertTrue(t.startswith("🔺 AAA вверх, 10 минут (до ")); [self.assertIn(w, t) for w in ("Цена сейчас: 2\n", "Вероятность: 62% (таких было 80, сбылось 52)", "🟢 Прошёл свой экзамен", "Отменю: если ниже 1,98")]; [self.assertNotIn(w, t.lower()) for w in ("пауза", "ошибк", "вручную", "не сработал", "закрыл сам")]
         d = D(); d["итоги"] = [g(и={"10": [-.004, -.002, .001]})]; M.step(T + 700, d); M.step(T + 720, d); self.assertEqual(len(self.mm.sent), 2); self.assertEqual(self.mm.sent[1][1], 101); self.assertIn("❌ Промах. AAA: было 2, стало 1,996, ход −0,20% за 10 минут. После издержек −0,40%", self.mm.sent[1][0])
     def test_no_admission_table_is_silent(self): d = D(g()); d.pop("допуск"); self.M.step(T, d); self.assertEqual(self.mm.sent, [])
     def test_pages(self):

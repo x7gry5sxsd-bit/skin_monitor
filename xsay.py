@@ -7,9 +7,10 @@ import mm_scanner as mm
 REPO = "x7gry5sxsd-bit/skin_monitor"
 S = requests.Session(); S.headers["User-Agent"] = "skin_monitor"
 REFS = {"t": 0, "b": ""}; LOCK = threading.Lock()
-OK, HYP, WEAK = "✅ Проверено", "🟡 Гипотеза", "⚪️ Слабый"
+OK, HYP, WEAK = "🟢 Прошёл свой экзамен", "🟡 Гипотеза", "⚪️ Слабый"
 
 def lt(t, f="%H:%M"): return time.strftime(f, time.gmtime(t + 3 * 3600))
+def my(t, f="%H:%M"): return time.strftime(f, time.gmtime(t + 8 * 3600))                 # время владельца, UTC+8
 def num(v):
     """Цена: пять значащих цифр, без степеней, с запятой."""
     if v is None: return "—"
@@ -34,10 +35,10 @@ def result(ok, c, px, end, move, m, tail=""):
     if ok is None: return f"⚪️ {c}: не сверила, запись прервалась. В счёт не идёт."
     return f"{'✅ Сбылось' if ok else '❌ Промах'}. {c}: было {num(px)}, стало {num(end)}, ход {pc(move, 2)} за {span(m).replace('минута', 'минуту')}.{(' ' + tail) if tail else ''}"
 
-def post(text, src, reply=None, quiet=False):
+def post(text, src, reply=None, quiet=False, bold=False):
     """Отправить и вернуть номер сообщения: на него потом придёт итог. Молчит, если модуль не в списке разрешённых."""
     if "*" not in mm.TG_ALLOW and src not in mm.TG_ALLOW: return None
-    ok, mid, why = mm.tg_send(text[:3900], tries=2, reply=reply, quiet=quiet); return mid if ok else None
+    ok, mid, why = mm.tg_send(text[:3900], tries=2, reply=reply, quiet=quiet, **({"bold": len(text.split("\n")[0].encode("utf-16-le")) // 2} if bold else {})); return mid if ok else None
 
 def edit(mid, text, src):
     """Дописать уже отправленное сообщение: новые входы в ту же монету не плодят новых сообщений."""

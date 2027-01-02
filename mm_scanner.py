@@ -66,9 +66,9 @@ def _chunks(text):
     if cur: out.append(cur)
     return out
 
-def tg_send(text, tries=5, reply=None, quiet=False):
+def tg_send(text, tries=5, reply=None, quiet=False, bold=0):
     """Синхронная отправка одного куска с повторами. reply — номер сообщения, на которое отвечаем; quiet — без звука. → (ok, message_id или None, причина)."""
-    why = None; more = {**({"reply_parameters": {"message_id": reply, "allow_sending_without_reply": True}} if reply else {}), **({"disable_notification": True} if quiet else {})}
+    why = None; more = {**({"reply_parameters": {"message_id": reply, "allow_sending_without_reply": True}} if reply else {}), **({"disable_notification": True} if quiet else {}), **({"entities": [{"type": "bold", "offset": 0, "length": bold}]} if bold else {})}   # bold — сколько первых знаков жирные
     for k in range(tries):
         try:
             r = requests.post(f"https://api.telegram.org/bot{TG_TOKEN}/sendMessage",
