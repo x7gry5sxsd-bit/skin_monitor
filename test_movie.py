@@ -1,13 +1,13 @@
 """Тесты динамичной стрелки без сети: кадр против расчёта руками, сеть на numpy против формул, минута за минутой, что сдвинуло, границы, сделка, переворот, соперники, ночь и память, запись."""
-import math, os, sys, json, tempfile; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, "service")); import numpy as np, where as W, movie as M
-T = 1798848000.; NOW = [T]; W.time.time = lambda: NOW[0]; W.js = lambda *a, **k: None; rg = np.random.default_rng(1)
+import math, os, sys, json, tempfile, time; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, "service")); import numpy as np, where as W, movie as M
+REAL = time.time; T = 1798848000.; NOW = [T]; W.time.time = lambda: NOW[0]; W.js = lambda *a, **k: None; rg = np.random.default_rng(1)
 # игрушечный мозг: те же размеры, свои веса
 d = tempfile.mkdtemp(); h, K, ns, nc = 8, 4, 26, 14; w = {}
 for n in range(2):
     for k, s in {"s.0.weight": (32, ns), "s.0.bias": (32,), "s.2.weight": (32, 32), "s.2.bias": (32,), "i.weight": (48, nc+32), "i.bias": (48,), "g.weight_ih_l0": (3*h, 48), "g.weight_hh_l0": (3*h, h), "g.bias_ih_l0": (3*h,), "g.bias_hh_l0": (3*h,), "ex.weight": (K*10, h+32), "ex.bias": (K*10,), "ga.weight": (K, h+32), "ga.bias": (K,)}.items(): w[f"{n}|{k}"] = rg.normal(0, .25, s)
 # игрушечный лес: два дерева, вверх против хода последней минуты и по премии
 nf = 4+6*13+26+1; wd = dict(root=[0, 3], feat=[4, 0, 0, 4+8, 0, 0], thr=[0., 0, 0, .05, 0, 0], left=[1, 1, 2, 4, 4, 5], right=[2, 1, 2, 5, 4, 5], val=[0, .01, -.01, 0, .002, -.002], nan=[True]*6, leaf=[False, True, True, False, True, True]); w.update({"t_"+k: np.array(v) for k, v in wd.items()})
-np.savez(d+"/brain.npz", MED=np.zeros(ns), SM=np.zeros(ns), SD=np.ones(ns), CM=np.zeros(nc), CD=np.ones(nc), **w); J = dict(сетей=2, граница=.05, границы=[.02, .03, .05], порог=.0001, специалистов=K, основа=0., поправка=[0., 4.], кто=[str(i) for i in range(ns)], история="—"); json.dump(J, open(d+"/brain.json", "w")); MD = M.MIND[0] = M.Mind(d)
+np.savez(d+"/brain.npz", MED=np.zeros(ns), SM=np.zeros(ns), SD=np.ones(ns), CM=np.zeros(nc), CD=np.ones(nc), **w); J = dict(сетей=2, граница=.05, границы=[.02, .03, .05], порог=.0001, специалистов=K, основа=0., признаков=nf, поправка=[0., 4.], кто=[str(i) for i in range(ns)], история="—"); json.dump(J, open(d+"/brain.json", "w")); MD = M.MIND[0] = M.Mind(d)
 X = rg.normal(size=(1, 31, nc)); s = rg.normal(size=(1, ns)); p, H, g = MD.run(X, s); p2 = None; H2 = None
 for t in range(31): p2, H2, _ = MD.run(X[:, t:t+1], s, H2)
 assert np.allclose(p, p2) and abs(p.sum()-1) < 1e-9 and abs(g.sum()-1) < 1e-9                       # минута за минутой = весь фильм сразу
@@ -46,17 +46,18 @@ F.fire.clear(); assert "случайная" not in B.done[-1]; M.follow(F, B, B.
 for _ in range(26*60): sec(1); F.fire.clear(); M.minute(F, B, NOW[0]); M.follow(F, B, NOW[0])
 assert len(x["X"]) == 61 and len(B.R) == 1 and B.R[0]["s"] == (1 if up else -1) and len(x["q"]) == 10; n = len(x["P"]); M.minute(F, B, NOW[0]+99); assert len(x["P"]) == n
 for q in x["q"]: q["L"], q["S"] = (q["L"], q["S"]) if q["L"] is not None else (.05, -.05)
-M.track(F, B, NOW[0]); assert not B.P and len(B.pas) == 1 and len(B.reel) == 1 and len(B.H) == 4
+M.track(F, B, NOW[0]); assert not B.P and len(B.pas) == 1 and len(B.reel) == 1
 # переворот пишется, сделку не трогает
-g = dict(id="Z", c="C7", t=int(NOW[0]), d=1, s=1, p=.6, голос="стрелка", минута=0, ситуация=0, после=0, срок=240, тейк_=.05, стоп_=.05, край=0); B.T.append(g); M.follow(F, B, NOW[0]); y = dict(x, id="Z", c="C7", i=F.i["C7"], X=x["X"][:33], P=x["P"][:2], q=[], h=None, вошёл=1); MD.J["поправка"] = [-9., 4.]; B.fit = {"старое": np.array([-9., 1., 0, 0, 0, 0])}; M.think(F, B, y, NOW[0], [x["X"][33]]); assert g["переворот"][1] == 3 and B.T and y["P"][-1][3] == -1; MD.J["поправка"] = [0., 4.]; B.fit = {}; B.T.clear()
-# ночь: память выбирает следующий день
-R = []; t0 = int(T)-20*86400
-for dd in range(20):
-    for k in range(60): lo = rg.normal(0, .5); R.append((t0+86400*dd+900*k, 0, lo, 0., 0., 0., 1., float(rg.random() < M.sig(-1.5*lo))))
-th = M.ridge(R, 9999, T); assert th[1] < -.2 and M.loss(R, th) < M.loss(R, None)                     # если сеть врёт, поправка её переворачивает
-B.H = R; B.day = 0
-for k in range(7): now = T+86400*k+400; B.H = R+[(int(now)-3600-900*j, 0, lo, 0., 0., 0., 1., float(rg.random() < M.sig(-1.5*lo))) for j in range(60) for lo in [rg.normal(0, .5)]]; L = M.night(B, now); assert L
-assert B.nights == 7 and B.use in ("14", "все", "3") and B.mem[B.use] < 0, (B.mem, B.use); B.use = "старое"
+g = dict(id="Z", c="C7", t=int(NOW[0]), d=1, s=1, p=.6, голос="стрелка", минута=0, ситуация=0, после=0, срок=240, тейк_=.05, стоп_=.05, край=0); B.T.append(g); M.follow(F, B, NOW[0]); y = dict(x, id="Z", c="C7", i=F.i["C7"], X=x["X"][:33], P=x["P"][:2], q=[], h=None, вошёл=1); MD.J["поправка"] = [-9., 4.]; WT = MD.T["val"]; MD.T["val"] = WT*0-.02; M.think(F, B, y, NOW[0], [x["X"][33]]); assert g["переворот"][1] == 3 and B.T and y["P"][-1][3] == -1; MD.J["поправка"] = [0., 4.]; MD.T["val"] = WT; B.T.clear()
+# кино бури ложится в журнал, ночь учится на нём и судит вчерашние леса на новом дне
+import learn as LR; os.chdir(d); W.sh = lambda c: type('R', (), dict(returncode=0, stdout=''))(); W.time.time = REAL; from sklearn.ensemble import HistGradientBoostingRegressor as HG; LR.grow = lambda a, y, w: (lambda i: LR.plain(HG(max_iter=12, min_samples_leaf=40).fit(a[i], y[i])))(rg.choice(len(a), 3000, p=w/w.sum()))
+def fake(t, k):
+    z = {q: x[q] for q in x}; z["id"] = f"K{k}-{t}"; z["t"] = t; z["X"] = [v+rg.normal(0, .3, nc).astype(np.float32) for v in x["X"]]; z["q"] = [dict(m=m, L=.05*np.sign(z["X"][30+m][0]) if rg.random() < .9 else -.05*np.sign(z["X"][30+m][0])) for m in (0, 5, 15)]; [q.update(S=-q["L"]) for q in z["q"]]; return z                                          # мир, где прав ход последней минуты
+B.reel = [fake(int(T)+900*k, k) for k in range(120)]; M.journal(B, []); Fm = LR.films(); assert len(Fm[0]) == 360 and not B.reel and abs(LR.table(MD, Fm)[0, 4]-Fm[0][0][-1][0]) < 1e-3
+H0 = dict(A=rg.normal(size=(2000, nf)).astype(np.float16), y=rg.normal(0, .03, 2000), w=np.ones(2000)); J1 = LR.night(MD, {}, Fm, H0, T+900*121); assert J1["ночей"] == 0 and J1["помнит"] == "всё" and sorted(os.listdir("state/forest")) == sorted(k+".npz" for k in LR.MEM)
+A_ = LR.table(MD, Fm); hg = HG(max_iter=20, min_samples_leaf=20).fit(A_, Fm[4]); assert np.abs(hg.predict(A_)-MD.wood(A_.astype(float), LR.plain(hg))).max() < 1e-9      # таблицы = учебник
+for n in range(5): import glob; [os.remove(f) for f in glob.glob("log/*")]; B.reel = [fake(int(T)+86400*(n+1)+900*k, k) for k in range(60)]; M.journal(B, []); J1 = LR.night(MD, J1, LR.films(), H0, T+86400*(n+1)+900*61)
+assert J1["ночей"] == 5 and J1["помнит"] == "свежее громче" and J1["счёт"]["свежее громче"] < J1["счёт"]["старое"], J1; json.dump(J1, open("state/forest.json", "w")); assert MD.fresh() and not MD.fresh() and MD.mem["ночей"] == 5; os.chdir(HERE); W.time.time = lambda: NOW[0]
 # запись и экзамен
 o = M.view(F, B, NOW[0]); s = json.dumps(o, ensure_ascii=False, default=float); assert "NaN" not in s and o["кривая"][0]["четвертей"] == 1 and o["закрытые"] and not o["экзамен"]["доказан"], s[:300]; E = M.exam([dict(t=int(T)+2700*i, итог=.02 if i % 10 < 7 else -.02, верно=int(i % 10 < 7), p=.62, случайная=-.004) for i in range(240)]); assert E["доказан"] and E["четвертей"] == 240
 # доли Binance и глухие минуты

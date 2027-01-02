@@ -9,13 +9,13 @@ PR = (0, 1, 2, 3, 5, 7, 10, 15, 20, 30)                                         
 CHN = ("ход", "размах", "оборот", "покупки", "сделки", "рынок", "биткоин", "растут", "премия", "премия_ход", "позиции", "лонги", "где закрылась", "от бури")
 GRP = {"цена": (0, 1, 12, 13), "покупки и продажи": (3,), "оборот": (2, 4), "позиции и толпа": (10, 11), "рынок и биткоин": (5, 6, 7), "премия к индексу": (8, 9)}
 SGR = {"что за монета": (1, 2, 3), "прошлые сутки монеты": (4, 5, 6, 7, 8, 9), "позиции и толпа": (10, 11, 12), "фандинг": (13, 14), "час суток": (15, 16), "рынок за сутки": (17,), "ситуация": (0,)+tuple(range(18, 26))}
-sig = lambda x: 1/(1+np.exp(-np.clip(x, -30, 30))); silu = lambda x: x*sig(x); lgt = lambda p: math.log(max(p, 1e-6)/max(1-p, 1e-6))
+sig = lambda x: 1/(1+np.exp(-np.clip(x, -30, 30))); silu = lambda x: x*sig(x)
 
 # ───────────── мозг: деревья на накопленном кадре говорят вслух, сеть с памятью слушает и пишет рядом ─────────────
 class Mind:
     """прямой проход обученных моделей на numpy. Деревья: сколько хода в пользу «вверх» осталось с этой минуты. Сеть: шанс верха, память хранится в каждом фильме"""
     def __init__(z, d=HERE):
-        z.J = json.load(open(os.path.join(d, "brain.json"), encoding="utf-8")); a = np.load(os.path.join(d, "brain.npz")); z.N = [{k.split("|", 1)[1]: a[k].astype(np.float64) for k in a.files if k.startswith(f"{n}|")} for n in range(z.J["сетей"])]; z.MED, z.SM, z.SD, z.CM, z.CD = (a[k].astype(np.float64) for k in ("MED", "SM", "SD", "CM", "CD")); z.W = z.J["граница"]; z.k = z.J["границы"].index(z.W); z.th = z.J["порог"]; z.K = z.J["специалистов"]; z.T = {k: a["t_"+k] for k in ("root", "feat", "thr", "left", "right", "val", "nan", "leaf")}; z.b0 = z.J["основа"]; z.USE = [i for i, n in enumerate(CHN) if n != "от бури"]
+        z.J = json.load(open(os.path.join(d, "brain.json"), encoding="utf-8")); a = np.load(os.path.join(d, "brain.npz")); z.N = [{k.split("|", 1)[1]: a[k].astype(np.float64) for k in a.files if k.startswith(f"{n}|")} for n in range(z.J["сетей"])]; z.MED, z.SM, z.SD, z.CM, z.CD = (a[k].astype(np.float64) for k in ("MED", "SM", "SD", "CM", "CD")); z.W = z.J["граница"]; z.k = z.J["границы"].index(z.W); z.th = z.J["порог"]; z.K = z.J["специалистов"]; z.T = {k: a["t_"+k] for k in ("root", "feat", "thr", "left", "right", "val", "nan", "leaf")}; z.T["b0"] = z.J["основа"]; z.nf = z.J["признаков"]; z.was = 0; z.mem = {}; z.USE = [i for i, n in enumerate(CHN) if n != "от бури"]
     def full(z, S): S = np.asarray(S, float); return np.where(np.isfinite(S), S, z.MED)
     def fix(z, S): return np.clip((z.full(S)-z.SM)/z.SD, -6, 6)
     def eye(z, X): return np.clip((np.nan_to_num(np.asarray(X, float), posinf=0., neginf=0.)-z.CM)/z.CD, -8, 8)
@@ -24,12 +24,17 @@ class Mind:
         C = np.nan_to_num(np.asarray(X, np.float16).astype(np.float32), posinf=0, neginf=0).transpose(0, 2, 1); q = 31+m; o = [C[:, 13, q-1], C[:, 13, 30], C[:, 13, 26:q].max(1)-C[:, 13, q-1], C[:, 13, q-1]-C[:, 13, 26:q].min(1)]
         for a, b in ((q-1, q), (q-3, q), (q-5, q), (31, q) if m else (30, 31), (26, 31), (1, 26)): o += list(C[:, z.USE, a:b].mean(2).T)
         return np.column_stack(o+[np.asarray(S, np.float32), np.full(len(C), m, np.float32)]).astype(np.float64)
-    def wood(z, A):
-        T = z.T; i = np.repeat(T["root"][None], len(A), 0); r = np.arange(len(A))[:, None]
+    def wood(z, A, T=None):
+        T = T or z.T; i = np.repeat(T["root"][None], len(A), 0); r = np.arange(len(A))[:, None]
         for _ in range(64):
             if T["leaf"][i].all(): break
             v = A[r, T["feat"][i]]; go = np.where(np.isnan(v), T["nan"][i], v <= T["thr"][i]); i = np.where(T["leaf"][i], i, np.where(go, T["left"][i], T["right"][i]))
-        return z.b0+T["val"][i].sum(1)
+        return T["b0"]+T["val"][i].sum(1)
+    def fresh(z):
+        """ночная учёба (learn.py) вырастила лес и выбрала память — беру его"""
+        p = "state/forest.json"
+        if not os.path.exists(p) or os.path.getmtime(p) == z.was: return False
+        J = json.load(open(p, encoding="utf-8")); a = np.load(f"state/forest/{J['помнит']}.npz"); z.T = {k: (float(a[k]) if k == "b0" else a[k]) for k in a.files}; z.was = os.path.getmtime(p); z.mem = J; return True
     def step(z, w, x, e, h):
         i = silu(np.concatenate([x, e], 1)@w["i.weight"].T+w["i.bias"]); a = i@w["g.weight_ih_l0"].T+w["g.bias_ih_l0"]; b = h@w["g.weight_hh_l0"].T+w["g.bias_hh_l0"]; n = h.shape[1]; r, u = sig(a[:, :n]+b[:, :n]), sig(a[:, n:2*n]+b[:, n:2*n]); c = np.tanh(a[:, 2*n:]+r*b[:, 2*n:]); return (1-u)*c+u*h
     def say(z, w, h, e):
@@ -94,12 +99,10 @@ def who(F, x, V, now):
 
 # ───────────── думать каждую минуту ─────────────
 class Brain:
-    def __init__(z, M): z.M = M; z.P = []; z.pas = collections.deque(maxlen=12000); z.T = []; z.R = []; z.done = collections.deque(maxlen=6000); z.rul = collections.deque(maxlen=6000); z.acc = dict.fromkeys(("стрелка", "случайная", "обратная", "правило"), 100.); z.n = 0; z.start = int(time.time()); z.H = []; z.mem = {"старое": 0., "3": 0., "14": 0., "все": 0.}; z.fit = {}; z.use = "старое"; z.nights = 0; z.day = None; z.line = None; z.reel = []; z.turn = collections.deque(maxlen=3000)
-def feats(x, lo): S = x["S"]; return np.array([1., lo, (S[17] if np.isfinite(S[17]) else 0.)/5, S[15], S[16], x["d"]], float)
-TH0 = np.array([0., 1., 0., 0., 0., 0.])
+    def __init__(z, M): z.M = M; z.P = []; z.pas = collections.deque(maxlen=12000); z.T = []; z.R = []; z.done = collections.deque(maxlen=6000); z.rul = collections.deque(maxlen=6000); z.acc = dict.fromkeys(("стрелка", "случайная", "обратная", "правило"), 100.); z.n = 0; z.start = int(time.time()); z.day = None; z.line = None; z.reel = []; z.turn = collections.deque(maxlen=3000)
 def chance(B, x, e):
-    """ожидаемый ход → честный шанс верха: поправка истории, затем поправка живых дней (если её выбрал следующий день)"""
-    a, b = B.M.J["поправка"]; lo = a+b*e/B.M.W; th = B.fit.get(B.use); return (float(sig(th@feats(x, lo))) if th is not None else float(sig(lo))), float(lo)
+    """ожидаемый ход в пользу «вверх» → честный шанс верха (поправка по прогнозам 2026 года, которых модель не видела)"""
+    a, b = B.M.J["поправка"]; return float(sig(a+b*e/B.M.W))
 def think(F, B, x, now, X):
     """новые кадры X → пересмотреть шанс; что сдвинуло: убираю по одной группе и смотрю, насколько шанс был бы другим"""
     M = B.M; x["X"] += [np.asarray(v, np.float32) for v in X]; m = len(x["X"])-PRE-1; A = np.stack(x["X"]); old = x["P"][-1][1] if x["P"] else .5; S = M.full(x["S"]); VX, VS, NM = [A], [S], []
@@ -110,12 +113,12 @@ def think(F, B, x, now, X):
         if m == 0: Z[:, list(k)] = M.CM[list(k)]
         else: Z[-1, list(k)] = A[-2, list(k)]                                                     # как будто за эту минуту здесь ничего не изменилось
         VX.append(Z); VS.append(S); NM.append(n)
-    E = M.wood(M.snap(np.stack(VX), np.stack(VS), m)); c, lo = chance(B, x, E[0]); D = collections.defaultdict(float)
-    for n, v in zip(NM, E[1:]): D[n] += c-chance(B, x, v)[0]
+    E = M.wood(M.snap(np.stack(VX), np.stack(VS), m)); c = chance(B, x, E[0]); D = collections.defaultdict(float)
+    for n, v in zip(NM, E[1:]): D[n] += c-chance(B, x, v)
     if M.N: p_, x["h"], g = M.run(M.eye(np.stack(X))[None], x["s_"][None], x.get("h")); net = float(p_[0][0]/max(p_[0][0]+p_[0][1], 1e-9)); x["спец"] = int(np.argmax(g))
     else: net = None
-    sgn = c-old; top = sorted(D.items(), key=lambda kv: -kv[1]*(1 if sgn >= 0 else -1))[0]; edge = float(E[0])+(lgt(c)-lo)/max(M.J["поправка"][1], 1e-6)*M.W; s = (1 if edge > 0 else -1) if abs(edge) >= M.th else 0; i = x["i"]; lp = float(F.cur[0][i]); x["P"].append([m, round(c, 4), round(edge, 5), s, top[0], round(float(top[1]), 4), round(lp, 6), None if net is None else round(net, 4)])
-    if m in PR: x["q"].append(dict(m=m, t=now, lp=lp, e=round(edge, 5), c=round(c, 4), lo=round(lo, 4), s=s, n=None if net is None else round(net, 4), L=None, S=None))
+    sgn = c-old; top = sorted(D.items(), key=lambda kv: -kv[1]*(1 if sgn >= 0 else -1))[0]; edge = float(E[0]); s = (1 if edge > 0 else -1) if abs(edge) >= M.th else 0; i = x["i"]; lp = float(F.cur[0][i]); x["P"].append([m, round(c, 4), round(edge, 5), s, top[0], round(float(top[1]), 4), round(lp, 6), None if net is None else round(net, 4)])
+    if m in PR: x["q"].append(dict(m=m, t=now, lp=lp, e=round(edge, 5), c=round(c, 4), s=s, n=None if net is None else round(net, 4), L=None, S=None))
     for g_ in B.T:                                                                               # стрелка перевернулась, а сделка ещё идёт: пишу, что было бы при выходе
         if g_["id"] == x["id"] and "px" in g_ and "переворот" not in g_ and s == -g_["s"]: q = float(F.bid[i] if g_["s"] > 0 else F.ask[i]); g_["переворот"] = [int(now), m, round(g_["s"]*(q/g_["px"]-1)-COST, 5)]; B.turn.append(g_["id"])
     if s and not x["вошёл"] and not any(g_["c"] == x["c"] for g_ in B.T): x["вошёл"] = 1; B.T.append(deal(F, x, s, c if s > 0 else 1-c, m, now, "стрелка"))
@@ -153,8 +156,6 @@ def track(F, B, now):
         if now >= x["t"]+60*(POST+1) and all(q["L"] is not None for q in x["q"]): o.append(x)
     for x in o:
         B.P.remove(x); B.reel.append(x); B.pas.append({k: x[k] for k in ("id", "c", "t", "d", "ход", "ситуация", "q", "P")})
-        for q in x["q"]:
-            if q["m"] in (0, 5, 15, 30): B.H.append((x["t"], q["m"], *[float(v) for v in feats(x, q["lo"])[1:]], 1. if q["L"] > q["S"] else 0.))
     return o
 
 # ───────────── сделки на бумаге ─────────────
@@ -184,27 +185,13 @@ def follow(F, B, now):
             if e or now > g["T"]+600: r[2] = round(g["s"]*(e[0]/r[1]-1)-COST, 5) if e else 0.
         if r and r[2] is not None and "случайная" not in g: g["случайная"] = r[2]; B.acc["случайная"] *= 1+STAKE*r[2]
 
-# ───────────── ночь: сколько помнить, решает следующий день ─────────────
-def ridge(R, days, now, lam=40.):
-    """поправка к слову сети на последних днях; чем меньше опыта, тем ближе к старому мозгу. Четверть часа — один случай"""
-    R = [r for r in R if r[0] >= now-86400*days]
-    if len({r[0]//900 for r in R}) < 60: return None
-    A = np.array([(1., *r[2:7]) for r in R]); y = np.array([r[7] for r in R]); n = collections.Counter(r[0]//900 for r in R); w = np.array([1/n[r[0]//900] for r in R]); t = TH0.copy()
-    for _ in range(25): p = sig(A@t); g = A.T@(w*(p-y))+lam*(t-TH0); H = (A*(w*p*(1-p)+1e-9)[:, None]).T@A+lam*np.eye(6); d = np.linalg.solve(H, g); t = t-d
-    return t
-def loss(R, th):
-    A = np.array([(1., *r[2:7]) for r in R]); y = np.array([r[7] for r in R]); n = collections.Counter(r[0]//900 for r in R); w = np.array([1/n[r[0]//900] for r in R]); p = np.clip(sig(A@(TH0 if th is None else th)), 1e-4, 1-1e-4); return float((-w*(y*np.log(p)+(1-y)*np.log(1-p))).sum()/w.sum())
+# ───────────── строка дня ─────────────
 def night(B, now):
     day = int(now)//86400
     if B.day is None: B.day = day
     if day == B.day or now % 86400 < 300: return None
-    B.day = day; R = [r for r in B.H if r[0] >= now-86400-300]; E = [g for g in B.done if g["t2"] >= now-86400]
-    if len({r[0]//900 for r in R}) >= 20:
-        for k in B.mem: B.mem[k] += loss(R, B.fit.get(k))-loss(R, None)
-        B.nights += 1
-    for k, n in (("3", 3), ("14", 14), ("все", 9999)): B.fit[k] = ridge(B.H, n, now)
-    B.use = min(B.mem, key=B.mem.get) if B.nights >= 5 else "старое"; B.H = B.H[-120000:]; K = [c for c in curve(B, now-86400) if c["четвертей"]]; b = max(K, key=lambda c: c["верно"]) if K else None
-    B.line = dict(день=time.strftime("%Y-%m-%d", time.gmtime(now-3600)), фильмов=sum(x["t"] >= now-86400 for x in B.pas), сделок=len(E), верно=sum(g["верно"] for g in E), итог=round(sum(g["итог"] for g in E)/len(E), 5) if E else None, минута=b and [b["m"], b["верно"], b["четвертей"]], помнит=B.use, ночей=B.nights); return B.line
+    B.day = day; E = [g for g in B.done if g["t2"] >= now-86400]; K = [c for c in curve(B, now-86400) if c["четвертей"]]; b = max(K, key=lambda c: c["верно"]) if K else None
+    B.line = dict(день=time.strftime("%Y-%m-%d", time.gmtime(now-3600)), фильмов=sum(x["t"] >= now-86400 for x in B.pas), сделок=len(E), верно=sum(g["верно"] for g in E), итог=round(sum(g["итог"] for g in E)/len(E), 5) if E else None, минута=b and [b["m"], b["верно"], b["четвертей"]]); return B.line
 
 # ───────────── счёт и запись ─────────────
 def curve(B, since=0, loud=False, net=False):
@@ -232,7 +219,7 @@ def view(F, B, now):
         q = x["P"][-1]; g = OP.get(x["id"]); k = W.WHO.get((x["ситуация"], x["d"]), "—"); z = float(Q(x["c"]))
         o.append(dict(id=x["id"], c=x["c"], t=x["t"], d=x["d"], ход=x["ход"], ситуация=W.SN[x["ситуация"]], кто=k, минута=q[0], идёт=now-x["t"] < 60*(POST+1), s=q[3], шанс=q[1], был=x["P"][-2][1] if len(x["P"]) > 1 else None, сдвинуло=[q[4], q[5]], после=round(z-x["x0"], 4) if np.isfinite(z) else None, путь=[a[1] for a in x["P"]], сделка={k_: g[k_] for k_ in ("s", "p", "минута", "px", "тейк", "стоп", "T", "t1", "сейчас", "худшее", "переворот") if k_ in g} if g else None))
     pub = lambda g: {k: v for k, v in g.items() if k in ("id", "c", "t", "t1", "t2", "d", "s", "p", "минута", "px", "тейк", "стоп", "T", "выход", "почему", "итог", "случайная", "обратная", "верно", "худшее", "переворот", "сейчас")}; L = list(B.done); tv = [g["переворот"][2]-g["итог"] for g in L if "переворот" in g]
-    return dict(t=int(now), начало=B.start, монет=len(F.N), фильмов=B.n, досмотрено=len(B.pas), сутки=sum(x["t"] > now-86400 for x in list(B.pas)+B.P), граница=B.M.W, порог=B.M.th, стрелки=o, открытые=[pub(g) for g in B.T if "px" in g][::-1][:30], закрытые=[pub(g) for g in L[-40:]][::-1], экзамен=exam(L), правило=exam(list(B.rul)), счета={k: round(v, 3) for k, v in B.acc.items()}, кривая=curve(B), кривая_громких=curve(B, 0, True), кривая_сети=curve(B, 0, False, True), честность=honest(B), переворот=[len(tv), round(float(np.mean(tv)), 5) if tv else None], память=dict(помнит=B.use, ночей=B.nights, счёт={k: round(v/max(B.nights, 1), 5) for k, v in B.mem.items()}), день=B.line, история=B.M.J.get("история"), сбои=dict(NOTE), пульс=F.got, проверка=health(B), услышал=F.heard, свечи=F.cand, доля_binance=getattr(F, "sh_n", None))
+    return dict(t=int(now), начало=B.start, монет=len(F.N), фильмов=B.n, досмотрено=len(B.pas), сутки=sum(x["t"] > now-86400 for x in list(B.pas)+B.P), граница=B.M.W, порог=B.M.th, стрелки=o, открытые=[pub(g) for g in B.T if "px" in g][::-1][:30], закрытые=[pub(g) for g in L[-40:]][::-1], экзамен=exam(L), правило=exam(list(B.rul)), счета={k: round(v, 3) for k, v in B.acc.items()}, кривая=curve(B), кривая_громких=curve(B, 0, True), кривая_сети=curve(B, 0, False, True), честность=honest(B), переворот=[len(tv), round(float(np.mean(tv)), 5) if tv else None], память={k: B.M.mem.get(k) for k in ("помнит", "ночей", "счёт", "фильмов", "до", "минут")} if B.M.mem else None, день=B.line, история=B.M.J.get("история"), сбои=dict(NOTE), пульс=F.got, проверка=health(B), услышал=F.heard, свечи=F.cand, доля_binance=getattr(F, "sh_n", None))
 def health(B):
     """органы чувств целы? доля пустых и средний кадр против истории (в ветке записи, на страницу не идёт)"""
     X = [x for x in B.P if x.get("X")][-120:]
@@ -245,7 +232,7 @@ def journal(B, D):
     R, B.reel = B.reel, []
     if not R and not D: return
     os.makedirs("log", exist_ok=True); n = f"{time.strftime('%Y-%m-%d_%H%M', time.gmtime())}_{os.environ.get('GITHUB_RUN_ID', '0')}"
-    if R: z = lambda x: np.concatenate([np.stack(x["X"]), np.full((PRE+POST+1-len(x["X"]), len(CHN)), np.nan, np.float32)]); np.savez_compressed(f"log/{n}_kino.npz", X=np.stack([z(x) for x in R]).astype(np.float16), S=np.stack([x["S"] for x in R]).astype(np.float32), id=np.array([x["id"] for x in R]), путь=np.array([json.dumps(x["P"], ensure_ascii=False) for x in R]), исход=np.array([json.dumps(x["q"]) for x in R]), CHN=np.array(CHN))
+    if R: z = lambda x: np.concatenate([np.stack(x["X"]), np.full((PRE+POST+1-len(x["X"]), len(CHN)), np.nan, np.float32)]); np.savez_compressed(f"log/{n}_kino.npz", X=np.stack([z(x) for x in R]).astype(np.float16), S=np.stack([x["S"] for x in R]).astype(np.float32), id=np.array([x["id"] for x in R]), путь=np.array([json.dumps(x["P"], ensure_ascii=False, default=float) for x in R]), исход=np.array([json.dumps(x["q"], default=float) for x in R]), CHN=np.array(CHN))
     if D: open(f"log/{n}_deal.jsonl", "a", encoding="utf-8").writelines(json.dumps(x, ensure_ascii=False, default=float)+"\n" for x in D)
     W.sh("git add log; git commit -qm 'стрелка: кино бурь'")
     for _ in range(4):
@@ -261,6 +248,7 @@ async def live(F, B, end):
             follow(F, B, now); minute(F, B, now)
             if int(now)//60 != m:
                 m = int(now)//60; W.minute(F, now); track(F, B, now); night(B, now)
+                if B.M.fresh(): print("новый лес:", B.M.mem, flush=True)
                 if m//5 != n5: n5 = m//5; bg("позиции", W.stats, F); bg("свечи", W.candles_match, F); bg("мир", world, F, now)
                 if now-tp > 55: tp = now; o = view(F, B, now); bg("запись", post, o)
                 if m % 5 == 0: save(F, B)
