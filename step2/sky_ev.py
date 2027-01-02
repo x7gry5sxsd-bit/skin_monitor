@@ -40,7 +40,7 @@ def fundb(c, a, b):
     if c in n20: f = Z20["cf"][n20[c]]; return float(f[min(max((b-int(Z20["T0"]))//3600, 0), len(f)-1)]-f[min(max((a-int(Z20["T0"]))//3600, 0), len(f)-1)])
     return 0.
 KF = {}
-for s in ("upbit", "bithumb"): E, base = fires(G, s); KF[s] = (E, base)
+for s in ("upbit", "bithumb"): E, base = fires(G, s); KF[s] = (E, base); KI = globals().setdefault("KI", {}); [KI.setdefault((s, a), []).append(e) for a, e in E]
 def korea(c, t):
     """Корея к закрытию t: торгуется, оборот к обычному, доля Кореи в обороте, переплата, часов с последнего костра"""
     o = [0., 0., np.nan, np.nan, 200.]; cc = next((k for k in (c, c[4:] if c.startswith("1000") else c) if k in ix), None); b = (t-HT0)//900-1
@@ -50,7 +50,7 @@ def korea(c, t):
         K = G[s]
         if not K["raw"][i, max(0, b-96):b+1].any(): continue
         o[0] = 1.; v = float(K["V4"][i, b]); m = v/max(float(KF[s][1][i, b]), 1e-9); best = max(best, m); p = float(K["pr"][i, b]); o[3] = p if np.isfinite(p) else o[3]; h = (t-HT0)//3600-1; w = float(G["Q"][G["bix"][i], h]); o[2] = np.nan_to_num(o[2])+min(v/float(K["fx"][b])/max(w, 1.), 20)
-        q = [b-e for a, e in KF[s][0] if a == i and e <= b]; o[4] = min(o[4], min(q)/4 if q else 200.)
+        q = [b-e for e in KI.get((s, i), ()) if e <= b]; o[4] = min(o[4], min(q)/4 if q else 200.)
     o[1] = math.log1p(min(best, 500)); return o
 FN = ["ход15м", "ход30м", "ход1ч", "ход2ч", "ход4ч", "ход12ч", "ход24ч", "ход3д", "ход7д", "ход30д", "размах", "размах1ч/неделя", "размах4ч/неделя", "размах24ч/неделя", "до верха суток", "до низа суток", "до верха недели", "место в сутках", "место в неделе", "самый большой бар", "оборот1ч", "оборот24ч", "оборот монеты", "покупки1ч", "покупки4ч", "покупки24ч", "позиции1ч", "позиции4ч", "позиции24ч", "позиции7д", "толпа", "толпа24ч", "крупные", "премия", "фандинг24ч", "возраст", "взлётов за месяц", "рынок1ч", "рынок4ч", "рынок24ч", "рынок7д", "биткоин1ч", "биткоин24ч", "биткоин7д", "ширина", "размах рынка", "час sin", "час cos", "выходной", "в Корее", "оборот Кореи", "доля Кореи", "переплата", "часов с костра"]
 def feat(c, t, B, a):
@@ -91,8 +91,8 @@ for s in ("upbit", "bithumb"):
     E, base = KF[s]
     for i, t in E:
         if kc[i] == "AVNT" or t+200 >= G["W"].shape[2]: continue
-        m = moments(life(G, s, i, t, base)); w = "одна" if float(G[s]["k1"][i, t]-G[s]["w1"][i, t]) >= .02 else "мир"; c = str(G["bn"][i]); S.append(("костёр", c, HT0+(t+1)*900, dict(s=s, w=w, m="загорелся")))
-        if m["погас"] >= 0: S.append(("костёр", c, HT0+(t+1+m["погас"])*900, dict(s=s, w=w, m="погас")))
+        m = moments(life(G, s, i, t, base)); w = "одна" if float(G[s]["k1"][i, t]-G[s]["w1"][i, t]) >= .02 else "мир"; c = str(G["bn"][i]); S.append(("костёр", c, HT0+(t+1)*900, dict(б=s, w=w, m="загорелся")))
+        if m["погас"] >= 0: S.append(("костёр", c, HT0+(t+1+m["погас"])*900, dict(б=s, w=w, m="погас")))
 print("случаев", collections.Counter(a[0] for a in S), "обвалов", NC, flush=True); X, Y, I = [], [], []; t_ = time.time(); S.sort(key=lambda a: a[2])
 for k, (sit, c, t, q) in enumerate(S):
     for Y_ in [y for y in M15 if y < time.gmtime(t).tm_year-1]: del M15[Y_]
